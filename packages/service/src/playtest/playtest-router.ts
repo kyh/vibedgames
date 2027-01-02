@@ -71,7 +71,7 @@ const readErrorText = async (res: Response) => {
 /**
  * One decision: forward `{ model, questions, state }` to the provider with
  * the server's key and return its answers verbatim. Typed per question on the
- * client (`vg playtest` narrows what it asked for); this layer only guarantees
+ * client (`vg playtest run` narrows what it asked for); this layer only guarantees
  * the request is a System One request and the reply has answers.
  */
 export const forwardDecision = async (

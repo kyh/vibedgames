@@ -85,7 +85,7 @@ root gets a warning. Plain-HTML games (no `package.json`) deploy as-is.
 After deploy, the CLI prints the live URL. Boot-check it headless before calling it shipped — canvas present, zero page errors, no 4xx sub-resources:
 
 ```sh
-vg playtest open --game my-game
+vg playtest --game my-game
 vg playtest wait --fn "document.querySelector('canvas') !== null"
 vg playtest errors                 # must be empty
 vg playtest network requests       # no 4xx

@@ -31,7 +31,7 @@ const siteOf = (dir: string, site: string) => {
   return root;
 };
 
-/** `vg playtest` against the uploaded build. */
+/** `vg playtest run` against the uploaded build. */
 export const playtestRun = async (ctx: RecipeContext<RecipeInput<"playtest-run">>) => {
   const target = ctx.params.args.find((arg) => TARGET_FLAG.test(arg));
 
@@ -45,7 +45,7 @@ export const playtestRun = async (ctx: RecipeContext<RecipeInput<"playtest-run">
   await unpackArchive(ctx, one(ctx.files, "archive_url"), dir);
   const site = await serveDir(siteOf(dir, ctx.params.site));
   const before = snapshotFiles(dir);
-  const argv = ["playtest", "--url", withPlaytestHooks(site.url), ...ctx.params.args];
+  const argv = ["playtest", "run", "--url", withPlaytestHooks(site.url), ...ctx.params.args];
 
   const env = {
     VG_AGENT_BROWSER_BIN: ctx.tools.agentBrowser,
@@ -56,7 +56,7 @@ export const playtestRun = async (ctx: RecipeContext<RecipeInput<"playtest-run">
     const printed = await runVg(ctx, { argv, cwd: dir, env });
 
     if (printed.code !== 0 && printed.code !== 1) {
-      throw new RecipeError(`vg playtest failed:\n${failureText(printed)}`);
+      throw new RecipeError(`vg playtest run failed:\n${failureText(printed)}`);
     }
 
     return {

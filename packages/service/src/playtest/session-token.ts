@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Short-lived, single-purpose tokens for the in-page playtester.
  *
- * `vg playtest` injects a loop into the game's page that calls
+ * `vg playtest run` injects a loop into the game's page that calls
  * `/api/playtest/decide` directly, so the page needs a credential — and a
  * game is untrusted user code, so it must never see the user's session or
  * API key. This token is the one thing it gets: HMAC-signed by the server,

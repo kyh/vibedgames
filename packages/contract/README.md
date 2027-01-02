@@ -13,7 +13,7 @@ The oRPC API's single source of truth: every procedure's input, output and OpenA
 | `games`         | Deploy (bundle or signed upload URLs, then publish), list, delete, browse, source |
 | `generate`      | Asset generation proxy for `vg generate` (server holds the API key)               |
 | `asset`         | Hosted asset, Blender, check and playtest jobs, and their status                  |
-| `playtest`      | Decision-model proxy for `vg playtest`, and the in-page token                     |
+| `playtest`      | Decision-model proxy for `vg playtest run`, and the in-page token                 |
 | `report`        | Files a bug report as a public GitHub issue                                       |
 | `credits`       | Balance + usage, code redemption, Stripe checkout (when configured)               |
 | `admin`         | Admin-only: users and credit grants                                               |

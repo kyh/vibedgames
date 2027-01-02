@@ -71,7 +71,7 @@ test("publishPlaytest accepts a manifest with a typed reflex and publishes it", 
   );
 });
 
-test("publishPlaytest rejects what `vg playtest` would reject, naming the option", () => {
+test("publishPlaytest rejects what `vg playtest run` would reject, naming the option", () => {
   const target: PlaytestTarget = {};
 
   const rejects = (manifest: Parameters<typeof publishPlaytest>[0], pattern: RegExp) => {

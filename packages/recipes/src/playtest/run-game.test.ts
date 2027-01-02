@@ -52,7 +52,7 @@ describe("playtest recipes", () => {
       tools,
     });
 
-    assert.equal(read(out, "out__args.txt"), "playtest --url <served> --ticks 5");
+    assert.equal(read(out, "out__args.txt"), "playtest run --url <served> --ticks 5");
     assert.equal(read(out, "out__page.txt"), "<canvas></canvas>");
     assert.equal(read(out, "out__query.txt"), "?test=1");
     assert.equal(
@@ -88,7 +88,7 @@ describe("playtest recipes", () => {
       tools,
     });
 
-    assert.equal(read(out, "out__args.txt"), "playtest --url <served> --json");
+    assert.equal(read(out, "out__args.txt"), "playtest run --url <served> --json");
   });
 
   test("a failed check is a result; a run that could not happen is an error", async () => {
@@ -109,7 +109,7 @@ describe("playtest recipes", () => {
         tools,
       }),
       (error: Error) =>
-        error.name === "RecipeError" && error.message.startsWith("vg playtest failed:\n"),
+        error.name === "RecipeError" && error.message.startsWith("vg playtest run failed:\n"),
     );
   });
 

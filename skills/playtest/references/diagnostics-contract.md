@@ -32,7 +32,7 @@ window.__GAME_TEST_HOOKS__ = {
 };
 ```
 
-**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. `vg playtest` awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run. In a streamed world "applied" includes loaded: ack once `pending` is 0, or wait on it before you capture.
+**`setState(name)` acknowledges.** It returns `{ state: name }` — synchronously or via a Promise — only after the state is applied, and throws for a state it doesn't know. `vg playtest run` awaits it and asserts the ack matches; a hook that returns `void` still works (the ack is optional), but an ack naming a different state, a thrown error, or a no-op that never changes the diagnostics fails the run. In a streamed world "applied" includes loaded: ack once `pending` is 0, or wait on it before you capture.
 
 **A jump is not a journey.** `setState('boss')` proves the boss works, not that the player can get there. For every named state, keep one journey test that enters it the way a player does, with real input from the state before it, and log position, mode and `pending` every frame. It fails on a frame-to-frame position jump the speed can't explain, a mode change with no input or event behind it, or arriving while `pending` > 0. These are the bugs a set-up scene hides: a floor whose collision isn't live yet, a ship that snaps between two poses in a transition.
 
@@ -40,11 +40,11 @@ window.__GAME_TEST_HOOKS__ = {
 
 Rule: JSON-serializable primitives only, never raw engine objects — `vg playtest eval … --json` has to serialize whatever you return. If gameplay randomness bypasses the seeded RNG, the metrics are noise.
 
-**`seed(n)` must restart, not just reseed.** By the time a playtest can call it, the game has already run frames (and possibly generated the level) with unseeded RNG. The contract: `seed(n)` reseeds the RNG **and** restarts/regenerates the run from that seed, so everything measured is deterministic. If a restart is expensive, seed before boot instead — read a `?seed=` query param at init, which is the one boot-time path `vg playtest` knows how to drive (it reloads with the param set and records `seedApplied: "boot-param"`).
+**`seed(n)` must restart, not just reseed.** By the time a playtest can call it, the game has already run frames (and possibly generated the level) with unseeded RNG. The contract: `seed(n)` reseeds the RNG **and** restarts/regenerates the run from that seed, so everything measured is deterministic. If a restart is expensive, seed before boot instead — read a `?seed=` query param at init, which is the one boot-time path `vg playtest run` knows how to drive (it reloads with the param set and records `seedApplied: "boot-param"`).
 
 ## Shipping the Hooks
 
-`vg playtest` drives the built `dist` and deployed URLs, on this machine and on Vibedgames' servers (a cloud run adds `?test=1` to the URL itself), so the hooks ship with the game. One rule covers it:
+`vg playtest run` drives the built `dist` and deployed URLs, on this machine and on Vibedgames' servers (a cloud run adds `?test=1` to the URL itself), so the hooks ship with the game. One rule covers it:
 
 - `__GAME_TEST_HOOKS__`, and any other code that changes the game for a test, is published only behind `import.meta.env.DEV || ?test=1` (`isPlaytestRequested()` from `@vibedgames/playtest`). `__GAME_DIAGNOSTICS__` is read-only and may ship ungated.
 - A test session is a throwaway: it never writes saves, progress or unlocks, never joins online play, and resets on reload.
@@ -52,7 +52,7 @@ Rule: JSON-serializable primitives only, never raw engine objects — `vg playte
 
 ## Playing by Hand
 
-`vg playtest` plays the game for you. To prove one exact route, drive it yourself: the daemon keeps the page alive between commands.
+`vg playtest run` plays the game for you. To prove one exact route, drive it yourself: the daemon keeps the page alive between commands.
 
 ```sh
 vg playtest open "http://localhost:5173?test=1&seed=42"
@@ -78,7 +78,7 @@ Where the player moves freely over 3D ground, also run the bot in [walk-level.md
 
 ## Driving Keys by Hand
 
-`vg playtest keydown <code>` / `keyup <code>` hold and release one key, with `code` and `keyCode` filled in (`KeyD` arrives as `code: "KeyD"`, `keyCode: 68`). `press` is a discrete tap, so it can't hold. `vg playtest` dispatches keys inside the page instead, so every key of a chord lands in the same frame; the one tradeoff is `isTrusted: false`, which matters only for games that check it.
+`vg playtest keydown <code>` / `keyup <code>` hold and release one key, with `code` and `keyCode` filled in (`KeyD` arrives as `code: "KeyD"`, `keyCode: 68`). `press` is a discrete tap, so it can't hold. `vg playtest run` dispatches keys inside the page instead, so every key of a chord lands in the same frame; the one tradeoff is `isTrusted: false`, which matters only for games that check it.
 
 Always release what you hold — a dangling keydown stays stuck in the game and poisons the next run against the same daemon.
 

@@ -22,7 +22,7 @@ const siteOf = (build: string | undefined) => {
 };
 
 /**
- * Runs `vg playtest` on Vibedgames' servers against the built game: packs the
+ * Runs `vg playtest run` on Vibedgames' servers against the built game: packs the
  * build and any file the arguments name, serves the build inside the job, prints the report, writes
  * what the run wrote back here, and exits with the run's exit code.
  */
@@ -49,9 +49,9 @@ export const runGameInCloud = async (argv: readonly string[], build?: string) =>
   const job = await followJob(client, started);
 
   if (job.status === "failed") {
-    die(job.error ?? "vg playtest failed on Vibedgames.");
+    die(job.error ?? "vg playtest run failed on Vibedgames.");
   }
 
-  const result = await landResult(job, "vg playtest");
+  const result = await landResult(job, "vg playtest run");
   process.exit(result.code ?? 1);
 };

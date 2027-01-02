@@ -16,7 +16,7 @@ Every command and its MCP tool. A tool is named for its command, with `_` for sp
 
 A dash means the command has no tool:
 
-- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, the browser steps of `playtest`, `blender parts`, `asset tilemap-editor`).
+- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, `playtest`, `blender parts`, `asset tilemap-editor`).
 - **It is a pipeline of many steps:** `asset rebuild-object`, each step run from a shell on the project's files.
 - **It runs a model you name:** `generate run`, `models`, `schema` and `docs`. App directories refuse a tool that runs operations it does not list, so each `generate_*` tool runs one default model.
 - **It sells credit:** `credits buy` and `credits redeem`. App directories ban that.
@@ -108,15 +108,16 @@ Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and the manife
 
 ### Build and test
 
-| Command                | MCP tool            | What it does                                                                                                   |
-| ---------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `vg new`               | —                   | Start a Phaser game, or three.js, React Three Fiber or no engine with `--engine`                               |
-| `vg skills`            | `skills`            | List the game-studio skills, or read one                                                                       |
-| `vg references search` | `references_search` | Search prefabs, 3D models and captures of games                                                                |
-| `vg references get`    | `references_get`    | Copy a prefab or a model into the game, or open a capture                                                      |
-| `vg playtest`          | `playtest`          | Have a model play the game and report. With a verb (`open`, `click`, `screenshot`…), drive the browser by hand |
-| `vg animation`         | —                   | Check and film clips in the game's Animation Lab viewer                                                        |
-| `vg job status`        | `job_status`        | Follow a long-running job, fetch its result or cancel it                                                       |
+| Command                | MCP tool            | What it does                                                                     |
+| ---------------------- | ------------------- | -------------------------------------------------------------------------------- |
+| `vg new`               | —                   | Start a Phaser game, or three.js, React Three Fiber or no engine with `--engine` |
+| `vg skills`            | `skills`            | List the game-studio skills, or read one                                         |
+| `vg references search` | `references_search` | Search prefabs, 3D models and captures of games                                  |
+| `vg references get`    | `references_get`    | Copy a prefab or a model into the game, or open a capture                        |
+| `vg playtest run`      | `playtest_run`      | Have a model play the game and report                                            |
+| `vg playtest`          | —                   | Drive a browser by hand: `open`, `click`, `press`, `screenshot` and more         |
+| `vg animation`         | —                   | Check and film clips in the game's Animation Lab viewer                          |
+| `vg job status`        | `job_status`        | Follow a long-running job, fetch its result or cancel it                         |
 
 ### Ship
 
@@ -183,7 +184,7 @@ vg games delete <slug> --yes
 
 Blender scene commands use private cloud sessions. For direct file conversion, rendering, baking and animation merging, `vg blender` shares the local and cloud runners.
 
-For `vg playtest`, `--where auto` drives a local browser. Model play requires `vg login` or `VG_TOKEN` even with a local
+For `vg playtest run`, `--where auto` drives a local browser. Model play requires `vg login` or `VG_TOKEN` even with a local
 browser. Use `--where cloud` to upload a build for a hosted browser run.
 
 For `vg asset <tool>`, `--where auto` runs locally when

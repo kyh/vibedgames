@@ -73,8 +73,8 @@ visual cues alone convey each event and skip audio measurements.
 
 | Role               | Mandate                                                     | Tools                                                     |
 | ------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
-| **Breaker**        | Make it crash, softlock, cheat or misbehave                 | `vg playtest` and its steps by hand, errors and console   |
-| **Cold player**    | Play it as a stranger: does the first minute work?          | `vg playtest`, screenshots, recordings                    |
+| **Breaker**        | Make it crash, softlock, cheat or misbehave                 | `vg playtest`, `vg playtest run`, errors and console      |
+| **Cold player**    | Play it as a stranger: does the first minute work?          | `vg playtest run`, screenshots, recordings                |
 | **Feel critic**    | Is every action responsive, weighty and readable in motion? | recordings, frame-stepped clips, `game-feel` numbers      |
 | **Taste critic**   | Does it look like one shipped game, next to the refs?       | `references/critic-loop.md`, `quality-bar.md` tells       |
 | **Sound critic**   | Is it mixed, never silent, never harsh?                     | `vg asset inspect-video` loudness, the `audio` skill's QA |
@@ -89,9 +89,9 @@ get (the deployed or preview URL, not a dev server):
   from every state; lose focus mid-run (tab away, minimise); resize and rotate.
 - Hunt softlocks: stand in corners, back into walls, kill yourself during a
   transition, finish a level while dying. A `longestStuckRun` of 3 or more
-  from `vg playtest` is a finding.
+  from `vg playtest run` is a finding.
 - Hunt exploits: a strategy that wins without playing (stand still, spam one
-  attack, farm one spot). Point `vg playtest` at "win without playing
+  attack, farm one spot). Point `vg playtest run` at "win without playing
   properly" as the goal.
 - Reload mid-run, open it in two tabs where neither may lose what the other
   saved, go offline, return on a second visit with saved settings. Press
@@ -126,7 +126,7 @@ get (the deployed or preview URL, not a dev server):
 Plays with no knowledge beyond what the game itself shows. It gets no
 `--goal` text from the builder: it writes its own goal from the title screen
 and first frames, then plays by hand with game time standing still between its
-commands (`playtest` → `modules/step-clock.md`), and with `vg playtest`. Tell
+commands (`playtest` → `modules/step-clock.md`), and with `vg playtest run`. Tell
 it nothing, not even which keys there are, and keep file names neutral. It plays 4
 to 8 minutes of game time, writes down what it believes the goal is whenever that
 changes, and never computes exact paths. It reports in time order, in game time:

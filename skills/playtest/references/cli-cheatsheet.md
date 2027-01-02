@@ -1,6 +1,6 @@
 # `vg playtest` Cheatsheet
 
-With a verb, every argument passes through to [agent-browser](https://github.com/vercel-labs/agent-browser). `vg playtest skills get core --full` is the authoritative surface and `vg playtest <verb> --help` explains one verb; this is the game-shaped subset. With no verb, a model plays the game.
+Every argument passes through to [agent-browser](https://github.com/vercel-labs/agent-browser). `vg playtest --help` is the authoritative surface; this is the game-shaped subset.
 
 ## Mental Model
 
@@ -14,8 +14,8 @@ With a verb, every argument passes through to [agent-browser](https://github.com
 ```sh
 vg playtest open http://localhost:5173
 vg playtest open "http://localhost:5173?test=1&seed=42"
-vg playtest open --game my-game            # the deployed game
-vg playtest open --game                    # slug from ./vibedgames.json
+vg playtest --game my-game                 # the deployed game, opened
+vg playtest --game                         # slug from ./vibedgames.json
 vg playtest open http://localhost:5173 --headed
 vg playtest reload
 vg playtest close
@@ -24,11 +24,11 @@ vg playtest close
 For a run where a model plays the game and reports (needs the diagnostics contract and, ideally, a `__GAME_PLAYTEST__` manifest — see `references/autonomous-playtest.md`):
 
 ```sh
-vg playtest --url 'http://localhost:5173/?test=1' --goal "what wins, what kills, which way is progress"
-vg playtest --game my-game --json
+vg playtest run --url 'http://localhost:5173/?test=1' --goal "what wins, what kills, which way is progress"
+vg playtest run --url 'https://my-game.vibedgames.com/?test=1' --json
 ```
 
-After a verb that takes a URL, `--game` expands to the game's URL, for multi-URL verbs too:
+`--game` expands to the game's URL wherever you put it, so it also works with an explicit verb and with multi-URL subcommands:
 
 ```sh
 vg playtest --session p1 open --game my-game

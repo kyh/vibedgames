@@ -197,7 +197,8 @@ describe("mcp endpoint", () => {
     const tools = await listTools();
     const live = new Set(tools.map((tool) => tool.name));
 
-    const named = result.instructions.match(/\b(?:asset|blender|games|generate)_\w+/gu) ?? [];
+    const named =
+      result.instructions.match(/\b(?:asset|blender|games|generate|playtest)_\w+/gu) ?? [];
 
     assert.deepStrictEqual(
       named.filter((name) => !live.has(name)),
