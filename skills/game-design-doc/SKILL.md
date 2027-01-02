@@ -88,11 +88,16 @@ write one line for each of the eleven: how this game uses it, or why it goes wit
 Fix what you find in the document itself.
 
 1. **Degenerate play.** For each system: what if the player stands still, repeats
-   the one best move, hoards, or never takes the risk? Write the rule that answers
-   it. Then play the core action as a dull, careful player would: the smallest safe
+   the one best move, hoards, or never takes the risk? Write what answers it.
+   Then play the core action as a dull, careful player would: the smallest safe
    version of it, one target at a time, never looking at the threat. If that wins, the
    threat is decoration. The core needs two situations in the first minute that call for
    opposite choices: name both, and what it costs to answer one with the other's move.
+   Repair it with something the player sees and reacts to, such as a nearer threat or a
+   bigger prize further off, and not with a rule to explain or a route to work out. Dull
+   play may scrape by, as long as bold play pays and feels better. A core that needs more
+   than two sentences to explain has traded one flaw for a worse one.
+   Re-aiming at every new target is playing the game, not a shortcut.
 2. **Rejection gates** (`game-design-review`), those that paper can fail: no real decision
    in the first 30 seconds, a main mechanic the player can ignore, challenge that is
    only more things, rewards that change nothing, a space that shapes no decision.
