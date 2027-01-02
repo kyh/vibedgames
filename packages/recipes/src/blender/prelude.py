@@ -242,13 +242,12 @@ def cover(corners, shape):
     a, b, c = corners[:, 0], corners[:, 1], corners[:, 2]
     area = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
     seen = (np.abs(area) > 1e-9) & (high >= low).all(1)
-    reach = np.where(seen, (high - low).max(1) + 1, 0)
-    size = 0
-    while size < reach.max(initial=0):
-        smaller, size = size, max(2, size * 2)
-        group = np.nonzero((reach > smaller) & (reach <= size))[0]
-        rows, cols = (grid.ravel() for grid in np.mgrid[:size, :size])
-        for t in np.array_split(group, max(1, math.ceil(len(group) * size * size / 4e6))):
+    # Triangles of about one width and height go together: a long, thin one needs few pixels.
+    classes = np.ceil(np.log2(np.maximum(high - low + 1, 2))).astype(int)
+    for across, along in np.unique(classes[seen], axis=0):
+        group = np.nonzero(seen & (classes == (across, along)).all(1))[0]
+        rows, cols = (grid.ravel() for grid in np.mgrid[: 2**along, : 2**across])
+        for t in np.array_split(group, max(1, math.ceil(len(group) * len(rows) / 4e6))):
             xx, yy = low[t, :1] + cols, low[t, 1:] + rows
             dx, dy = xx - c[t, :1], yy - c[t, 1:]
             u = ((b[t, 1:] - c[t, 1:]) * dx + (c[t, :1] - b[t, :1]) * dy) / area[t, None]

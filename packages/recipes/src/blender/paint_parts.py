@@ -46,6 +46,8 @@ FACE_JOIN = 0.5  # the same on a face, where a sharp join shows most
 REACH = 0.04  # how far off a neighbouring part still darkens a crease, as a share of the height
 MARK = 0.04  # how much darker than around it a side picture may paint what the front shows too
 CHECK = 8  # how far apart the spots of a pattern lie at most, in picture pixels
+CONTRAST = 0.25  # how much lighter the light checks of a part are than its dark ones
+DARKEST = 0.25  # the most that a crease no picture shows takes from a colour
 FLAT = 0.93  # the share of an unpainted model that has one of its parts' flat colours
 SMALL = 1500  # pixels; an eye, a button
 TINY = 0.03  # the size of an eye or a button, as a share of the height
@@ -89,6 +91,36 @@ def nearest(colours, parts):
 def coded(pic):
     bins = np.clip((blur(pic, 1) * BINS).astype(int), 0, BINS - 1)
     return np.ravel_multi_index(bins.transpose(2, 0, 1), (BINS,) * 3)
+
+
+def missing(code, part, taught, known):
+    """Where a picture shows what lies behind a part, since it was drawn without that part: the back
+    below a ponytail. The front has taught what the parts look like."""
+    likely = taught[:, code]
+    likely[~known] = -99
+    own = np.take_along_axis(likely, np.maximum(part, 0)[None], 0)[0]
+    looks = np.where(likely.max(0) - own > 3, likely.argmax(0), -1)
+    looks[(part < 0) | ~known[np.maximum(part, 0)]] = -1
+    there = spread(~spread(looks < 0, 4, np.logical_or), 4, np.logical_or)
+    # A stain of another part's colour doesn't touch that part.
+    out = np.zeros(part.shape, bool)
+    for q in np.unique(looks[there]):
+        out |= (looks == q) & spread(part == q, 4, np.logical_or)
+    out, count = spread(out, 4, np.logical_or) & there, -1
+    while count != out.sum():
+        count = out.sum()
+        for _ in range(SEARCH):
+            out = spread(out, 1, np.logical_or) & (looks >= 0)  # thin strands too
+    # What shade or a wrinkle left standing in the middle of it is missing too, and so is its rim.
+    grown = np.zeros(part.shape, bool)
+    for p in np.unique(part[out]):
+        box = around(out & (part == p), SEARCH)
+        here, gone = part[box] == p, out[box] & (part[box] == p)
+        share = blur(gone.astype(np.float32), 6) / np.maximum(
+            blur(here.astype(np.float32), 6), 1e-3
+        )
+        grown[box] |= here & ((share > 0.4) | spread(gone, 5, np.logical_or))
+    return grown
 
 
 def learn(code, part, mask, count):
@@ -151,12 +183,17 @@ def flow(likely, part, mask):
     share = np.maximum(blur(have.astype(np.float32), 5), 1e-3)
     best = np.full(yy.shape, -1e9, np.float32)
     dx, dy = np.zeros_like(best), np.zeros_like(best)
+    rim = ((0, 0), (SEARCH, SEARCH), (SEARCH, SEARCH))
+    likely = np.pad(likely.astype(np.float32), rim, mode="edge")
+    wide = likely.shape[2]
+    at = (mine * likely.shape[1] + yy + SEARCH) * wide + xx + SEARCH
     for j in range(-SEARCH, SEARCH + 1, 2):
         for i in range(-SEARCH, SEARCH + 1, 2):
-            at = np.clip(yy + j, 0, h - 1), np.clip(xx + i, 0, w - 1)
-            fit = blur(likely[(mine, *at)] * have, 5) / share - 0.0016 * (i * i + j * j)
+            fit = blur(likely.take(at + j * wide + i) * have, 5) / share
+            fit = fit - 0.0016 * (i * i + j * j)
             better = fit > best
-            best[better], dx[better], dy[better] = fit[better], i, j
+            for kept, new in ((best, fit), (dx, i), (dy, j)):
+                np.copyto(kept, new, where=better, casting="same_kind")
     slid = carried(np.stack([dx, dy, dx], -1), have)
     dx, dy = (blur(slid[..., i], 4) for i in (0, 1))
     rows, cols = (np.minimum(np.arange(n) // 2, n // 2 - 1) for n in mask.shape)
@@ -168,7 +205,8 @@ def spilled(likely, part, mine, front, patterned, face, pic, parts):
     it doesn't touch it, and brown hair runs on over a brown moustache. The front shows the eyes, so
     in the other pictures a loose spot is the tip of something that sits elsewhere on the model,
     unless such spots are all over the part: dark checks, stripes, studs."""
-    other = (part >= 0) & (blur(mine - likely.max(0), 1) < -1.2)
+    top = likely.max(0)
+    other = (part >= 0) & (blur(mine - top, 1) < -1.2)
     other[[0, -1]] = other[:, [0, -1]] = False  # or it would run on at the opposite edge
     reached = np.zeros_like(other)
     whole, skin = filled(face), part[face][0] if face.any() else 0
@@ -189,7 +227,7 @@ def spilled(likely, part, mine, front, patterned, face, pic, parts):
             reached[box] |= spots
             continue
         ran = spread(here[box], 3, np.logical_or) & loose
-        ran &= likely[p][box] > likely.max(0)[box] - 1.5
+        ran &= likely[p][box] > top[box] - 1.5
         # Brows and lashes as dark as the hair are no hair, so hair and a hat clear them only right
         # at the edge of the face. What lies within it, such as a moustache, clears all it spilled.
         within = (here & whole).sum() > 0.6 * here.sum()
@@ -206,6 +244,19 @@ def spilled(likely, part, mine, front, patterned, face, pic, parts):
         if ran.sum() < 4 * here.sum():
             reached[box] |= ran
     return reached
+
+
+def plain(pic, here):
+    """Where a checked part has no light checks, or no dark ones: there, the picture shows something
+    else, such as the hem of an apron drawn a little lower than the model's. Also whether the part
+    is checked at all: light and dark by turns nearly all over."""
+    light = pic @ (0.3, 0.59, 0.11)
+    dark, pale = np.percentile(light[here], (20, 80))
+    bright, out = light > (dark + pale) / 2, np.zeros_like(here)
+    for side in (bright, ~bright):
+        lone = here & ~spread(here & ~side, CHECK, np.logical_or)
+        out |= here & side & spread(lone, CHECK, np.logical_or)
+    return out, pale - dark > CONTRAST and out.sum() < 0.15 * here.sum()
 
 
 def filled(mask):
@@ -240,7 +291,7 @@ def mirrored_in(img, known):
     """The picture where `known`, and folded back over the edge of that within `NEARBY` pixels, so
     checks go on instead of ending in their average."""
     h, w = known.shape
-    here = np.mgrid[:h, :w]
+    here = np.mgrid[:h, :w].astype(np.int32)
     near = np.where(known, here, 10 * (h + w))
     for step in (32, 16, 8, 4, 2, 1, 1):
         for way in ((step, 0), (-step, 0), (0, step), (0, -step)):
@@ -418,6 +469,7 @@ mirrored = {b: a for a, b in mirrored.items() if a in names and b not in names}
 
 shots, overlap, tiles = [], {}, {}
 patterned = set()  # parts that a picture has shown to be checked, striped or studded
+checked = set()  # parts with light and dark by turns all over
 best = np.zeros(len(own), np.float32)
 largest = np.zeros(len(parts))  # pixels of each part in the picture that shows most of it
 faced = np.zeros(len(own), np.float32)  # how squarely any picture shows it
@@ -429,18 +481,15 @@ if found and "front" in names:
     # the size, for the head alone: there, a small slip doesn't show as it does on a checked leg.
     at_head = ((place >= low) & (place <= high)).all(1)
     rounds.append(("front", True))
-for name, closer in rounds:
+
+
+def laid(name, closer=False):
+    """A picture, and the model as it lies on it: its view, and how many pixels that is off."""
     pic, mask, whole, step = subject(
         IN[mirrored.get(name, name) + "_url"], 2048 if closer else 1200
     )
-    grown = max(1, round(len(whole) / 1200)) / step
-    if closer:
-        if grown == 1:
-            continue
-        for i, (_, *shot, front) in enumerate(shots):
-            if front:
-                shots[i] = (shots[i][0], *(a[~at_head[shot[0]]] for a in shot), front)
-    margin = 2 if step > 1 or closer else 4  # edges are crisp in a large picture
+    if closer and step == max(1, round(len(whole) / 1200)):
+        return None  # no larger than it was
     if name in mirrored:
         pic, mask, whole = (a[:, ::-1].copy() for a in (pic, mask, whole))
     rows, cols = extent(mask)
@@ -448,13 +497,33 @@ for name, closer in rounds:
         fail(f"no subject found in the {name} picture; use a plain or transparent background")
     view = View(sheets, place, name, 0, mask.shape, rows, cols)
 
-    def fits(by, seen=view.have, wanted=mask):
+    def fits(by, seen=view.have):
         slid = moved(seen, by)
-        return (slid & wanted).sum() / (slid | wanted).sum()
+        return (slid & mask).sum() / (slid | mask).sum()
 
     # An arm or a tail drawn a little longer moves the picture's middle.
     aside = max(range(-72, 73, 4), key=fits)
-    aside = max(range(aside - 3, aside + 4), key=fits)
+    return pic, mask, whole, step, view, max(range(aside - 3, aside + 4), key=fits)
+
+
+taught, known_front = None, None
+if "front" in names and len(names) > 1:
+    first = laid("front")
+    pic, mask, _, _, view, aside = first
+    part = np.where(moved(view.have, aside), nearest(moved(view.paint, aside), parts), -1)
+    taught = learn(coded(pic), part, mask & ~astray(pic, part, parts), len(parts))
+    known_front = np.bincount(part[part >= 0], minlength=len(parts)) >= SMALL
+for name, closer in rounds:
+    lies = first if taught is not None and name == "front" and not closer else laid(name, closer)
+    if not lies:
+        continue
+    pic, mask, whole, step, view, aside = lies
+    grown = max(1, round(len(whole) / 1200)) / step
+    if closer:
+        for i, (_, *shot, front) in enumerate(shots):
+            if front:
+                shots[i] = (shots[i][0], *(a[~at_head[shot[0]]] for a in shot), front)
+    margin = 2 if step > 1 or closer else 4  # edges are crisp in a large picture
     have, seen = moved(view.have, aside), moved(view.paint, aside)
     depth = moved(view.depth, aside, -1e9)
     across, up = view.x + aside, view.y
@@ -487,7 +556,11 @@ for name, closer in rounds:
     slid = sample(pic, *at).reshape(pic.shape).astype(np.float32)
     inside = sample(mask.astype(np.float32), *at).reshape(mask.shape) > 0.95
     code = coded(slid)
-    likely = learn(code, part, inside & ~astray(slid, part, parts), len(parts))[:, code]
+    lacks = np.zeros(part.shape, bool)
+    if name != "front" and taught is not None:
+        lacks = missing(code, part, taught, known_front)
+    table = learn(code, part, inside & ~astray(slid, part, parts) & ~lacks, len(parts))
+    likely = table[:, code]
     for p in range(len(parts)):
         box, far = around(part == p, NEARBY), np.ones(part.shape, bool)
         if box:
@@ -504,6 +577,15 @@ for name, closer in rounds:
         alien |= rough
     elif name == "front":
         spilt = alien
+    alien |= lacks
+    for p in range(len(parts) if not closer else 0):  # a closer look is for the head
+        box = around(part == p, 2 * CHECK)
+        if box and (part == p).sum() > 4 * SMALL:
+            bare, regular = plain(slid[box], part[box] == p)
+            if regular:
+                checked.add(p)
+            if p in checked:
+                alien[box] |= bare
     good = (part >= 0) & ~alien
     # The rim of a picture is tinged by what is behind.
     good &= ~spread(~inside, margin, np.logical_or)
@@ -575,6 +657,9 @@ for name, closer in rounds:
         colour = sample(full, *near) * (1 - crisp) + sample(whole, *aim) * crisp
         # Side pictures give way to front and back: no two pictures agree exactly at the join.
         k = angle[mine] * (0.25 + 0.75 * sure[:, 0])
+        k *= 1 - sample(lacks.astype(np.float32), x, y)[:, 0]
+        if p in checked:  # its own checks from elsewhere are better than a guess
+            k *= sure[:, 0]
         if name != "front" and "front" in names:
             # Two drawn faces never agree: what the front sees well, it paints alone.
             k *= 1 - on_face[mine] * np.clip(-1.5 * normal[mine, 1] - 0.15, 0, 1)
@@ -621,32 +706,64 @@ for p in range(len(parts)):
     overall = (1 - unsure) * tone(place[mine]) + unsure * usual
     sure = sure * np.where(tiny[mine], 0.35, 1)[:, None]
     done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
-for p in patterned:
-    # The inside of a checked trouser leg would stay plain: it takes the check of its outside.
-    mine = belongs == p
-    bare, donors = (np.nonzero(mine & side)[0] for side in (weight <= 0.02, weight > 0.1))
-    donors = donors[:: 1 + len(donors) // 60000]
-    if not len(bare) or not len(donors):
-        continue
-    tree = KDTree(len(donors))
-    for i, at in enumerate(place[donors]):
-        tree.insert(at, i)
-    tree.balance()
+for p in checked:
+    # The inside of a checked trouser leg would stay plain: it takes the check of its outside. What
+    # an apron hides further up takes the check that shows below it, to and fro.
     low, tall = place[:, 2].min(), np.ptp(place[:, 2])
-    # Both legs are one part: each height of each side has its own middle.
-    limb = ((place[:, 2] - low) / tall * 50).astype(int) * 2 + (place[:, 0] > 0)
-    for n in np.unique(limb[bare]):
-        ring = place[mine & (limb == n)]
-        middle = (ring.min(0) + ring.max(0)) / 2
-        for i in bare[limb[bare] == n]:
-            away = [place[i].copy(), place[i].copy()]
-            for axis in (0, 1):
-                away[axis][axis] = 2 * middle[axis] - away[axis][axis]
-            found = min((tree.find(at) for at in away), key=lambda hit: hit[2])
-            if found[2] < 0.02 * tall:
-                done[i] = done[donors[found[1]]]
+    for right in (False, True):  # both legs are one part
+        mine = np.nonzero((belongs == p) & ((place[:, 0] > 0) == right))[0]
+        bare, donors = (mine[side] for side in (weight[mine] <= 0.02, weight[mine] > 0.1))
+        donors = donors[:: 1 + len(donors) // 60000]
+        if not len(bare) or not len(donors):
+            continue
+        level = np.clip(((place[mine, 2] - low) / tall * 50).astype(int), 0, 49)
+        rows = np.unique(level)
+        rings = [place[mine[level == row], :2] for row in rows]
+        middles = np.array([(ring.min(0) + ring.max(0)) / 2 for ring in rings])
+        at_height = low + (rows + 0.5) * tall / 50
+
+        def round_it(spots, rings=(at_height, middles)):
+            """Where spots lie around the leg, and how far out."""
+            z = place[spots, 2]
+            out = place[spots, :2] - np.stack([np.interp(z, rings[0], m) for m in rings[1].T], 1)
+            return np.arctan2(out[:, 1], out[:, 0]), np.hypot(*out.T)
+
+        turn, out = round_it(donors)
+        wide = float(np.median(out))
+        tree = KDTree(3 * len(donors))
+        for i, (angle, z) in enumerate(zip(turn.tolist(), place[donors, 2].tolist(), strict=True)):
+            for again in (-1, 0, 1):
+                tree.insert(((angle + again * 2 * np.pi) * wide, z, 0), i)
+        tree.balance()
+        shows = np.bincount(np.clip(((place[donors, 2] - low) / tall * 50).astype(int), 0, 49))
+        shows = np.nonzero(shows > 0.3 * shows.max())[0]
+        under, over = (low + at * tall / 50 for at in (shows.min(), shows.max() + 1))
+        # The spots that lend their colour lie further apart than these cells.
+        cells = ((place[bare] - low) / (0.002 * tall)).astype(int)
+        _, one, cell = np.unique(cells, axis=0, return_index=True, return_inverse=True)
+        lent = np.full(len(one), -1)
+        turn, _ = round_it(bare[one])
+        for k, (angle, z) in enumerate(
+            zip(turn.tolist(), place[bare[one], 2].tolist(), strict=True)
+        ):
+            far = (z - under) % (2 * (over - under))
+            there = under + min(far, 2 * (over - under) - far)
+            for height in (z, there):
+                # Always the first way that will do: neighbours that differ in it would make noise.
+                ways = [(to * wide, height, 0) for to in (angle, -angle, np.pi - angle)]
+                found = [tree.find(at) for at in ways]
+                near = [hit for hit in found if hit[2] < 0.004 * tall]
+                if near:
+                    lent[k] = donors[near[0][1]]
+                    break
+            else:
+                hit = min(found, key=lambda hit: hit[2])
+                if hit[2] < 0.03 * tall:
+                    lent[k] = donors[hit[1]]
+        lent = lent[cell.ravel()]
+        done[bare[lent >= 0]] = done[lent[lent >= 0]]
 # The pictures have their own shading, but where none of them shows a spot it would look bare. Not
-# too dark: a raised arm or chin brings such spots into the light.
+# too dark: a raised arm or chin brings such spots into the light, and a step what an apron hides.
 seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]
 done = without_shine(np.clip(done, 0, 1))
 
@@ -656,7 +773,7 @@ for sheet in sheets:
     count = int(filled.sum())
     here = slice(start, start + count)
     shade = (1 - creases(meshes(objects), sheet["image"])[filled])[:, None]
-    new[filled, :3] = done[here] * (1 - shade * (0.5 - 0.35 * seen[here]))
+    new[filled, :3] = done[here] * (1 - np.minimum(shade * (0.5 - 0.35 * seen[here]), DARKEST))
     start += count
     for _ in range(8):  # past the edge of each island, or its seams show
         for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
