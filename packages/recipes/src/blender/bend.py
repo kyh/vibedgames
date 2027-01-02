@@ -244,23 +244,39 @@ class Picture:
         return sample(field, across / self.metre + self.middle - 0.5, up) * (way, 1)
 
 
+def whole(group, move):
+    """`move` as one shift and one growth of the whole group."""
+    places = np.concatenate([corners(o) for o in group])
+    centre = places.mean(0)
+    by, off = move(places), (places - centre)[:, [0, 2]]
+    # The front sets the size, and the sides leave it alone.
+    grow = (by[:, [0, 2]] * off).sum() / (off**2).sum()
+    return lambda places: by.mean(0) + grow * (places - centre)
+
+
 def steady(head, move):
     """`move`, but the head only shifts and grows as a whole, and what is on it goes along: a face
     pulled wide no longer looks like the person, however well its outline fits."""
     places = np.concatenate([corners(o) for o in head])
     low, high = places.min(0), places.max(0)
-    middle, half, centre = (low + high) / 2, (high - low) / 2, places.mean(0)
-    by, off = move(places), (places - centre)[:, [0, 2]]
-    # The front sets the size, and the sides leave it alone.
-    grow = (by[:, [0, 2]] * off).sum() / (off**2).sum()
+    middle, half = (low + high) / 2, (high - low) / 2
+    as_one = whole(head, move)
 
     def steadied(places):
         away = np.maximum(np.abs(places - middle) / half - 1, 0).max(1)
         share = np.clip(1 - FADE * away, 0, 1)[:, None]
-        whole = by.mean(0) + grow * (places - centre)
-        return move(places) * (1 - share) + whole * share
+        return move(places) * (1 - share) + as_one(places) * share
 
     return steadied
+
+
+def hat_of(parts, head):
+    """What is worn on top of the head. Bent to an outline, its rim would turn round."""
+    if not head:
+        return []
+    top = max(corners(o)[:, 2].max() for o in head)
+    worn = [o for o in parts if o not in head and re.search(r"@Head(\.\d+)?$", o.name)]
+    return [o for o in worn if corners(o)[:, 2].mean() > top]
 
 
 def corners(o):
@@ -270,8 +286,11 @@ def corners(o):
     return co.reshape(-1, 3) @ world[:3, :3].T + world[:3, 3]
 
 
-def shift(parts, tall, base, move):
-    """Moves every vertex and joint by what `move` gives for where it is."""
+def shift(parts, tall, head, hat, move):
+    """Moves every vertex and joint by what `move` gives for where it is, a head and a hat each as
+    a whole."""
+    as_one = whole(hat, move) if hat else None
+    move = steady(head, move) if head else move
     for o in bpy.context.scene.objects:
         world = np.array(o.matrix_world)
         if o.type == "EMPTY" and not o.children:
@@ -279,7 +298,7 @@ def shift(parts, tall, base, move):
         if o not in parts:
             continue
         places = corners(o)
-        by = move(places)
+        by = as_one(places) if o in hat else move(places)
         if np.ptp(places, axis=0).max() < 0.05 * tall:
             by[:] = by.mean(0)  # eyes and buttons keep their shape
         co = (places + by - world[:3, 3]) @ np.linalg.inv(world[:3, :3]).T
@@ -299,6 +318,7 @@ def bend(parts, pictures, tall, base):
     head = [o for o in parts if re.match(r"(head|face)(@|\.|$)", o.name, re.I)]
     # A helmet built of pieces has no part of that name.
     head = head or [o for o in parts if re.search(r"@Head(\.\d+)?$", o.name)]
+    hat = hat_of(parts, head)
     if not head and any(base_image(s.material) for o in parts for s in o.material_slots):
         fail("fit bends the parts before they are joined and painted: pass the scene's export")
 
@@ -325,7 +345,7 @@ def bend(parts, pictures, tall, base):
         def move(places, field=field):
             return from_front(field, places)
 
-        shift(parts, tall, base, steady(head, move) if head else move)
+        shift(parts, tall, head, hat, move)
         if step == 0:
             # A side drawn in another pose, such as with an arm held out, would only mislead.
             for view in views.values():
@@ -337,4 +357,4 @@ def bend(parts, pictures, tall, base):
             def reach(places, fields=fields):
                 return from_sides(fields, places)
 
-            shift(parts, tall, base, steady(head, reach) if head else reach)
+            shift(parts, tall, head, hat, reach)
