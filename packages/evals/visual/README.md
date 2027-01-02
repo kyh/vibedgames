@@ -35,7 +35,7 @@ Send each builder only its directory and this instruction.
 Run one pair at a time. Use a Playwright Chromium installation or set `CHROMIUM_PATH` to a local Chromium executable. Supply trusted static folders containing `index.html`. The runner serves requests from the respective build through Playwright and blocks external HTTP requests. It does not publish anything.
 
 ```sh
-pnpm eval:visual "$game" "$work/left" "$work/right" "$work/review"
+node scripts/visual-benchmark.ts "$game" "$work/left" "$work/right" "$work/review"
 ```
 
 The output directory must be new. Give reviewers only `blind/`, the brief and the references. Open `blind/index.html` to compare frames. Keep `key.json` private until verdicts are recorded. Each pair gets a random A/B assignment.
@@ -51,7 +51,7 @@ The output directory must be new. Give reviewers only `blind/`, the brief and th
 For a second look when normal capture missed the action, repeat with a new output directory and `--stepped`.
 
 ```sh
-pnpm eval:visual rail "$work/left" "$work/right" "$work/motion" --stepped
+node scripts/visual-benchmark.ts rail "$work/left" "$work/right" "$work/motion" --stepped
 ```
 
 This optional diagnostic pauses the browser clock before navigation and advances in 100 ms jumps. Each input gets frames at 300, 800, 1400 and 1600 ms of simulated time. For the railway, inspect the first descending span, train position halfway through the final action, arrival and reset. Each invocation randomizes the labels again. Keep the keys private and pair runs by build after independent review.

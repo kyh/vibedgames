@@ -18,7 +18,7 @@ const parseArgs = (argv: string[]) => {
     } else if (arg === "--name") {
       name = argv[(i += 1)];
     } else if (arg === "--help" || arg === "-h") {
-      console.log("Usage: pnpm admin:create -- --email <email> --name <name> [--remote]");
+      console.log("Usage: node scripts/create-admin.ts --email <email> --name <name> [--remote]");
       process.exit(0);
     }
   }

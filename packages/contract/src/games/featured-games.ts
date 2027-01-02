@@ -25,7 +25,7 @@ export interface FeaturedGame {
   accent: string;
   /** The first is the one printed on its cartridge. */
   categories: readonly [GameCategory, ...GameCategory[]];
-  /** Address of its cover video, which `pnpm cover:add` uploads and prints: a silent loop, 16:9 like the label. */
+  /** Address of its cover video, which `node scripts/add-cover.ts` uploads and prints: a silent loop, 16:9 like the label. */
   clip?: string;
   name: string;
   slug: string;

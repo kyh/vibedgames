@@ -75,5 +75,5 @@ games/*/android/
 games/*/refs/*.png
 games/*/captures/
 
-# pnpm plugin:openai output
+# pnpm build:openai-plugin output
 /vibedgames-*.zip

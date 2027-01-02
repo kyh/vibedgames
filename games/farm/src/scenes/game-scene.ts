@@ -963,7 +963,7 @@ export class GameScene extends Scene {
     this.retryPendingSave(dt);
   }
 
-  /** The `pnpm net:check` view: this farmer and every other one as drawn this frame. */
+  /** The `node scripts/net-check.ts` view: this farmer and every other one as drawn this frame. */
   netDiagnostics() {
     const id = this.net?.playerId ?? null;
 

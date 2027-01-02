@@ -140,7 +140,7 @@ Netcode (`src/net/`):
 - `window.__GAME_DIAGNOSTICS__.online.net` reports snapshot rate and size, the
   guest's lag behind the host, its last correction and a tally of them, the
   render delay behind server time, and on the host the input buffer.
-  `__GAME_DIAGNOSTICS__.net` is the `pnpm net:check` contract: this page's own
+  `__GAME_DIAGNOSTICS__.net` is the `node scripts/net-check.ts` contract: this page's own
   body and every other human's body as drawn this frame.
 
 ```bash

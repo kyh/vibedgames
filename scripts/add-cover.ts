@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 
 import { contentTypeForPath } from "@repo/contract/games/content-types";
 
-import { createClient } from "../src/lib/api.ts";
+import { createClient } from "../apps/cli/src/lib/api.ts";
 
-const USAGE = `Usage: pnpm cover:add <slug> <video>
+const USAGE = `Usage: node scripts/add-cover.ts <slug> <video>
 
   Uploads the cover video of a game the site features, straight to storage, and
   prints its address for that game's \`clip\` in
