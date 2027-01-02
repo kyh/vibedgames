@@ -74,6 +74,19 @@ export const featuredGames: FeaturedGame[] = [
     tags: ["3d", "multiplayer"],
   },
   {
+    accent: "#ff742e",
+    categories: ["battle"],
+    colorScheme: "dark",
+    description:
+      "Pick one of eight fighters and knock rivals off floating arenas. Duel online or battle with up to four players on one screen.",
+    keywords: ["rift", "platform fighter", "fighting", "brawler", "pvp", "1v1", "local"],
+    name: "Skybreak",
+    preview: "/covers/skybreak.webp",
+    previewPortrait: "/covers/skybreak-portrait.webp",
+    slug: "skybreak",
+    tags: ["3d", "multiplayer"],
+  },
+  {
     accent: "#2fd6d0",
     categories: ["battle"],
     clip: "https://riftveil.vibedgames.com/__vg/cover/9dc6f3f610508543.mp4",

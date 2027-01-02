@@ -15,7 +15,7 @@ export {
 export const DEFAULT_GAME = "starfall";
 
 /** Posters whose artwork runs to its edges, shown whole between the controls instead of cropped. */
-export const FRAMED_POSTERS = new Set(["paper-rush"]);
+export const FRAMED_POSTERS = new Set(["paper-rush", "skybreak"]);
 
 /** The cover cut down to the size of a cartridge's label; `test/og-media.test.ts` says how to make one. */
 export const labelImage = ({ slug }: FeaturedGame) => `/covers/labels/${slug}.webp`;
