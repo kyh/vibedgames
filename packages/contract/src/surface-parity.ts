@@ -7,6 +7,8 @@ import {
   HOSTED_ASSET_TOOL_NAMES,
   HOSTED_ASSET_TOOLS,
   hostedToolProcedure,
+  MODEL_RECIPES,
+  modelProcedure,
   recipeProcedure,
 } from "./asset/recipe-schema.ts";
 import type { HostedAssetToolName } from "./asset/recipe-schema.ts";
@@ -90,12 +92,10 @@ export interface CommandReasons {
  * true.
  */
 export const CAPABILITIES: Capabilities = {
-  "asset inspect-model": { procedures: [contract.asset.inspectModel] },
-  "asset optimize": { procedures: [contract.asset.optimize] },
   ...Object.fromEntries(
     ASSET_RECIPES.map((recipe) => [`asset ${recipe}`, recipeCapability(recipe)]),
   ),
-  "asset render-model": {
+  "asset render-threejs": {
     noFlag: {
       names: ["export_name", "project_url"],
       why: "--export is export_name, and the command packs and uploads the project itself",
@@ -104,24 +104,18 @@ export const CAPABILITIES: Capabilities = {
       names: ["export", "help", "keep_harness", "out_dir", "project"],
       why: "the short name for export_name, and the folders on this machine it reads and writes",
     },
-    procedures: [contract.asset.renderModel],
+    procedures: [contract.asset.renderThreejs],
   },
   ...Object.fromEntries(
     HOSTED_ASSET_TOOL_NAMES.map((name) => [`asset ${name}`, hostedToolCapability(name)]),
   ),
 
-  "blender add-animations": { procedures: [contract.blender.addAnimations] },
-  "blender bake": { procedures: [contract.blender.bake] },
-  "blender decimate": { procedures: [contract.blender.decimate] },
   "blender execute-code": { procedures: [contract.blender.executeCode] },
   "blender export": { procedures: [contract.blender.export] },
   "blender get-scene-info": { procedures: [contract.blender.getSceneInfo] },
   "blender import-asset": { procedures: [contract.blender.importAsset] },
-  "blender measure": { procedures: [contract.blender.measure] },
   "blender preview": { procedures: [contract.blender.preview] },
-  "blender project-texture": { procedures: [contract.blender.projectTexture] },
   "blender render": { procedures: [contract.blender.render] },
-  "blender rig": { procedures: [contract.blender.rig] },
   "blender search-assets": { procedures: [contract.blender.searchAssets] },
   "blender session": { procedures: [contract.blender.session] },
 
@@ -190,6 +184,14 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.asset.status, contract.generate.status],
   },
+  ...Object.fromEntries(
+    MODEL_RECIPES.map((recipe) => [
+      `model ${recipe}`,
+      { procedures: [contract.model[modelProcedure(recipe)]] },
+    ]),
+  ),
+  "model inspect": { procedures: [contract.model.inspect] },
+  "model optimize": { procedures: [contract.model.optimize] },
   "playtest run": {
     noFlag: {
       names: ["archive_url", "args", "site"],

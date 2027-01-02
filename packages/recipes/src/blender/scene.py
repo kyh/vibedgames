@@ -134,7 +134,7 @@ VIEWS = {
 
 def render(scene, preview):
     render = scene.render
-    size = P.get("max_size", P.get("size"))
+    size = P["size"]
     ratio = render.resolution_x / render.resolution_y if P.get("mode", "camera") == "camera" else 1
     render.resolution_x = max(4, int(size * min(1, ratio)))
     render.resolution_y = max(4, int(size / max(1, ratio)))

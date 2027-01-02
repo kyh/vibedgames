@@ -9,7 +9,7 @@ export const MAX_CLIPS = 16;
 const modelUrl = z
   .url({ protocol: /^https?$/u })
   .describe(
-    "A GLB's URL: one generate returned (e.g. generate 3d's `model_glb`), one an asset procedure returned, or a local file put through generate upload",
+    "A GLB's URL: one generate returned (e.g. generate 3d's `model_glb`), one another step returned, or a local file put through generate upload",
   );
 
 export const inspectInput = z.object({ model_url: modelUrl });
@@ -21,7 +21,7 @@ export const optimizeInput = z.object({
     .describe(
       "`meshopt` (the default) quantizes and meshopt-compresses geometry and animation, which three.js's GLTFLoader decodes with `setMeshoptDecoder`; `quantize` only quantizes, needing no decoder; `none` keeps full-precision floats",
     ),
-  height: z
+  height_meters: z
     .number()
     .positive()
     .max(10_000)
@@ -40,15 +40,15 @@ export const optimizeInput = z.object({
     .max(1)
     .default(0.01)
     .describe(
-      "How far simplification may move the surface, as a fraction of the model's size; 0.01 (the default) keeps the silhouette, raise it if target_triangles is not reached",
+      "How far simplification may move the surface, as a fraction of the model's size; 0.01 (the default) keeps the silhouette, raise it if `triangles` is not reached",
     ),
-  size: z
+  length_meters: z
     .number()
     .positive()
     .max(10_000)
     .optional()
     .describe(
-      "Scale uniformly so the model's longest side is this long in metres, e.g. 4.5 for a car; not with height",
+      "Scale uniformly so the model's longest side is this long in metres, e.g. 4.5 for a car; not with height_meters",
     ),
   strip_meshes: z
     .boolean()
@@ -56,25 +56,25 @@ export const optimizeInput = z.object({
     .describe(
       "Drop meshes, materials and textures and keep the skeleton and its animations, for a clip file played on a character loaded separately",
     ),
-  target_triangles: z
+  triangles: z
     .number()
     .int()
     .min(16)
     .max(5_000_000)
     .optional()
     .describe(
-      "Simplify to about this many triangles, e.g. 8000 for a prop or 25000 for a hero character; omit to keep the mesh",
+      "Simplify to about this many triangles, e.g. 8000 for a prop or 25000 for a hero character; omit to keep the mesh. Below about a fifth of the model's triangles it tears: use model decimate",
     ),
   up_axis: z
     .enum(["y", "z"])
     .default("y")
     .describe("The model's up axis: `z` (some scans and CAD exports) is turned to glTF's y-up"),
-  yaw_degrees: z
+  turn_degrees: z
     .number()
     .min(-360)
     .max(360)
     .optional()
     .describe(
-      "Turn the model about its up axis, e.g. -90 for a model that faces +x to face +z (glTF's forward)",
+      "Turn the model around its height, counterclockwise from above, e.g. -90 for a model that faces +x to face +z (glTF's forward)",
     ),
 });

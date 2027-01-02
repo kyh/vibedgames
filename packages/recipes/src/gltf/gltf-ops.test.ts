@@ -171,7 +171,7 @@ describe("optimizeGlb", () => {
   test("turns a z-up model y-up, scales it to a height and grounds it", async () => {
     const { stats } = await optimizeGlb(await model({ up: "z" }), {
       ...OPTIMIZE_DEFAULTS,
-      height: 1,
+      height_meters: 1,
       origin: "feet",
       up_axis: "z",
     });
@@ -187,7 +187,7 @@ describe("optimizeGlb", () => {
     const { stats } = await optimizeGlb(await model(), {
       ...OPTIMIZE_DEFAULTS,
       origin: "center",
-      size: 4,
+      length_meters: 4,
     });
 
     assert.equal(Math.max(...stats.bounds.size), 4);
@@ -205,10 +205,10 @@ describe("optimizeGlb", () => {
     const once = await optimizeGlb(source, {
       ...OPTIMIZE_DEFAULTS,
       compress: "meshopt",
-      height: 1.8,
+      height_meters: 1.8,
     });
 
-    const twice = await optimizeGlb(once.bytes, { ...OPTIMIZE_DEFAULTS, height: 0.9 });
+    const twice = await optimizeGlb(once.bytes, { ...OPTIMIZE_DEFAULTS, height_meters: 0.9 });
 
     assert.ok(
       Math.abs((once.stats.bounds.size[1] ?? 0) - 1.8) < 0.001,
@@ -222,7 +222,7 @@ describe("optimizeGlb", () => {
 
   test("refuses height and size together", async () => {
     await assert.rejects(
-      optimizeGlb(await model(), { ...OPTIMIZE_DEFAULTS, height: 1, size: 1 }),
+      optimizeGlb(await model(), { ...OPTIMIZE_DEFAULTS, height_meters: 1, length_meters: 1 }),
       /height or size/u,
     );
   });
@@ -231,7 +231,7 @@ describe("optimizeGlb", () => {
     const { stats } = await optimizeGlb(await model({ cells: 40 }), {
       ...OPTIMIZE_DEFAULTS,
       simplify_error: 0.1,
-      target_triangles: 200,
+      triangles: 200,
     });
 
     assert.ok(stats.triangles <= 400, `${stats.triangles} triangles`);
@@ -301,7 +301,7 @@ describe("optimizeGlb", () => {
   test("strip_meshes after normalizing keeps the character's scale on the clip", async () => {
     const { bytes } = await optimizeGlb(await model({ clip: "run" }), {
       ...OPTIMIZE_DEFAULTS,
-      height: 1,
+      height_meters: 1,
       strip_meshes: true,
     });
 

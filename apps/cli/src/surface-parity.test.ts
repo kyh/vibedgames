@@ -13,7 +13,7 @@ import {
   toolName,
 } from "@repo/contract/surface-parity";
 
-import { OPTIONS as RENDER_MODEL_OPTIONS } from "./commands/asset/render-model.ts";
+import { OPTIONS as RENDER_THREEJS_OPTIONS } from "./commands/asset/render-threejs.ts";
 import { PACKAGE_ROOT } from "./lib/package-root.ts";
 import { mainCommand } from "./main-command.ts";
 
@@ -105,7 +105,7 @@ test("the README lists every command beside its tool, and nothing else", () => {
   assert.deepEqual(listed.toSorted(), expected.toSorted());
 });
 
-const PARSED_FLAGS = new Map([["asset render-model", Object.keys(RENDER_MODEL_OPTIONS)]]);
+const PARSED_FLAGS = new Map([["asset render-threejs", Object.keys(RENDER_THREEJS_OPTIONS)]]);
 
 const SKILLS_ROOT = path.join(PACKAGE_ROOT, "../../skills");
 

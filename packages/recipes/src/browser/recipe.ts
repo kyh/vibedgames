@@ -6,9 +6,9 @@ import type { RecipeInput } from "@repo/contract/asset/recipe-schema";
 import type { JsonValue, RecipeContext } from "../recipe.ts";
 import { MAX_CAPTURE } from "../exec.ts";
 import { ensureDir, insideDir, need, one, RecipeError } from "../recipe.ts";
-import { renderFactory } from "./render-model.ts";
+import { renderFactory } from "./render-threejs.ts";
 
-type Params = Omit<RecipeInput<"render-model">, "project_url" | "wait_seconds">;
+type Params = Omit<RecipeInput<"render-threejs">, "project_url" | "wait_seconds">;
 
 const SOFTWARE_GL = [
   "--use-angle=swiftshader",
@@ -60,8 +60,8 @@ const unpack = async (ctx: RecipeContext<Params>, source: string) => {
   return dir;
 };
 
-/** The hosted `render-model` recipe: unpacks the project and renders it against the image's three. */
-export const renderModel = async (ctx: RecipeContext<Params>) => {
+/** The hosted `render-threejs` recipe: unpacks the project and renders it against the image's three. */
+export const renderThreejs = async (ctx: RecipeContext<Params>) => {
   const modules = need(ctx.tools.renderModules, "vite, playwright and three");
   const project = await unpack(ctx, one(ctx.files, "project_url"));
   const factory = insideDir(project, ctx.params.factory);

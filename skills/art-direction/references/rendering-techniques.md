@@ -143,7 +143,7 @@ Not in the browser: **virtual shadow maps**, **ray-traced shadows**, **RTAO**,
   front; if you see blotches first, halve it. In three.js: `surface.rough` in
   `art-style` → `modules/realism.md`. Needs something to reflect.
 - **Normal mapping**: fine surface detail in a tangent-space map. Bake from a
-  detailed mesh with `vg blender bake`.
+  detailed mesh with `vg model bake`.
 - **Detail maps**: a second, tiled normal or albedo layer for close-up detail.
   Blend in the shader at 4–8× the base tiling.
 - **Triplanar mapping**: project textures along three axes for terrain and

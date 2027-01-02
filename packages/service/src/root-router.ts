@@ -7,6 +7,7 @@ import { blenderRouter } from "./blender/blender-router.ts";
 import { creditsRouter } from "./credits/credits-router.ts";
 import { gamesRouter } from "./games/games-router.ts";
 import { generateRouter } from "./generate/generate-router.ts";
+import { modelRouter } from "./model/model-router.ts";
 import { os } from "./orpc.ts";
 import { playtestRouter } from "./playtest/playtest-router.ts";
 import { referencesRouter } from "./references/references-router.ts";
@@ -24,6 +25,7 @@ export const appRouter = os.router({
   credits: creditsRouter,
   games: gamesRouter,
   generate: generateRouter,
+  model: modelRouter,
   playtest: playtestRouter,
   references: referencesRouter,
   report: reportRouter,

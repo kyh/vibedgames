@@ -72,7 +72,7 @@ For project scaffolding, interactive browser controls or packaging, use the [CLI
 | Scaffold a game    | `vg new <slug>`                                         | (shell only)                                                   |
 | Make art and audio | `vg generate image\|video\|3d\|music\|sound\|speech\|…` | `generate_image`, `generate_video`, `generate_3d`, …           |
 | Any other model    | `vg generate run <model>`                               | (shell only)                                                   |
-| Process assets     | `vg asset <tool>` (sheets, GLB optimize, audio master…) | `asset_<tool>` (`asset_pack_spritesheet`, `asset_optimize`, …) |
+| Process assets     | `vg asset <tool>` (sheets, GLB optimize, audio master…) | `asset_<tool>` (`asset_pack_spritesheet`, `model_optimize`, …) |
 | Playtest           | `vg playtest`, `vg playtest run`                        | `playtest_run`                                                 |
 | Ship               | `vg deploy`                                             | `deploy`                                                       |
 | Find references    | `vg references search\|get`                             | `references_search`, `references_get`                          |

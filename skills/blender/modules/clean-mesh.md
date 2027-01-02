@@ -2,7 +2,7 @@
 
 A sculpted, melted or generated mesh has far more faces than a game can draw. This makes a light copy with new UVs and bakes the heavy one's surface into its normal map, and its dark corners into an occlusion map.
 
-First try `vg blender decimate` (`ai-models` → `references/3d.md`): one command, keeps the colour, and is right for props and scenery. Use this script when the mesh **bends** (a creature, a face, cloth), because even quads fold cleanly, or when the heavy mesh came from your own script.
+First try `vg model decimate` (`ai-models` → `references/3d.md`): one command, keeps the colour, and is right for props and scenery. Use this script when the mesh **bends** (a creature, a face, cloth), because even quads fold cleanly, or when the heavy mesh came from your own script.
 
 | Model                     | Faces to ask for | Normal map |
 | ------------------------- | ---------------- | ---------- |

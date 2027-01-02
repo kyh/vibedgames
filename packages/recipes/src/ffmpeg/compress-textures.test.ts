@@ -8,9 +8,9 @@ import { test } from "node:test";
 import { Document, NodeIO } from "@gltf-transform/core";
 
 import type { RecipeContext } from "../recipe.ts";
-import { textureCompress } from "./texture-compress.ts";
+import { compressTextures } from "./compress-textures.ts";
 
-type Params = Parameters<typeof textureCompress>[0]["params"];
+type Params = Parameters<typeof compressTextures>[0]["params"];
 
 const KTX2 =
   "q0tUWCAyMLsNChoKHQAAAAEAAAAEAAAABAAAAAAAAAAAAAAAAQAAAAEAAAAAAAAAaAAAAEwAAAC0AAAAMAAAAAAAAAAAAAAAAAAAAAAAAADkAAAAAAAAADAAAAAAAAAAMAAAAAAAAABMAAAAAAAAAAIASAABAQIAAAAAAAMAAAAAAAAAAAAHAAAAAAAAAAAA/wAAAAgABwEAAAAAAAAAAP8AAAAQAAcCAAAAAAAAAAD/AAAALAAAAEtUWHdyaXRlcgBrdHggY3JlYXRlIHY0LjQuMiAvIGxpYmt0eCB2NC40LjIA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA/AAA";
@@ -30,7 +30,7 @@ const modelWith = async (file: string, mime: string) => {
 };
 
 const compress = async (made: string, format: Params["format"]) => {
-  const dir = mkdtempSync(path.join(tmpdir(), "texture-compress-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "compress-textures-"));
   const model = path.join(dir, "in.glb");
   const steps: string[] = [];
 
@@ -47,11 +47,11 @@ const compress = async (made: string, format: Params["format"]) => {
       return { code: 0, stderr: "", stdout: "" };
     };
 
-    const { result } = await textureCompress({
+    const { result } = await compressTextures({
       files: { model_url: model },
-      name: "texture-compress",
+      name: "compress-textures",
       out: dir,
-      params: { format, max_size: 512, model_url: model, quality: 85, wait_seconds: 0 },
+      params: { format, size: 512, model_url: model, quality: 85, wait_seconds: 0 },
       run: leaveAsItWas,
       tools: { gltfTransform: "gltf-transform", ktx: "ktx" },
       work: dir,

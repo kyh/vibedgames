@@ -58,9 +58,9 @@ export const ASSET_TOOLS = {
     description: "Rebuild an object from a reference image as rigged three.js code.",
     load: rawTool(async () => await import("./asset/rebuild-object.ts")),
   },
-  "render-model": {
+  "render-threejs": {
     description: "Render a three.js factory from fixed cameras for review (local or hosted).",
-    load: rawTool(async () => await import("./asset/render-model.ts")),
+    load: rawTool(async () => await import("./asset/render-threejs.ts")),
   },
   "scale-image": {
     description: "Scale a PNG: nearest-neighbour upscale or Lanczos resize.",

@@ -3,7 +3,7 @@ import type { addAnimationsInput } from "@repo/contract/asset/recipe-schema";
 import { GltfInputError, mergeClipsGlb, SkeletonMismatchError } from "@repo/recipes/gltf";
 import type { z } from "zod";
 
-import { badRequest, fetchModel, GLB, storeModel } from "../asset/model-files.ts";
+import { badRequest, fetchModel, GLB, storeModel } from "./model-files.ts";
 import type { ORPCContext } from "../orpc.ts";
 
 type AddAnimations = z.infer<typeof addAnimationsInput>;

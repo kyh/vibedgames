@@ -1,5 +1,5 @@
 import { ORPCError } from "@orpc/server";
-import { MAX_ASSET_BYTES } from "@repo/contract/asset/asset-schema";
+import { MAX_ASSET_BYTES } from "@repo/contract/model/model-schema";
 import { GltfInputError } from "@repo/recipes/gltf";
 
 import { readBytesBounded } from "../generate/provider-io.ts";
@@ -49,7 +49,7 @@ export const fetchModel = async (context: ORPCContext, url: string, label: strin
     ) {
       throw new ORPCError("PAYLOAD_TOO_LARGE", {
         cause: error,
-        message: `${label} is over ${MAX_ASSET_BYTES} bytes, more than this step holds in memory; shrink its textures first with asset texture-compress, or a generated model with blender decimate.`,
+        message: `${label} is over ${MAX_ASSET_BYTES} bytes, more than this step holds in memory; shrink its textures first with model compress-textures, or a generated model with model decimate.`,
       });
     }
 

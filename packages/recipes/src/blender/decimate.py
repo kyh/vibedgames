@@ -250,7 +250,7 @@ if len(drawn) > 1:
     bpy.ops.object.join()
 high = bpy.context.view_layer.objects.active
 if high.data.shape_keys:
-    fail("the model has morph targets, which a new mesh would lose; use asset optimize")
+    fail("the model has morph targets, which a new mesh would lose; use model optimize")
 before = triangles(high)
 if before <= P["triangles"]:
     fail(f"the model already has {before} triangles")

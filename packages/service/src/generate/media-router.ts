@@ -80,7 +80,7 @@ export const mediaRouter = (runModel: RunModel) => ({
         context,
         fromOrderedViews,
         bodyOf(input.options, {
-          face_limit: Math.max(1000, input.target_polycount ?? 30_000),
+          face_limit: Math.max(1000, input.triangles ?? 30_000),
           image_urls: views,
         }),
         input.wait_seconds,
@@ -95,7 +95,7 @@ export const mediaRouter = (runModel: RunModel) => ({
       image_urls: several ? views : undefined,
       pose_mode: input.pose_mode,
       prompt: front === undefined ? input.prompt : undefined,
-      target_polycount: input.target_polycount,
+      target_polycount: input.triangles,
       topology: input.topology,
     };
 
@@ -114,7 +114,10 @@ export const mediaRouter = (runModel: RunModel) => ({
         MEDIA_MODELS.music[0],
         bodyOf(input.options, {
           force_instrumental: input.force_instrumental,
-          music_length_ms: input.music_length_ms,
+          music_length_ms:
+            input.duration_seconds === undefined
+              ? undefined
+              : Math.round(input.duration_seconds * 1000),
           prompt: input.prompt,
         }),
         input.wait_seconds,
@@ -168,7 +171,7 @@ export const mediaRouter = (runModel: RunModel) => ({
 
     const fields = {
       aspect_ratio: input.aspect_ratio,
-      duration: input.duration,
+      duration: input.duration_seconds === undefined ? undefined : String(input.duration_seconds),
       end_image_url: input.end_image_url,
       generate_audio: input.generate_audio,
       image_url: input.image_url,

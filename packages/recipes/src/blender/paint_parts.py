@@ -429,7 +429,7 @@ def bits(place, belongs, tall, size=TINY):
 
 
 def arms(objects, by):
-    """Moves the parts that `blender decimate` marked as arms backwards, out of the body's way."""
+    """Moves the parts that `model decimate` marked as arms backwards, out of the body's way."""
     for o in objects:
         if ARM_MARK in o.data.attributes:
             mark = grab(o.data.attributes[ARM_MARK].data, "value", 1)
@@ -475,7 +475,7 @@ reset()
 objects, _ = import_model(IN["model_url"])
 sheets = lay_out(meshes(objects))
 if not sheets:
-    fail("the model has no base colour texture; run it through `blender decimate` first")
+    fail("the model has no base colour texture; run it through `model decimate` first")
 place = np.concatenate([s["place"][s["used"]] for s in sheets])
 normal = np.concatenate([s["normal"][s["used"]] for s in sheets])
 normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
@@ -662,7 +662,7 @@ for name, closer in rounds:
     if fit < P["min_overlap"]:
         fail(
             f"the {name} picture's outline matches only {fit:.0%} of the model's; "
-            "compare them with `blender measure` and correct the parts that are off"
+            "compare them with `model measure` and correct the parts that are off"
         )
     part = np.where(have, nearest(seen, parts), -1)
     known = mask & ~astray(pic, part, parts)

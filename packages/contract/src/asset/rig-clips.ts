@@ -1,4 +1,4 @@
-/** The animation clips `blender rig` can put on a character, all in place at 30 frames a second. */
+/** The animation clips `model rig` can put on a character, all in place at 30 frames a second. */
 export const RIG_CLIPS = [
   "angry",
   "backflip",

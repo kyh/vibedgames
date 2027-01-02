@@ -7,7 +7,7 @@
     ".": "./src/index.ts",
     "./gltf": "./src/gltf/gltf-ops.ts",
     "./python-text-hooks": "./src/python-text-hooks.ts",
-    "./render-model": "./src/browser/render-model.ts",
+    "./render-threejs": "./src/browser/render-threejs.ts",
     "./tools": "./src/tools.ts"
   },
   "scripts": {

@@ -1581,7 +1581,7 @@ reset()
 objects, _ = import_model(IN["model_url"])
 bpy.context.view_layer.update()
 if armatures(objects):
-    fail("the model already has a skeleton; use blender add-animations to give it clips")
+    fail("the model already has a skeleton; use model add-animations to give it clips")
 skins = meshes(objects)
 if not skins:
     fail("the file holds no mesh")

@@ -72,4 +72,4 @@ for name, (_, turns) in SPIN.items():
 
 Move the vehicle at the printed speed, and scale the clip's playback rate with its speed: `action.timeScale = speed / printed`. A negative rate drives it backwards. A game that already knows the distance travelled can skip the clip and turn the wheels itself.
 
-Check it with `blender_preview` in `frames` mode at four frames from the left and the right: every pin sits in its rod's eye, no spoke passes through the frame, and frame 0 matches the last. After export, `asset_inspect_model` should list one clip.
+Check it with `blender_preview` in `frames` mode at four frames from the left and the right: every pin sits in its rod's eye, no spoke passes through the frame, and frame 0 matches the last. After export, `model_inspect` should list one clip.

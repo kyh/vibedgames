@@ -170,10 +170,10 @@ how they fit together and how to make the result _fun_.
      with the frame size its JSON reports (`spritesheets`).
    - Emitted-light FX: `generate video` on black → `asset video-to-sheet`
      (`pixel-art` Recipe 5).
-   - 3D character: `generate 3d` → `blender decimate` → `blender rig` (skeleton
-     and clips, one file) → `asset optimize`.
-   - 3D prop: `generate 3d` → `asset optimize` (`asset texture-compress` first
-     when `asset inspect-model` shows heavy textures; `blender render` to look at it).
+   - 3D character: `generate 3d` → `model decimate` → `model rig` (skeleton
+     and clips, one file) → `model optimize`.
+   - 3D prop: `generate 3d` → `model optimize` (`model compress-textures` first
+     when `model inspect` shows heavy textures; `model render` to look at it).
    - Sound: `generate sound|music|speech` → `asset audio-master`.
 
 3. **Core loop.** For fixed boards and single-screen games, fit the stage

@@ -45,33 +45,33 @@ Game art and audio on default models. `vg generate run` takes any other model.
 
 Private cloud scenes, plus one-step jobs on a model file.
 
-| Command                      | MCP tool                  | What it does                                                      |
-| ---------------------------- | ------------------------- | ----------------------------------------------------------------- |
-| `vg blender session`         | `blender_session`         | Create, list, resume, fork, restore or delete a scene             |
-| `vg blender execute-code`    | `blender_execute_code`    | Run Python in the scene                                           |
-| `vg blender get-scene-info`  | `blender_get_scene_info`  | List the scene's objects, materials and animations                |
-| `vg blender preview`         | `blender_preview`         | Take pictures of the scene from several angles                    |
-| `vg blender search-assets`   | `blender_search_assets`   | Search Poly Haven for models, textures and HDRIs                  |
-| `vg blender import-asset`    | `blender_import_asset`    | Bring in a model, an image or a Poly Haven asset                  |
-| `vg blender render`          | `blender_render`          | Render a scene or a model file as an image or a turntable video   |
-| `vg blender export`          | `blender_export`          | Export the scene, or convert an FBX or OBJ to GLB                 |
-| `vg blender measure`         | `blender_measure`         | Lay a grid in metres over pictures, or check a model against them |
-| `vg blender parts`           | —                         | Write the helpers that build a model from measured parts          |
-| `vg blender decimate`        | `blender_decimate`        | Make a lighter copy that keeps the look                           |
-| `vg blender bake`            | `blender_bake`            | Bake a detailed model's maps onto a game-ready one                |
-| `vg blender project-texture` | `blender_project_texture` | Paint pictures back onto a model                                  |
-| `vg blender rig`             | `blender_rig`             | Give a character a skeleton and animate it                        |
-| `vg blender add-animations`  | `blender_add_animations`  | Add animations to a rigged character                              |
+| Command                     | MCP tool                 | What it does                                                      |
+| --------------------------- | ------------------------ | ----------------------------------------------------------------- |
+| `vg blender session`        | `blender_session`        | Create, list, resume, fork, restore or delete a scene             |
+| `vg blender execute-code`   | `blender_execute_code`   | Run Python in the scene                                           |
+| `vg blender get-scene-info` | `blender_get_scene_info` | List the scene's objects, materials and animations                |
+| `vg blender preview`        | `blender_preview`        | Take pictures of the scene from several angles                    |
+| `vg blender search-assets`  | `blender_search_assets`  | Search Poly Haven for models, textures and HDRIs                  |
+| `vg blender import-asset`   | `blender_import_asset`   | Bring in a model, an image or a Poly Haven asset                  |
+| `vg blender render`         | `blender_render`         | Render a scene or a model file as an image or a turntable video   |
+| `vg blender export`         | `blender_export`         | Export the scene, or convert an FBX or OBJ to GLB                 |
+| `vg model measure`          | `model_measure`          | Lay a grid in metres over pictures, or check a model against them |
+| `vg blender parts`          | —                        | Write the helpers that build a model from measured parts          |
+| `vg model decimate`         | `model_decimate`         | Make a lighter copy that keeps the look                           |
+| `vg model bake`             | `model_bake`             | Bake a detailed model's maps onto a game-ready one                |
+| `vg model project-texture`  | `model_project_texture`  | Paint pictures back onto a model                                  |
+| `vg model rig`              | `model_rig`              | Give a character a skeleton and animate it                        |
+| `vg model add-animations`   | `model_add_animations`   | Add animations to a rigged character                              |
 
 ### 3D models
 
-| Command                     | MCP tool                 | What it does                                                           |
-| --------------------------- | ------------------------ | ---------------------------------------------------------------------- |
-| `vg asset inspect-model`    | `asset_inspect_model`    | Report a GLB's triangles, size, textures, skeleton and clips           |
-| `vg asset optimize`         | `asset_optimize`         | Fix a GLB's scale, facing and pivot, cut its triangles and compress it |
-| `vg asset texture-compress` | `asset_texture_compress` | Resize and recompress a GLB's textures                                 |
-| `vg asset render-model`     | `asset_render_model`     | Take review pictures of a three.js model written as code               |
-| `vg asset rebuild-object`   | —                        | Rebuild an object from a picture as three.js code, one step at a time  |
+| Command                      | MCP tool                  | What it does                                                           |
+| ---------------------------- | ------------------------- | ---------------------------------------------------------------------- |
+| `vg model inspect`           | `model_inspect`           | Report a GLB's triangles, size, textures, skeleton and clips           |
+| `vg model optimize`          | `model_optimize`          | Fix a GLB's scale, facing and pivot, cut its triangles and compress it |
+| `vg model compress-textures` | `model_compress_textures` | Resize and recompress a GLB's textures                                 |
+| `vg asset render-threejs`    | `asset_render_threejs`    | Take review pictures of a three.js model written as code               |
+| `vg asset rebuild-object`    | —                         | Rebuild an object from a picture as three.js code, one step at a time  |
 
 ### Sprites and images
 
@@ -177,7 +177,7 @@ vg games delete <slug> --yes
 - **No prompts without a TTY.** Anything destructive refuses with exit 2 and
   names the flag to pass instead of waiting for input.
 - **One spelling for flags.** Flags take dashes and a tool's fields take underscores, as their names do:
-  `vg blender rig --model-url` is `blender_rig` with `model_url`. `vg generate run` takes a model's own inputs the same way.
+  `vg model rig --model-url` is `model_rig` with `model_url`. `vg generate run` takes a model's own inputs the same way.
 - **One name everywhere.** Each command that reaches the server calls the same API
   procedure as its MCP tool: `vg games list`, `games_list` and `games.list`; `vg blender execute-code`,
   `blender_execute_code` and `blender.executeCode`. The full API is at [`/openapi.json`](https://www.vibedgames.com/openapi.json).

@@ -6,11 +6,11 @@ import { after, describe, test } from "node:test";
 
 import { exec } from "../exec.ts";
 import { findTools, runRecipe } from "../index.ts";
-import { resolveViews } from "./render-model.ts";
+import { resolveViews } from "./render-threejs.ts";
 
 const tools = { ...findTools(), renderModules: path.join(tmpdir(), "no-render-modules") };
 
-const dir = mkdtempSync(path.join(tmpdir(), "render-model-test-"));
+const dir = mkdtempSync(path.join(tmpdir(), "render-threejs-test-"));
 
 after(() => {
   rmSync(dir, { force: true, recursive: true });
@@ -32,7 +32,7 @@ const packed = async (name: string, build: (root: string) => void) => {
   return tarball;
 };
 
-describe("render-model views", () => {
+describe("render-threejs views", () => {
   test("names map to fixed angles, az<deg> to an azimuth at 12 degrees", () => {
     assert.deepEqual(
       [...resolveViews(["three-quarter", "side", "az45"])],
@@ -60,7 +60,7 @@ describe("render-model views", () => {
 });
 
 describe(
-  "render-model project archive",
+  "render-threejs project archive",
   { skip: tools.tar === undefined && "tar is missing" },
   () => {
     test("refuses node_modules", async () => {
@@ -70,7 +70,7 @@ describe(
       });
 
       await assert.rejects(
-        runRecipe("render-model", { files: { project_url: tarball }, params, tools }),
+        runRecipe("render-threejs", { files: { project_url: tarball }, params, tools }),
         /node_modules/u,
       );
     });
@@ -81,7 +81,7 @@ describe(
       });
 
       await assert.rejects(
-        runRecipe("render-model", { files: { project_url: tarball }, params, tools }),
+        runRecipe("render-threejs", { files: { project_url: tarball }, params, tools }),
         /not a plain file/u,
       );
     });
@@ -92,7 +92,7 @@ describe(
       });
 
       await assert.rejects(
-        runRecipe("render-model", { files: { project_url: tarball }, params, tools }),
+        runRecipe("render-threejs", { files: { project_url: tarball }, params, tools }),
         /has no src\/prop\.ts/u,
       );
     });

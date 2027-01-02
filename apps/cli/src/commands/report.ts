@@ -24,7 +24,7 @@ const issueArgs = {
     type: "string",
   },
   "tool-name": {
-    description: 'The command, MCP tool or skill it happened with, e.g. "asset optimize".',
+    description: 'The command, MCP tool or skill it happened with, e.g. "model optimize".',
     type: "string",
   },
   ...outputArgs,

@@ -698,7 +698,7 @@ assert len(held["tank"]) == 1 and held["tank"] == held["valve"], held
   });
 
   test("an FBX converts with its animation", async () => {
-    const { result } = await runRecipe("fbx-to-glb", {
+    const { result } = await runRecipe("convert", {
       params: {},
       files: { model_url: at("move.fbx") },
       out: at("convert"),
@@ -708,7 +708,7 @@ assert len(held["tank"]) == 1 and held["tank"] == held["valve"], held
   });
 
   test("a clip keeps its length, whatever frame rate it was made at", async () => {
-    const { outputs } = await runRecipe("fbx-to-glb", {
+    const { outputs } = await runRecipe("convert", {
       params: {},
       files: { model_url: at("moving.glb") },
       out: at("moving"),

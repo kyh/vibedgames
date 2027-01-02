@@ -9,7 +9,7 @@ import { HOSTED_ASSET_TOOL_NAMES } from "@repo/contract/asset/recipe-schema";
 
 import { ASSET_TOOLS } from "./asset-tools.ts";
 
-const PYTHON_TOOLS = new Set(["align-framing", "rebuild-object", "render-model"]);
+const PYTHON_TOOLS = new Set(["align-framing", "rebuild-object", "render-threejs"]);
 
 const nodeTools = Object.keys(ASSET_TOOLS).filter((name) => !PYTHON_TOOLS.has(name));
 
@@ -114,8 +114,8 @@ test("vg asset <tool> --help names the tool and lists its options", () => {
   assert.match(help.stdout, /--input-dir <value>/u);
 });
 
-test("every asset tool runs hosted except the interactive editor and render-model's own recipe", () => {
-  const local = new Set(["render-model", "tilemap-editor"]);
+test("every asset tool runs hosted except the interactive editor and render-threejs's own recipe", () => {
+  const local = new Set(["render-threejs", "tilemap-editor"]);
 
   assert.deepEqual(
     HOSTED_ASSET_TOOL_NAMES,

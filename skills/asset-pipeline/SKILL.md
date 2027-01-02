@@ -6,7 +6,7 @@ description: "Prepare game assets, chain voice, animation and video generation, 
 # Prepare game assets
 
 - For narration, batch generation and custom multi-step chains, follow [multi-step media](references/media.md). The [video sound](references/video-with-audio.md) guide covers individual shots. Cutscenes, talking portraits and lip-sync are `cinematics`.
-- For 3D authoring, use the `blender` skill. Inspect and optimize the resulting GLB with `vg asset inspect-model` and `vg asset optimize`, and compress textures that fill graphics memory with `vg asset texture-compress --format ktx2` (loading them: `threejs` → `modules/asset-loader.md`).
+- For 3D authoring, use the `blender` skill. Inspect and optimize the resulting GLB with `vg model inspect` and `vg model optimize`, and compress textures that fill graphics memory with `vg model compress-textures --format ktx2` (loading them: `threejs` → `modules/asset-loader.md`).
 - For sprites and tiles, build the manifest below and check it against the files before shipping.
 
 `vg asset` commands keep a game's art pipeline consistent and debuggable. Run from repo root. No Python, no `uv`, nothing to install beyond `vg`.

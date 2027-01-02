@@ -846,7 +846,7 @@ describe("generate assets", () => {
         image_url: "https://media.example/front.png",
         left_url: "https://media.example/left.png",
         pose_mode: "a-pose",
-        target_polycount: 500,
+        triangles: 500,
         wait_seconds: 0,
       },
       { context: contextAs("user") },

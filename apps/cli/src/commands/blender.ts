@@ -1,5 +1,5 @@
 import path from "node:path";
-import { defineCommand, runCommand } from "citty";
+import { defineCommand } from "citty";
 import { consola } from "consola";
 import type { z } from "zod";
 import type { RouterOutputs } from "@repo/contract";
@@ -8,16 +8,14 @@ import {
   blenderSessionInput,
   blenderSearchInput,
 } from "@repo/contract/asset/recipe-schema";
-import { cameraInput, blenderExportInput, blenderRenderInput } from "@repo/contract/asset/workflow";
 import { createClient } from "../lib/api.ts";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
 import { uploadFile } from "../lib/media-upload.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { finish, followJob } from "../lib/recipe-job.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
-import { takeFlag, whereArg } from "../lib/where.ts";
+import { whereArg } from "../lib/where.ts";
 import type { JsonObject, JsonValue } from "../lib/types.ts";
-import { recipeCommand } from "./asset-recipes.ts";
 import { partsCommand } from "./blender-parts.ts";
 
 type Client = ReturnType<typeof createClient>;
@@ -54,7 +52,6 @@ const sceneCommand = (
   description: string,
   fields: Fields,
   submit: (client: Client, input: JsonObject) => Promise<Job>,
-  fileRecipe?: "render" | "fbx-to-glb",
 ) => {
   const args = {
     ...mediaFlagArgs(fields),
@@ -68,25 +65,6 @@ const sceneCommand = (
     meta: { name, description },
     run: async ({ args: given, rawArgs }) => {
       assertKnownFlags(rawArgs, args);
-
-      if (fileRecipe && takeFlag(rawArgs, "--model-url").value !== undefined) {
-        if (takeFlag(rawArgs, "--session-id").value !== undefined) {
-          throw new Error("Pass --session-id or --model-url, not both.");
-        }
-
-        const render = fileRecipe === "render";
-        const { rest, value } = takeFlag(rawArgs, render ? "--mode" : "--format");
-
-        if (value !== undefined && value !== (render ? "turntable" : "glb")) {
-          throw new Error(
-            render ? "A model_url uses turntable mode." : "A file conversion exports GLB.",
-          );
-        }
-
-        await runCommand(recipeCommand(fileRecipe), { rawArgs: [...rest] });
-
-        return;
-      }
 
       if (given.where !== "auto" && given.where !== "cloud") {
         throw new Error("Session operations run in the cloud. Use --where cloud or omit --where.");
@@ -131,11 +109,14 @@ const execute = RECIPES["blender-execute-code"];
 const inspect = RECIPES["blender-get-scene-info"];
 const preview = RECIPES["blender-preview"];
 const add = RECIPES["blender-import-asset"];
+const render = RECIPES["blender-render"];
+const exportScene = RECIPES["blender-export"];
 
 export const blenderCommand = defineCommand({
   meta: {
     name: "blender",
-    description: "Create and edit cloud Blender scenes, render and export game assets.",
+    description:
+      "Create, edit, render and export live cloud Blender scenes. `vg model` takes finished model files.",
   },
   subCommands: {
     session: metadataCommand(
@@ -176,25 +157,16 @@ export const blenderCommand = defineCommand({
     ),
     render: sceneCommand(
       "render",
-      "Render a session camera or use --model-url for a GLB turntable. Set --frames above one for video.",
-      blenderRenderInput.in.shape,
-      async (client, input) => await client.blender.render(cameraInput.parse(input)),
-      "render",
+      render.description,
+      render.input.shape,
+      async (client, input) => await client.blender.render(render.input.parse(input)),
     ),
     export: sceneCommand(
       "export",
-      "Export a session, or use --model-url to convert an FBX or OBJ directly to GLB.",
-      blenderExportInput.in.shape,
-      async (client, input) =>
-        await client.blender.export(RECIPES["blender-export"].input.strict().parse(input)),
-      "fbx-to-glb",
+      exportScene.description,
+      exportScene.input.shape,
+      async (client, input) => await client.blender.export(exportScene.input.parse(input)),
     ),
-    bake: recipeCommand("bake"),
     parts: partsCommand,
-    measure: recipeCommand("measure"),
-    decimate: recipeCommand("decimate"),
-    "project-texture": recipeCommand("project-texture"),
-    rig: recipeCommand("rig"),
-    "add-animations": recipeCommand("add-animations"),
   },
 });

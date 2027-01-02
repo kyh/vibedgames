@@ -144,7 +144,7 @@ reset()
 dst_objects, dst_actions = import_model(IN["model_url"])
 dst = next(iter(armatures(dst_objects)), None)
 if dst is None:
-    fail("model_url has no armature; rig it first (blender rig)")
+    fail("model_url has no armature; rig it first (model rig)")
 for o in dst_objects:
     ad = o.animation_data
     if ad and ad.action:

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
 import { KEEP_REVISIONS } from "../keep-days.ts";
-import { MAX_CLIPS } from "./asset-schema.ts";
+import { MAX_CLIPS } from "../model/model-schema.ts";
 import { RIG_CLIPS } from "./rig-clips.ts";
 
 /**
@@ -298,7 +298,7 @@ export const trailerRenderInput = z
     }
   });
 
-export const fbxToGlbInput = z.object({
+export const convertInput = z.object({
   model_url: mediaUrl("An FBX or OBJ model, e.g. from a motion or 3D generator"),
   wait_seconds: waitSeconds,
 });
@@ -340,14 +340,14 @@ export const addAnimationsInput = z
     },
   );
 
-export const textureCompressInput = z.object({
+export const compressTexturesInput = z.object({
   format: z
     .enum(["webp", "ktx2", "png", "jpeg"])
     .default("webp")
     .describe(
       "`webp` (the default, small on disk), `ktx2` (Basis, small in GPU memory, needs KTX2Loader), `png` or `jpeg`",
     ),
-  max_size: z
+  size: z
     .number()
     .int()
     .min(16)
@@ -485,7 +485,7 @@ export const rigInput = z.object({
     "The character GLB without a skeleton, on two legs, arms clear of the body in an A-pose or a T-pose",
   ),
   parts_url: mediaUrl(
-    "For a model built from separate parts: the GLB as the scene exported it, before `blender decimate` joined them. Not needed while `model_url` itself still has those parts. A part's name says which bones may move it (`pauldron@LeftArm` stays rigid, `sleeve@LeftArm,LeftForeArm` bends), and an empty named `joint LeftArm` places that joint",
+    "For a model built from separate parts: the GLB as the scene exported it, before `model decimate` joined them. Not needed while `model_url` itself still has those parts. A part's name says which bones may move it (`pauldron@LeftArm` stays rigid, `sleeve@LeftArm,LeftForeArm` bends), and an empty named `joint LeftArm` places that joint",
   ).optional(),
   preview: z
     .boolean()
@@ -538,7 +538,7 @@ export const projectTextureInput = z.object({
     .boolean()
     .default(false)
     .describe(
-      "Paint only where a picture differs from the model's own paint, and leave the rest untouched. For pictures `blender render --engine paint` took of this model, with a smear, hole or stray patch edited out",
+      "Paint only where a picture differs from the model's own paint, and leave the rest untouched. For pictures `model render --engine paint` took of this model, with a smear, hole or stray patch edited out",
     ),
   right_url: mediaUrl(
     "The subject's own right side, used only where front and back leave gaps",
@@ -554,7 +554,7 @@ export const renderInput = z.object({
     .enum(["cycles", "workbench", "paint"])
     .default("cycles")
     .describe(
-      "`cycles` (lit, the default), `workbench` (flat, fast, for silhouettes) or `paint` (the model's own colours, no light, seen straight on: edit it, then `blender project-texture --only-changes`)",
+      "`cycles` (lit, the default), `workbench` (flat, fast, for silhouettes) or `paint` (the model's own colours, no light, seen straight on: edit it, then `model project-texture --only-changes`)",
     ),
   frames: z
     .number()
@@ -574,8 +574,8 @@ export const renderInput = z.object({
   wait_seconds: waitSeconds,
 });
 
-/** The camera presets `render-model` names; `az<degrees>` adds any azimuth at 12° elevation. */
-export const RENDER_MODEL_VIEWS = [
+/** The camera presets `render-threejs` names; `az<degrees>` adds any azimuth at 12° elevation. */
+export const RENDER_THREEJS_VIEWS = [
   "three-quarter",
   "front",
   "side",
@@ -589,7 +589,7 @@ const RENDER_VIEW = /^(?:three-quarter|front|side|back|left|top|raking|az-?\d{1,
 
 const PROJECT_PATH = /^(?!\/)(?!(?:.*\/)?\.\.?(?:\/|$))[\w./-]{0,255}[\w-]$/u;
 
-export const renderModelInput = z.object({
+export const renderThreejsInput = z.object({
   elevation: z
     .number()
     .min(-89)
@@ -621,7 +621,7 @@ export const renderModelInput = z.object({
       "Override every material with neutral matte and write `<view>-stripped.png`: the geometry evidence a pass gate asks for beside the lit run",
     ),
   project_url: mediaUrl(
-    "A .tar of the factory, the local modules it imports and the `public/` files it loads, at their paths in the project (`vg asset render-model` packs it)",
+    "A .tar of the factory, the local modules it imports and the `public/` files it loads, at their paths in the project (`vg asset render-threejs` packs it)",
   ),
   size: z
     .number()
@@ -640,7 +640,7 @@ export const renderModelInput = z.object({
     .max(16)
     .default(["three-quarter", "front", "side"])
     .describe(
-      `Camera views: ${RENDER_MODEL_VIEWS.join(", ")}, or az<degrees> for any azimuth (e.g. az45, az135)`,
+      `Camera views: ${RENDER_THREEJS_VIEWS.join(", ")}, or az<degrees> for any azimuth (e.g. az45, az135)`,
     ),
   wait_seconds: waitSeconds,
 });
@@ -656,7 +656,7 @@ interface HostedAssetTool {
 
 /**
  * The `vg asset <tool>` commands that also run hosted, through the internal `tool` recipe: every
- * local tool but the interactive tilemap editor, and render-model, which is a recipe of its own.
+ * local tool but the interactive tilemap editor, and render-threejs, which is a recipe of its own.
  * Each is its own `asset.<camelCase name>` procedure, `vg asset <name> --where cloud` and
  * `asset_<name>` MCP tool, so no call picks an operation by name.
  */
@@ -845,7 +845,7 @@ export const statusInput = z.object({
 
 /** What the asset procedures say about how a recipe runs and is billed, unless a recipe says otherwise. */
 export const RECIPE_HOSTING =
-  "Runs in a Vibedgames container and bills its compute time to credits (from $0.01). `vg asset` runs it on the caller's machine instead when the tool it needs is installed.";
+  "Runs in a Vibedgames container and bills its compute time to credits (from $0.01). `vg` runs it on the caller's machine instead when the tool it needs is installed.";
 
 interface RecipeDefinition {
   title: string;
@@ -858,10 +858,10 @@ interface RecipeDefinition {
   hosting?: string;
   /**
    * Served elsewhere instead of as `asset.<camelCase name>`, `vg asset <name>` and the
-   * `asset_<name>` tool: `playtest` and `references` by their own contracts, `tools` as one
+   * `asset_<name>` tool: `blender`, `model`, `playtest` and `references` by their own contracts, `tools` as one
    * procedure per HOSTED_ASSET_TOOLS entry.
    */
-  router?: "blender" | "playtest" | "references" | "tools";
+  router?: "blender" | "model" | "playtest" | "references" | "tools";
 }
 
 export const blenderSessionInput = z
@@ -937,7 +937,11 @@ export const RECIPES = {
         .describe(
           "Python with bpy and staged inputs available. For a long script, upload it, pass its URL in input_urls and run `exec(open(inputs[0]).read())`",
         ),
-      input_urls: z.array(mediaUrl("File available in the Python inputs list")).max(16).optional(),
+      input_urls: z
+        .array(mediaUrl("File available in the Python inputs list"))
+        .max(16)
+        .optional()
+        .describe("Files the script reads, as local paths in its `inputs` list, in this order"),
     }),
   ),
   "blender-get-scene-info": sceneJob(
@@ -945,8 +949,15 @@ export const RECIPES = {
     "Read scene objects, geometry, transforms, materials and animation names.",
     z.object({
       ...scene,
-      query: z.string().max(128).default(""),
-      root: z.string().optional(),
+      query: z
+        .string()
+        .max(128)
+        .default("")
+        .describe("Only objects whose name contains this; every object by default"),
+      root: z
+        .string()
+        .optional()
+        .describe("An object's exact name: only it and everything parented under it"),
       fields: z
         .array(
           z.enum([
@@ -962,8 +973,9 @@ export const RECIPES = {
             "bones",
           ]),
         )
-        .optional(),
-      limit: z.number().int().min(1).max(100).default(20),
+        .optional()
+        .describe("What to report for each object; everything by default"),
+      limit: z.number().int().min(1).max(100).default(20).describe("Maximum objects to return"),
     }),
   ),
   "blender-preview": sceneJob(
@@ -995,13 +1007,7 @@ export const RECIPES = {
           .describe(
             "Frame numbers for frames mode; by default six spread over the scene's range. At most 24 pictures a call, so 8 frames from 3 views",
           ),
-        max_size: z
-          .number()
-          .int()
-          .min(64)
-          .max(1024)
-          .default(512)
-          .describe("Longest edge in pixels"),
+        size: z.number().int().min(64).max(1024).default(512).describe("Longest edge in pixels"),
         shading: z.enum(["solid", "rendered"]).default("rendered").describe("solid or rendered"),
       })
       .refine(
@@ -1017,11 +1023,15 @@ export const RECIPES = {
       .object({
         ...scene,
         model_url: mediaUrl("Model or image").optional(),
-        source: z.enum(["media", "polyhaven"]).default("media"),
+        source: z
+          .enum(["media", "polyhaven"])
+          .default("media")
+          .describe("`media` imports model_url, `polyhaven` imports the library asset in id"),
         id: z
           .string()
           .regex(/^[a-zA-Z0-9_-]{1,100}$/u)
-          .optional(),
+          .optional()
+          .describe("A Poly Haven asset's id, from blender search-assets"),
         asset_type: z
           .enum(["models", "hdris", "textures"])
           .default("models")
@@ -1037,37 +1047,75 @@ export const RECIPES = {
   ),
   "blender-export": sceneJob(
     "Export Blender scene",
-    "Write a downloadable file. Exporting blend includes the whole scene. A GLB drops node materials such as noise, ramps and bump: `result.lost_materials` names them, and `bake_size` keeps them.",
+    "Write the scene to a GLB, FBX, OBJ, USD or blend file. Exporting blend includes the whole scene. A GLB drops node materials such as noise, ramps and bump: `result.lost_materials` names them, and `bake_size` keeps them.",
     z.object({
       ...scene,
-      format: z.enum(["glb", "fbx", "obj", "usd", "blend"]).default("glb"),
-      objects: z.array(z.string()).min(1).max(128).optional(),
-      apply_modifiers: z.boolean().default(true),
-      include_animations: z.boolean().default(true),
-      bake_size: z.number().int().min(64).max(4096).optional(),
+      format: z
+        .enum(["glb", "fbx", "obj", "usd", "blend"])
+        .default("glb")
+        .describe("glb, fbx, obj, usd or blend"),
+      objects: z
+        .array(z.string())
+        .min(1)
+        .max(128)
+        .optional()
+        .describe("Object names to export; the whole scene by default"),
+      apply_modifiers: z.boolean().default(true).describe("Apply mesh modifiers on export"),
+      include_animations: z
+        .boolean()
+        .default(true)
+        .describe("Export animation clips when supported"),
+      bake_size: z
+        .number()
+        .int()
+        .min(64)
+        .max(4096)
+        .optional()
+        .describe(
+          "Bake what a GLB cannot carry (noise, ramps, bump) into textures this many pixels wide, one set per object. Without it those maps are dropped and result.lost_materials names them",
+        ),
     }),
   ),
   "blender-render": sceneJob(
     "Render Blender camera",
-    "Render a still or an animation from the scene camera.",
+    "Render a still or a video through the scene's own camera; set the camera and lights first. For a finished GLB, use model render.",
     z.object({
       ...scene,
-      frame: z.number().int().default(1),
-      frames: z.number().int().min(1).max(240).default(1),
-      samples: z.number().int().min(1).max(256).default(32),
-      size: z.number().int().min(64).max(2048).default(768),
+      frame: z.number().int().default(1).describe("The frame to render, or a video's first"),
+      frames: z
+        .number()
+        .int()
+        .min(1)
+        .max(240)
+        .default(1)
+        .describe("How many frames: 1 for a still, 2 to 240 for an MP4"),
+      samples: z
+        .number()
+        .int()
+        .min(1)
+        .max(256)
+        .default(32)
+        .describe("Cycles samples per pixel, 1 to 256"),
+      size: z
+        .number()
+        .int()
+        .min(64)
+        .max(2048)
+        .default(768)
+        .describe("Longest edge in pixels, 64 to 2048"),
     }),
   ),
 
   "add-animations": {
     description:
-      "Adds animations made elsewhere to a rigged character GLB, such as one from `blender rig`, which has its own clip library. Clips of the same rig are copied joint by joint; clips on another humanoid skeleton (Mixamo, SMPL, UE5, or a motion generator's FBX) are retargeted in Blender and baked. Returns the character with every animation in one file; follow with `asset optimize`.",
+      "Adds animations made elsewhere to a rigged character GLB, such as one from `model rig`, which has its own clip library. Clips of the same rig are copied joint by joint; clips on another humanoid skeleton (Mixamo, SMPL, UE5, or a motion generator's FBX) are retargeted in Blender and baked. Returns the character with every animation in one file; follow with `model optimize`.",
     title: "Add animations to a character",
     capSeconds: 300,
     hosting:
-      "Same-rig GLBs are merged in the call, free; any other clip runs in a Vibedgames container billed by the second (from $0.01), or on the caller's machine when Blender is installed. Backs `vg blender add-animations`.",
+      "Same-rig GLBs are merged in the call, free; any other clip runs in a Vibedgames container billed by the second (from $0.01), or on the caller's machine when Blender is installed. Backs `vg model add-animations`.",
     image: "blender",
     input: addAnimationsInput,
+    router: "model",
     tools: ["blender"],
   },
   "audio-master": {
@@ -1081,11 +1129,12 @@ export const RECIPES = {
   },
   bake: {
     description:
-      "Bakes maps (normal, ambient occlusion, base colour, roughness, metallic) from a high-poly GLB onto a low-poly GLB with UVs, in Blender, and returns the low-poly GLB with the maps applied. Keeps a detailed `generate 3d` mesh's surface on a simplified copy (`asset optimize --target-triangles`); follow with `asset texture-compress`.",
+      "Bakes maps (normal, ambient occlusion, base colour, roughness, metallic) from a high-poly GLB onto a low-poly GLB with UVs, in Blender, and returns the low-poly GLB with the maps applied. Keeps a detailed `generate 3d` mesh's surface on a simplified copy (`model optimize --triangles`); follow with `model compress-textures`.",
     title: "Bake maps from a detailed model onto a game-ready one",
     capSeconds: 300,
     image: "blender",
     input: bakeInput,
+    router: "model",
     tools: ["blender"],
   },
   measure: {
@@ -1095,42 +1144,47 @@ export const RECIPES = {
     capSeconds: 240,
     image: "blender",
     input: measureInput,
+    router: "model",
     tools: ["blender"],
   },
   decimate: {
     description:
-      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. For a hero, generate at 300,000 triangles and bring it down to 30,000 here: sharper than generating at 30,000. `asset optimize --target-triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
+      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. For a hero, generate at 300,000 triangles and bring it down to 30,000 here: sharper than generating at 30,000. `model optimize --triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
     title: "Decimate a model and keep its look",
     capSeconds: 300,
     image: "blender",
     input: decimateInput,
+    router: "model",
     tools: ["blender"],
   },
   "project-texture": {
     description:
-      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then project them. The front and back pictures do most of the work. For a model built in Blender code from parts in flat colours, set `by_part`. To repair one smear or stray patch, edit it out of a `blender render --engine paint` picture of the model and pass that with `only_changes`. Returns how well each outline matched and the share painted; look at the result before using it.",
+      "Paints straight-on pictures of a subject back onto its model in Blender, and returns the GLB with the same mesh, UVs, rig and clips. Sharpens the face and details `generate 3d` blurs: give it the pictures the model was made from. For another outfit or colour scheme, edit those pictures without moving the outline, then project them. The front and back pictures do most of the work. For a model built in Blender code from parts in flat colours, set `by_part`. To repair one smear or stray patch, edit it out of a `model render --engine paint` picture of the model and pass that with `only_changes`. Returns how well each outline matched and the share painted; look at the result before using it.",
     title: "Project pictures onto a model as its texture",
     capSeconds: 300,
     image: "blender",
     input: projectTextureInput,
+    router: "model",
     tools: ["blender"],
   },
   rig: {
     description:
-      "Rigs a person or any two-legged character in Blender: finds the joints, builds a skeleton whose hands close, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made or one built from parts in a scene, after `blender decimate`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to the `RightGrip` node, whose +y runs along the handle. For an animal, or a body with a tail or wings, read the blender skill's creature-rig module.",
+      "Rigs a person or any two-legged character in Blender: finds the joints, builds a skeleton whose hands close, binds the mesh and puts animations on it, in one GLB with named clips. Takes any character GLB without a skeleton, such as one `generate 3d` made or one built from parts in a scene, after `model decimate`. Returns the joints it found, notes on what it had to guess, and `preview.png`, a row of moments per clip: look at it, and correct a bone in the wrong place with `joints`. Bones are named Hips, Spine, LeftArm, RightHand and so on; attach a weapon to the `RightGrip` node, whose +y runs along the handle. For an animal, or a body with a tail or wings, read the blender skill's creature-rig module.",
     title: "Rig and animate a character",
     capSeconds: 300,
     image: "blender",
     input: rigInput,
+    router: "model",
     tools: ["blender"],
   },
-  "fbx-to-glb": {
+  convert: {
     description:
-      "Imports an FBX or OBJ in Blender, armature and animations included, and exports a GLB, for `asset inspect-model` and `asset optimize`. To put an FBX's animation on a character, give it to `blender add-animations` instead.",
+      "Imports an FBX or OBJ in Blender, armature and animations included, and exports a GLB, for `model inspect` and `model optimize`. To put an FBX's animation on a character, give it to `model add-animations` instead.",
     title: "Convert FBX or OBJ to GLB",
     capSeconds: 60,
     image: "blender",
-    input: fbxToGlbInput,
+    input: convertInput,
+    router: "model",
     tools: ["blender"],
   },
   "frames-to-video": {
@@ -1169,25 +1223,27 @@ export const RECIPES = {
     capSeconds: 300,
     image: "blender",
     input: renderInput,
+    router: "model",
     tools: ["blender"],
   },
-  "render-model": {
+  "render-threejs": {
     description:
       "Renders a procedural three.js factory (TypeScript that `rebuild-object generate-threejs-factory` writes) in headless Chromium from fixed cameras framed by its own bounds, and returns a PNG per view, contact.json (mesh, material and geometry counts, socket and pivot names, bounds, page errors) and parts.json (the runtime part manifest `rebuild-object check-part-coverage` reads). The image-to-threejs skill's review step: run it lit and with `map_stripped` once per pass.",
     title: "Render a three.js factory for review",
     capSeconds: 120,
     image: "browser",
-    input: renderModelInput,
+    input: renderThreejsInput,
     tools: ["browser"],
   },
 
-  "texture-compress": {
+  "compress-textures": {
     description:
-      "Resizes every texture of a GLB to fit a size and recompresses it as WebP, KTX2 (Basis), PNG or JPEG. Use it when `asset inspect-model` shows textures carry the bytes, or a model is over `asset optimize`'s size limit; then `asset optimize`.",
+      "Resizes every texture of a GLB to fit a size and recompresses it as WebP, KTX2 (Basis), PNG or JPEG. Use it when `model inspect` shows textures carry the bytes, or a model is over `model optimize`'s size limit; then `model optimize`.",
     title: "Resize and recompress a model's textures",
     capSeconds: 120,
     image: "tools",
-    input: textureCompressInput,
+    input: compressTexturesInput,
+    router: "model",
     tools: ["gltf-transform"],
   },
   tool: {
@@ -1237,28 +1293,29 @@ export const isRecipeName = (name: string): name is RecipeName => Object.hasOwn(
 
 export const RECIPE_NAMES = Object.keys(RECIPES).filter(isRecipeName);
 
-/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; the Blender ones run through `blender`, the playtest ones through `playtest`, the `tool` one through each hosted tool, `reference-clip` through `references`. */
+/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; any other names its router. */
 export type AssetRecipe = {
-  [N in RecipeName]: (typeof RECIPES)[N] extends { router: string } | { image: "blender" }
-    ? never
-    : N;
+  [N in RecipeName]: (typeof RECIPES)[N] extends { router: string } ? never : N;
 }[RecipeName];
 
-/** The recipes a `vg blender` command runs on files, here or in the cloud; the scene ones name their own router. */
-export type BlenderRecipe = {
-  [N in RecipeName]: (typeof RECIPES)[N] extends { router: string }
-    ? never
-    : (typeof RECIPES)[N] extends { image: "blender" }
-      ? N
-      : never;
+/** The recipes `vg model`, the `model` procedures and the `model_*` tools run on a model file. */
+export type ModelRecipe = {
+  [N in RecipeName]: (typeof RECIPES)[N] extends { router: "model" } ? N : never;
 }[RecipeName];
 
-export const isBlenderRecipe = (name: RecipeName): name is BlenderRecipe =>
-  !("router" in RECIPES[name]) && RECIPES[name].image === "blender";
+const routerOf = (name: RecipeName) => {
+  const recipe = RECIPES[name];
+
+  return "router" in recipe ? recipe.router : undefined;
+};
+
+export const isModelRecipe = (name: RecipeName): name is ModelRecipe => routerOf(name) === "model";
 
 export const ASSET_RECIPES = RECIPE_NAMES.filter(
-  (name): name is AssetRecipe => !("router" in RECIPES[name]) && RECIPES[name].image !== "blender",
+  (name): name is AssetRecipe => routerOf(name) === undefined,
 );
+
+export const MODEL_RECIPES = RECIPE_NAMES.filter(isModelRecipe);
 
 type CamelCase<S extends string> = S extends `${infer Head}-${infer Rest}`
   ? `${Head}${Capitalize<CamelCase<Rest>>}`
@@ -1274,9 +1331,8 @@ const camelCase = <S extends string>(name: S) =>
 
 export const recipeProcedure = <N extends AssetRecipe>(name: N) => camelCase(name);
 
-/** The `blender` procedure that runs a recipe on files: its own name, but for the conversion `export` does. */
-export const blenderProcedure = (name: BlenderRecipe) =>
-  name === "fbx-to-glb" ? "export" : camelCase(name);
+/** The `model` procedure behind a recipe: the camelCase of its name. */
+export const modelProcedure = <N extends ModelRecipe>(name: N) => camelCase(name);
 
 /** The `asset` procedure behind a hosted `vg asset` tool: the camelCase of its name. */
 export type HostedToolProcedure<N extends HostedAssetToolName = HostedAssetToolName> = CamelCase<N>;
@@ -1304,11 +1360,7 @@ export const byRecipeProcedure = <M extends Record<RecipeProcedure, object>>(
   Object.fromEntries(ASSET_RECIPES.map((name) => [recipeProcedure(name), make(name)])) as M;
 
 /** True for the recipes that run in a Blender session's warm container (`blender_*` scene tools). */
-export const isSceneRecipe = (name: RecipeName) => {
-  const recipe = RECIPES[name];
-
-  return "router" in recipe && recipe.router === "blender";
-};
+export const isSceneRecipe = (name: RecipeName) => routerOf(name) === "blender";
 
 /** A new job's id; the prefix routes it to its Durable Object in the media Worker. */
 export const newRecipeJobId = (name: RecipeName) =>

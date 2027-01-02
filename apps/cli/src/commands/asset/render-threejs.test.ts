@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { projectFiles } from "./render-model.ts";
+import { projectFiles } from "./render-threejs.ts";
 
 test("packs the factory, the local modules it reaches and the public files they name", (t) => {
   const root = mkdtempSync(path.join(tmpdir(), "vg-render-pack-"));

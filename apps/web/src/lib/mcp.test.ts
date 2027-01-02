@@ -288,7 +288,7 @@ describe("mcp endpoint", () => {
       "references_search",
       "skills",
       "generate_pricing",
-      "asset_inspect_model",
+      "model_inspect",
     ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, true, name);
     }
@@ -303,8 +303,8 @@ describe("mcp endpoint", () => {
       "generate_image",
       "asset_pack_spritesheet",
       "deploy",
-      "asset_optimize",
-      "blender_add_animations",
+      "model_optimize",
+      "model_add_animations",
     ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, false, name);
     }

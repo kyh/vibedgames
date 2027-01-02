@@ -10,7 +10,10 @@ import {
   HOSTED_ASSET_TOOL_NAMES,
   HOSTED_ASSET_TOOLS,
   hostedToolProcedure,
+  MODEL_RECIPES,
+  modelProcedure,
   recipeProcedure,
+  RECIPES,
 } from "@repo/contract/asset/recipe-schema";
 import {
   imageInput,
@@ -71,7 +74,22 @@ const recipeTools = Object.fromEntries(
       asTool(appRouter.asset[recipeProcedure(recipe)], {
         annotations: external,
         name,
-        title: `Run the ${recipe} recipe`,
+        title: RECIPES[recipe].title,
+      }),
+    ];
+  }),
+);
+
+const modelTools = Object.fromEntries(
+  MODEL_RECIPES.map((recipe) => {
+    const name = `model_${recipe.replaceAll("-", "_")}`;
+
+    return [
+      name,
+      asTool(appRouter.model[modelProcedure(recipe)], {
+        annotations: external,
+        name,
+        title: RECIPES[recipe].title,
       }),
     ];
   }),
@@ -200,7 +218,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset_optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to blender_decimate, then blender_rig. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect_model checks the result. ${forGames} ${billed}`,
+        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with model_optimize's \`turn_degrees: -90\`); a low \`triangles\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to model_decimate, then model_rig. Next: model_optimize scales it, sets its pivot and triangle budget and compresses it for loading; model_inspect checks the result. ${forGames} ${billed}`,
         name: "generate_3d",
         title: "Generate a 3D game model",
       }),
@@ -405,14 +423,14 @@ export const tools = {
     name: "fork",
     title: "Fork a game's source",
   }),
-  asset_inspect_model: asTool(appRouter.asset.inspectModel, {
+  model_inspect: asTool(appRouter.model.inspect, {
     annotations: { ...readOnly, openWorldHint: true },
-    name: "asset_inspect_model",
+    name: "model_inspect",
     title: "Inspect a 3D model",
   }),
-  asset_optimize: asTool(appRouter.asset.optimize, {
+  model_optimize: asTool(appRouter.model.optimize, {
     annotations: external,
-    name: "asset_optimize",
+    name: "model_optimize",
     title: "Optimize a 3D model",
   }),
   blender_session: asTool(appRouter.blender.session, {
@@ -445,46 +463,17 @@ export const tools = {
     name: "blender_import_asset",
     title: "Import into Blender",
   }),
-  blender_bake: asTool(appRouter.blender.bake, {
-    annotations: external,
-    name: "blender_bake",
-    title: "Bake mesh maps",
-  }),
-  blender_measure: asTool(appRouter.blender.measure, {
-    annotations: external,
-    name: "blender_measure",
-    title: "Measure pictures to model from",
-  }),
-  blender_decimate: asTool(appRouter.blender.decimate, {
-    annotations: external,
-    name: "blender_decimate",
-    title: "Decimate a model",
-  }),
-  blender_project_texture: asTool(appRouter.blender.projectTexture, {
-    annotations: external,
-    name: "blender_project_texture",
-    title: "Project pictures onto a model",
-  }),
-  blender_rig: asTool(appRouter.blender.rig, {
-    annotations: external,
-    name: "blender_rig",
-    title: "Rig and animate a character",
-  }),
-  blender_add_animations: asTool(appRouter.blender.addAnimations, {
-    annotations: external,
-    name: "blender_add_animations",
-    title: "Add animations to a character",
-  }),
   blender_export: asTool(appRouter.blender.export, {
     annotations: external,
     name: "blender_export",
-    title: "Export a Blender scene or convert a file",
+    title: "Export a Blender scene",
   }),
   blender_render: asTool(appRouter.blender.render, {
     annotations: external,
     name: "blender_render",
-    title: "Render a camera or turntable",
+    title: "Render through a scene's camera",
   }),
+  ...modelTools,
   ...recipeTools,
   ...hostedTools,
   playtest_run: asTool(appRouter.playtest.run, {

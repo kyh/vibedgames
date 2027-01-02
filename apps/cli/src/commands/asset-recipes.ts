@@ -17,7 +17,7 @@ import { z } from "zod";
 import type { RouterOutputs } from "@repo/contract";
 import type {
   AssetRecipe,
-  BlenderRecipe,
+  ModelRecipe,
   RecipeInput,
   RecipeName,
   RecipeTool,
@@ -25,9 +25,10 @@ import type {
 import type { RecipeFiles, Tools } from "@repo/recipes";
 import {
   ASSET_RECIPES,
-  blenderProcedure,
   fileFields,
-  isBlenderRecipe,
+  isModelRecipe,
+  MODEL_RECIPES,
+  modelProcedure,
   recipeProcedure,
   RECIPES,
 } from "@repo/contract/asset/recipe-schema";
@@ -167,7 +168,7 @@ const fail = (message: string): never => {
 };
 
 const toolsFor: (name: RecipeName, argv: string[]) => readonly RecipeTool[] = (name, argv) =>
-  name === "texture-compress" && flagOf(argv, "format")?.value === "ktx2"
+  name === "compress-textures" && flagOf(argv, "format")?.value === "ktx2"
     ? [...RECIPES[name].tools, "ktx"]
     : RECIPES[name].tools;
 
@@ -260,12 +261,10 @@ const mergeHere = async (argv: string[], out: string) => {
 
 type Client = ReturnType<typeof createClient>;
 
-type FileRecipe = AssetRecipe | BlenderRecipe;
+type FileRecipe = AssetRecipe | ModelRecipe;
 
 const procedureOf = (client: Client, name: FileRecipe) =>
-  isBlenderRecipe(name)
-    ? client.blender[blenderProcedure(name)]
-    : client.asset[recipeProcedure(name)];
+  isModelRecipe(name) ? client.model[modelProcedure(name)] : client.asset[recipeProcedure(name)];
 
 const submit = async <N extends FileRecipe>(client: Client, name: N, input: RecipeInput<N>) => {
   // SAFETY: a recipe's procedure takes RECIPES[name].input, alone or (blender.export and blender.render) as one of two, so it takes RecipeInput<N>.
@@ -314,7 +313,7 @@ const placeOutputs = (outputs: { name: string; path: string }[], target: string)
   only.path = target;
 };
 
-export const recipeCommand = (name: FileRecipe) => {
+const recipeCommand = (name: FileRecipe) => {
   const fields = RECIPES[name].input.shape;
 
   const args = {
@@ -406,11 +405,15 @@ export const recipeStatusCommand = defineCommand({
   },
 });
 
-const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-model"]);
+const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-threejs"]);
 
-export const recipeCommands = Object.fromEntries(
+export const assetRecipeCommands = Object.fromEntries(
   ASSET_RECIPES.filter((name) => !CUSTOM_COMMANDS.has(name)).map((name) => [
     name,
     recipeCommand(name),
   ]),
+);
+
+export const modelRecipeCommands = Object.fromEntries(
+  MODEL_RECIPES.map((name) => [name, recipeCommand(name)]),
 );

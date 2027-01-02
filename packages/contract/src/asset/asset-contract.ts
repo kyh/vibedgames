@@ -4,7 +4,6 @@ import { protectedBase, requiresScope } from "../base.ts";
 import { documented } from "../openapi.ts";
 import { z } from "zod";
 
-import { inspectInput, optimizeInput } from "./asset-schema.ts";
 import {
   byHostedToolProcedure,
   byRecipeProcedure,
@@ -21,48 +20,6 @@ import type {
   RecipeProcedure,
 } from "./recipe-schema.ts";
 
-const vec3 = z.tuple([z.number(), z.number(), z.number()]);
-
-const assetStats = z.object({
-  animations: z
-    .array(
-      z.object({
-        channels: z.number().int(),
-        duration_seconds: z.number(),
-        name: z.string(),
-      }),
-    )
-    .describe("Each animation clip, by the name a loader finds it under"),
-  bounds: z
-    .object({ max: vec3, min: vec3, size: vec3 })
-    .describe("The default scene's bounding box in metres, y up"),
-  bytes: z.number().int().describe("The GLB's size in bytes"),
-  extensions: z.array(z.string()).describe("The glTF extensions the file uses"),
-  materials: z.number().int(),
-  meshes: z.number().int(),
-  skins: z
-    .array(z.object({ joints: z.number().int(), name: z.string() }))
-    .describe("Each skeleton and its joint count"),
-  textures: z
-    .array(
-      z.object({
-        bytes: z.number().int(),
-        height: z.number().int().nullable(),
-        mime: z.string(),
-        name: z.string(),
-        width: z.number().int().nullable(),
-      }),
-    )
-    .describe("Each texture image, its pixel size and bytes"),
-  triangles: z.number().int(),
-  vertices: z.number().int(),
-});
-
-const processed = z.object({
-  model_url: z.string().describe("The processed GLB's URL, to download or pass to the next step"),
-  stats: assetStats,
-});
-
 const FOR_GAMES =
   "Only for assets of a game the user is building; do not call it for media that has nothing to do with a game.";
 
@@ -75,8 +32,6 @@ export const asset = (summary: string, description: string) =>
       summary,
     }),
   );
-
-const free = "Runs on Vibedgames' servers and is not billed.";
 
 /** A hosted recipe job as every procedure that starts or follows one answers it. */
 export const recipeJob = z.object({
@@ -146,20 +101,6 @@ type HostedToolContract = Record<HostedToolProcedure, ReturnType<typeof hostedTo
 export const assetContract = {
   ...byRecipeProcedure<RecipeContract>(recipeAsset),
   ...byHostedToolProcedure<HostedToolContract>(hostedTool),
-  inspectModel: asset(
-    "Inspect a 3D model",
-    `Reports what a GLB holds: triangles and vertices, its bounding box in metres, materials, each texture's pixel size and bytes, each skeleton's joints, each animation clip's name and length, and the extensions it uses. Use it before placing a generated model and after asset optimize to check the result. ${free} Backs \`vg asset inspect-model\`.`,
-  )
-    .input(inspectInput)
-    .output(assetStats),
-
-  optimize: asset(
-    "Normalize, simplify and compress a 3D model",
-    `Makes a GLB game-ready in one pass: turns a z-up model y-up, turns it by \`yaw_degrees\` (e.g. -90 to turn a model facing +x to face +z), scales it to a height or size in metres, moves its pivot to its feet or centre, simplifies it to a triangle budget, removes duplicate and unused data, and quantizes and meshopt-compresses it (\`compress\`). \`strip_meshes\` keeps only the skeleton and animations, for clip files. Textures pass through unchanged (\`asset texture-compress\` shrinks them). Run it on every model \`generate 3d\` or \`blender add-animations\` returns before the game loads it. ${free} Backs \`vg asset optimize\`.`,
-  )
-    .input(optimizeInput)
-    .output(processed),
-
   status: asset(
     "Follow an asset recipe job",
     "Reports a recipe job's state, and once it is done its output files and result. Waits up to wait_seconds for it to end. Backs `vg job status`.",
