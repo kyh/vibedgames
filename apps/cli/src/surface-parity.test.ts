@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { CommandDef, Resolvable } from "citty";
-import { HOSTED_CHECKS } from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import {
   CAPABILITIES,
@@ -15,7 +14,6 @@ import {
 } from "@repo/contract/surface-parity";
 
 import { OPTIONS as RENDER_MODEL_OPTIONS } from "./commands/asset/render-model.ts";
-import { CHECK_TOOLS } from "./commands/check.ts";
 import { PACKAGE_ROOT } from "./lib/package-root.ts";
 import { mainCommand } from "./main-command.ts";
 
@@ -52,11 +50,7 @@ const commandsIn: (command: CommandDef, words?: readonly string[]) => Promise<Co
 
 const commands = await commandsIn(mainCommand);
 
-const localChecks = Object.keys(CHECK_TOOLS)
-  .filter((check) => !HOSTED_CHECKS.some((hosted) => hosted === check))
-  .map((check) => `check ${check}`);
-
-const names = [...commands.map(({ name }) => name), ...localChecks];
+const names = commands.map(({ name }) => name);
 
 const isUnder = (group: string) => (name: string) => name === group || name.startsWith(`${group} `);
 

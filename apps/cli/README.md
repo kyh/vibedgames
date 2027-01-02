@@ -16,7 +16,7 @@ Every command and its MCP tool. A tool is named for its command, with `_` for sp
 
 A dash means the command has no tool:
 
-- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, `check net`, `playtest`, `blender parts`, `asset tilemap-editor`).
+- **It works on this machine:** a browser, project files or saved settings (`new`, `init`, `update`, `config`, `login`, `logout`, `completions`, `distribute`, `animation`, `playtest`, `blender parts`, `asset tilemap-editor`).
 - **It is a pipeline of many steps:** `asset rebuild-object`, each step run from a shell on the project's files.
 - **It runs a model you name:** `generate run`, `models`, `schema` and `docs`. App directories refuse a tool that runs operations it does not list, so each `generate_*` tool runs one default model.
 - **It sells credit:** `credits buy` and `credits redeem`. App directories ban that.
@@ -114,8 +114,8 @@ Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and the manife
 | `vg skills`            | `skills`            | List the game-studio skills, or read one                                         |
 | `vg references search` | `references_search` | Search prefabs, 3D models and captures of games                                  |
 | `vg references get`    | `references_get`    | Copy a prefab or a model into the game, or open a capture                        |
-| `vg check`             | `check`             | Run a headless check on a build: `canvas` or `scripted-playtest`                 |
-| `vg check net`         | —                   | Measure the lag and jitter two players see                                       |
+| `vg playtest canvas`   | `playtest_canvas`   | Check that a build draws and throws no page error                                |
+| `vg playtest scripted` | `playtest_scripted` | Play a fixed sweep of inputs and report progress                                 |
 | `vg playtest run`      | `playtest_run`      | Have a model play the game and report                                            |
 | `vg playtest`          | —                   | Drive a browser by hand: `open`, `click`, `press`, `screenshot` and more         |
 | `vg animation`         | —                   | Check and film clips in the game's Animation Lab viewer                          |
@@ -188,11 +188,11 @@ vg games delete <slug> --yes
 
 Blender scene commands use private cloud sessions. For direct file conversion, rendering, baking and animation merging, `vg blender` shares the local and cloud runners.
 
-For `vg playtest run` and `vg check scripted-playtest`, `--where auto` drives
+For `vg playtest run` and `vg playtest scripted`, `--where auto` drives
 a local browser. Model play requires `vg login` or `VG_TOKEN` even with a local
 browser. Use `--where cloud` to upload a build for a hosted browser run.
 
-For `vg asset <tool>` and `vg check canvas`, `--where auto` runs locally when
+For `vg asset <tool>` and `vg playtest canvas`, `--where auto` runs locally when
 the required tools are available (ffmpeg, Blender, the project's Playwright, …)
 and otherwise in a Vibedgames container, billed by the second against your
 credits. Use `--where local` to prevent fallback. The Python tools run on

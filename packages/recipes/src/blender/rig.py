@@ -981,7 +981,9 @@ class Parts:
             x, y, z = points[i]
             way = 1 if y > hip.y else -1
             hits = [self.trees[n].ray_cast((x, way, z), (0, -way, 0))[0] for n in skirts]
-            outer = max((hit.y * way for hit in hits if hit), default=-1)
+            # A ray at the very edge of the cloth may pass it by, and the belt is such an edge.
+            own = y * way if rows[i] in skirts else -1
+            outer = max((hit.y * way for hit in hits if hit), default=own)
             if outer < y * way - ON_IT:
                 continue  # a leg below the hem or beside an apron
             out, down = max(outer - hip.y * way, 0), hip.z - z
@@ -1371,6 +1373,9 @@ def animate(rig, clips, wanted, body, bends, holding):
         reach_in = (heads[s + "Foot"].x - skin[mine, 0]) * sign
         inner[s] = float(np.percentile(reach_in, 95)) if mine.any() else 0
     trunk = ~np.any([mine for _, mine in limbs], axis=0)
+    seat = belongs == NAMES.index("Hips")
+    chest = np.isin(belongs, [NAMES.index(n) for n in ("Spine01", "Spine02")])
+    below = {"Hips", *(s + n for s in SIDES for n in ("UpLeg", "Leg", "Foot", "ToeBase"))}
 
     def skin_at(turned, moved):
         here = places(heads, turned, heads["Hips"] + Vector(moved))
@@ -1400,6 +1405,31 @@ def animate(rig, clips, wanted, body, bends, holding):
                 for n in shin:
                     turned[n] = bend @ turned[n]
 
+    def recline(turned, moved, theirs, flat):
+        """Lets a body on its back, held up by a big seat, lean and bend until its shoulders lie
+        on the floor too. A big belly does hold up a body that lies on it."""
+        ends = [theirs[n].z for n in ("Hips", "Spine02")]
+        face_up = (turned["Spine01"] @ Vector((0, -1, 0))).z
+        down = flat * ease((0.36 - max(ends)) / 0.2) * ease(face_up)
+        if not (down and seat.any() and chest.any()):
+            return
+        leaning, tip = dict(turned), 0
+        for _ in range(3):
+            at = skin_at(leaning, moved)
+            bottom = at[seat][at[seat, 2].argmin()]
+            top = at[chest][at[chest, 2].argmin()]
+            way = Vector(top - bottom)
+            gap, way.z = way.z, 0
+            if gap < 0.005 * tall or way.length < 0.05 * tall:
+                break
+            tip = min(tip + gap / way.length, 0.4)
+            over = way.cross(Vector((0, 0, -1)))
+            for n in NAMES:
+                lean = tip * (0.5 if n in below else 1)
+                leaning[n] = Quaternion(over, lean) @ turned[n]
+        for n in NAMES:
+            turned[n] = turned[n].slerp(leaning[n], float(down))
+
     def rest_on_floor(turned, moved, theirs):
         """A body that lies down rests on its trunk; its limbs turn until they touch the floor."""
         flat = lying(turned)
@@ -1408,6 +1438,8 @@ def animate(rig, clips, wanted, body, bends, holding):
             if low < -0.01 * tall:
                 settle(turned, heads, heads["Hips"] + Vector(moved), -low, tall)
                 low = skin_at(turned, moved)[trunk, 2].min()
+            recline(turned, moved, theirs, flat)
+            low = skin_at(turned, moved)[trunk, 2].min()
             moved[2] -= min(low, 0) * flat
             # A big round head comes to rest on another spot each time it turns.
             for names, mine in [limbs[0], limbs[0], *limbs]:

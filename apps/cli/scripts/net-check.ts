@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Browser, BrowserContext, BrowserType, Page } from "playwright-core";
+import { chromium } from "playwright-core";
+import type { Browser, BrowserContext, Page } from "playwright-core";
 
 import { motionOf } from "./net-trace.ts";
 import type { MotionReport } from "./net-trace.ts";
-import { loadProjectChromium } from "./project-playwright.ts";
 
 type NetProbe = NonNullable<typeof globalThis.__VG_NET__>;
 
@@ -51,7 +51,7 @@ type NumberOption =
 type Verdict = "never connected" | "too slow" | "not measurable" | "stalls" | "choppy" | "smooth";
 
 const USAGE =
-  "usage: vg check net <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--max-missing n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
+  "usage: pnpm net:check <url> [--seconds n] [--warmup n] [--latency ms] [--jitter ms] [--loss f] [--min-fps n] [--max-stalled n] [--max-starved n] [--max-frozen n] [--max-uneven n] [--max-missing n] [--load-timeout ms] [--room-param k=v] [--set-state s] [--viewport WxH] [--no-draw] [--json]";
 
 const NUMBER_FLAGS = new Map<string, NumberOption>([
   ["--jitter", "jitter"],
@@ -232,10 +232,9 @@ const BROWSER_ARGS = [
   "--disable-renderer-backgrounding",
 ];
 
-const launchBrowser: (
-  chromium: BrowserType,
-  channels?: readonly string[],
-) => Promise<Browser> = async (chromium, channels = ["chrome", "chromium"]) => {
+const launchBrowser: (channels?: readonly string[]) => Promise<Browser> = async (
+  channels = ["chrome", "chromium"],
+) => {
   const [channel, ...rest] = channels;
 
   if (channel === undefined) {
@@ -245,7 +244,7 @@ const launchBrowser: (
   try {
     return await chromium.launch({ args: BROWSER_ARGS, channel });
   } catch {
-    return await launchBrowser(chromium, rest);
+    return await launchBrowser(rest);
   }
 };
 
@@ -621,21 +620,11 @@ const printReport = (report: Report, options: Options) => {
 };
 
 const check = async (options: Options & { url: string }) => {
-  const chromium = await loadProjectChromium();
-
-  if (chromium === null) {
-    console.error(
-      "Playwright not found. In the game project run npm install -D playwright and npx playwright install chromium.",
-    );
-
-    return 2;
-  }
-
   const room = `nc${randomUUID().replaceAll("-", "").slice(0, 10)}`;
   const target = new URL(options.url);
   target.searchParams.set(options.roomParam, room);
 
-  const browser = await launchBrowser(chromium);
+  const browser = await launchBrowser();
 
   try {
     const first = await openClient(browser, target.href, options);
@@ -682,23 +671,18 @@ const check = async (options: Options & { url: string }) => {
   }
 };
 
-export const run = async (argv: readonly string[]) => {
-  const parsed = parseArgs([...argv]);
+const parsed = parseArgs(process.argv.slice(2));
 
-  if ("help" in parsed) {
-    console.log(USAGE);
-    process.exit(0);
-  }
-
-  if ("error" in parsed) {
-    console.error(parsed.error);
-    process.exit(2);
-  }
-
+if ("help" in parsed) {
+  console.log(USAGE);
+} else if ("error" in parsed) {
+  console.error(parsed.error);
+  process.exitCode = 2;
+} else {
   try {
-    process.exit(await check(parsed.options));
+    process.exitCode = await check(parsed.options);
   } catch (error) {
-    console.error(`vg check net failed: ${error instanceof Error ? error.message : String(error)}`);
-    process.exit(2);
+    console.error(`net:check failed: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 2;
   }
-};
+}

@@ -25,10 +25,10 @@ import {
   validatePointer,
 } from "./scripted-harness.ts";
 
-setProgramName("vg check scripted-playtest");
+setProgramName("vg playtest scripted");
 
 const USAGE =
-  "usage: vg check scripted-playtest --url <url> | --game <slug> [--seed n] [--script steps.json] [--reaction-delay ms] [--expect-progress] [--headed] [--keep-open]";
+  "usage: vg playtest scripted --url <url> | --game <slug> [--seed n] [--script steps.json] [--reaction-delay ms] [--expect-progress] [--headed] [--keep-open]";
 
 interface Step {
   keys: string[];

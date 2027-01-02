@@ -38,7 +38,7 @@ The SDK also ships the netcode pieces every real-time game needs. Use them rathe
 - `client.serverNow()` / `client.serverClock` — one clock every client shares (**clock synchronization**); stamp sends with it.
 - `Interpolator` — **entity interpolation**: render remote players ~100 ms in the past from those stamps; its `RemoteClock` is the **jitter buffer**, learning each sender's relay delay. Every clock relearns itself when your own connection comes back; `client.hostClock` is the one clock for everything a host snapshot carries, and relearns itself when the host changes.
 - `Reconciler` — **server reconciliation** for **client-side prediction**: correct a guest's own predicted body against the host's copy, so it never **rubber-bands**.
-- `vg check net` — two clients through a lagged, lossy socket; it measures the **latency** and **jitter** of what each page actually drew for the other, from `__GAME_DIAGNOSTICS__.net`.
+- `window.__VG_NET__` — the SDK's own count, on any page with a client, of how late and how unevenly other players' updates arrive: the **latency** and **jitter** they are drawn with (Local dev loop, step 4).
 
 The client handles **packet loss** itself. Positions, shared state and events also travel through a **relay** (WebRTC **data channels** through Cloudflare, unordered and never resent), so one lost packet no longer freezes everyone behind it. It is on by default on `party.vibedgames.com` and falls back to the WebSocket where it can't open. Add no WebRTC or **UDP** transport, peer-to-peer library or resend scheme of your own. It is no substitute for `Interpolator`: packets still land unevenly.
 
@@ -96,9 +96,8 @@ between packets.
 9. **A new host takes over from what it drew.** On promotion keep your own body
    where you predicted it and ease every other body out from where it was on
    screen; never restart them from stale or extrapolated state.
-10. **Measure it, with the network misbehaving.** Publish
-    `__GAME_DIAGNOSTICS__.net` and run `vg check net` (Local dev loop, step 4),
-    then drop a guest for 3 s, freeze the host's page for 2 s and close the
+10. **Measure it, with the network misbehaving.** Read `__VG_NET__` from two
+    players in one room (Local dev loop, step 4), then drop a guest for 3 s, freeze the host's page for 2 s and close the
     host, and watch for snaps and freezes after each. Steady lag alone passed
     games that broke on the first hiccup.
 
@@ -216,25 +215,26 @@ setSpawn(SPAWNS[idx]);
 1. Run the game's dev server, open it in **two browser tabs** with the same room id (use an incognito window for tab 2 if the game reads per-browser storage). Tab 1 is host.
 2. Smoke both directions: move in tab 2, confirm tab 1 renders it; trigger a host write in tab 1, confirm tab 2 receives the patch.
 3. **Host migration:** close tab 1. Tab 2 must promote to host and the round must survive (if the world resets here, you're re-seeding on promotion — see Seeding host-side).
-4. **Latency pass:** run the net check against the dev server. It opens two headless clients in a fresh room with 40–120 ms of one-way lag on the party socket and 2% of messages held 200 ms (a TCP resend), moves both, and judges what each page drew for the other:
+4. **Latency pass:** play as two players in one room with `vg playtest`, then read how each page drew the other. The SDK counts it on every page, so the game publishes nothing. Use the party server players will use (`party.vibedgames.com`, the default); localhost's ~0 ms round trip hides jitter, rubber-banding and event/state races.
 
    ```bash
-   vg check net http://localhost:5173 --json        # add --loss 0 for a clean network
+   vg playtest --session p1 open 'http://localhost:5173/?room=lag-1'
+   vg playtest --session p2 open 'http://localhost:5173/?room=lag-1'
+   # get both into play, then in each session: reset, move about for ~10 s, read
+   vg playtest --session p1 eval '__VG_NET__.reset()'
+   vg playtest --session p2 keydown KeyD          # keyup to stop; move p1 the same way
+   vg playtest --session p1 eval 'JSON.stringify({ clients: __VG_NET__.clients(), stats: __VG_NET__.stats() })'
    ```
 
-   Publish what it compares in `__GAME_DIAGNOSTICS__` (type `NetDiagnostics` from `@vibedgames/playtest`):
+   - **`clients`**: both pages `connected`, in the same `room`, one `isHost`. Otherwise they never met and the rest means nothing.
+   - **`stats.frames` is 0** while the other player moves: this page isn't drawing them through `Interpolator`, so they will jump on a real network. Fix that first. (A host that draws guests from its own simulation reads 0 and is fine; judge the guest.)
+   - **`starved` / `frames`** over 10%: updates come too late or too seldom. Send at a steady rate with `FixedRate`, stamped with `serverNow()`.
+   - **`stalled` / `frames`** over 2%: players see others freeze.
+   - **`delayMs.p50`**: how far in the past others are drawn. Judge hits and pickups with that in mind.
 
-   ```ts
-   net: {
-     id: client.playerId,
-     self: me.alive ? { x: me.x, y: me.y } : null, // your own body this frame
-     drawn: { [otherId]: { x, y } }, // every other human as you rendered them this frame, off screen too
-   }
-   ```
+   For a worse network than yours, set a custom ~200 ms profile under DevTools → Network in one of two tabs, with `relay: false` in the client's options (the profile slows WebSockets, not the relay).
 
-   The check turns the relay off, so it judges the harder case: a player whose browser or network can't open it.
-
-   Per page it reports how late the other player's body was drawn, how far off its path, and the share of moving frames drawn **uneven** (speed off by over half) or **frozen**, plus `Interpolator` starvation and how far behind server time remotes were drawn. Smooth is frozen ≤ 5% and uneven ≤ 20%, with the other body **missing** (alive, not drawn) in ≤ 2% of frames; a body that never moved is not judged, so drive it. Exit 0 is smooth; 1 is choppy, stalling or never connected; 3 means it couldn't judge (no `net` diagnostics and nothing drawn through `Interpolator`, or the machine ran a page under 20 fps; with no GPU, as in most containers, add `--no-draw` for a WebGL game: its draws become no-ops and everything else runs). It needs `playwright` in the game project, a `?room=` query param (rename with `--room-param`), play that starts without clicks, and keys from your `window.__GAME_PLAYTEST__` moves (else arrows + WASD). Expect about 300 ms of latency on a clean 80 ms route (two relay hops plus the buffer) and 400–450 ms at 2% loss, where the buffer grows to ride out resends instead of freezing. By hand, the same pass is DevTools → Network → a custom ~200 ms latency profile in one of two tabs, with `relay: false` in the client's options for the test (the profile slows WebSockets, not the relay). Localhost's ~0 ms round trip hides jitter, rubber-banding and event/state races; this is where they show.
+   Without a GPU a 3D page runs at a few frames a second and every number is bad: that is the machine, not the netcode. Look at both pages too (`screenshot`, or a second real device): a body drawn by other code beside the `Interpolator` is not counted.
 
 5. **Automated two-client check:** a Playwright harness with two headless contexts in one room — run one suite at a time, unique room id per run, `client.destroy()` before closing a context, assert on both clients' state. The full trap list — GPU flags, grace/eviction timing, blips vs leaves, virtual time — is in [references/architecture.md](references/architecture.md) → Automated two-client check.
 

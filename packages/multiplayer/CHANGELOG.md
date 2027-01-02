@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2027-01-02
 
 **Breaking: `connectionStatus` can be `"removed"`**, and a game that lists every
 status needs a case for it. Deploy the matching party server first.

@@ -45,7 +45,7 @@ Each crash class gets a guard in the structure, not a patch on the one case:
 ## Builds
 
 - **Test hooks ship only behind `import.meta.env.DEV || ?test=1`.**
-  `vg playtest run` and `vg check scripted-playtest` drive the built `dist`
+  `vg playtest run` and `vg playtest scripted` drive the built `dist`
   and deployed URLs, locally and on Vibedgames' servers, so the hooks stay in
   the build behind that gate. A test session is a throwaway: it never writes
   saves, progress or unlocks, never joins online play, and resets on reload.

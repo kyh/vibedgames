@@ -135,13 +135,6 @@ export const CAPABILITIES: Capabilities = {
   "blender search-assets": { procedures: [contract.asset.blenderSearchAssets] },
   "blender session": { procedures: [contract.asset.blenderSession] },
 
-  check: {
-    noFlag: {
-      names: ["archive_url", "args", "check", "site"],
-      why: "the check is the command's next word; it packs --build and passes its other flags through as args",
-    },
-    procedures: [contract.playtest.check],
-  },
   credits: { procedures: [contract.credits.me] },
   "credits buy": {
     noFlag: { names: ["amountUsd"], why: "the amount is the command's one positional" },
@@ -209,6 +202,13 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.asset.status, contract.generate.status],
   },
+  "playtest canvas": {
+    noFlag: {
+      names: ["archive_url", "args", "site"],
+      why: "the command packs --build and passes its other flags through as args",
+    },
+    procedures: [contract.playtest.canvas],
+  },
   "playtest run": {
     noFlag: {
       names: ["archive_url", "args", "site"],
@@ -235,6 +235,13 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.playtest.run],
   },
+  "playtest scripted": {
+    noFlag: {
+      names: ["archive_url", "args", "site"],
+      why: "the command packs --build and passes its other flags through as args",
+    },
+    procedures: [contract.playtest.scripted],
+  },
   "references get": {
     procedures: [contract.references.get],
   },
@@ -248,7 +255,6 @@ export const CAPABILITIES: Capabilities = {
 export const LOCAL_COMMANDS: CommandReasons = {
   animation: "drives the local Animation Lab browser session and saves evidence on this machine",
   "asset tilemap-editor": "an editor in this machine's browser, saving to the project's files",
-  "check net": "needs the multiplayer server, which a sealed container cannot reach",
   "blender parts":
     "writes a Python module beside scripts for the Blender on this machine; cloud scenes have it",
   completions: "prints a completion script for this machine's shell",

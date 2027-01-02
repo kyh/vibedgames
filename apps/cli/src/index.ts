@@ -29,18 +29,22 @@ if (
   maybeScheduleAutoUpdate();
 }
 
-if (subcommand === "playtest" && process.argv.at(3) !== "run") {
+const PLAYTEST_COMMANDS = ["canvas", "run", "scripted"];
+
+if (subcommand === "playtest" && !PLAYTEST_COMMANDS.includes(process.argv.at(3) ?? "")) {
   const { runPlaytest } = await import("./commands/playtest.ts");
   runPlaytest(process.argv.slice(3));
 }
+
+const playtestTests =
+  subcommand === "playtest" ? await import("./commands/playtest-tests.ts") : null;
 
 const assetTools = subcommand === "asset" ? await import("./commands/asset-tools.ts") : null;
 
 if (assetTools?.isAssetTool(process.argv.at(3)) === true) {
   await assetTools.runAssetTool(process.argv.slice(3));
-} else if (subcommand === "check") {
-  const { runCheck } = await import("./commands/check.ts");
-  await runCheck(process.argv.slice(3));
+} else if (playtestTests?.isPlaytestTest(process.argv.at(3)) === true) {
+  await playtestTests.runPlaytestTest(process.argv.slice(3));
 } else {
   await runMain(mainCommand);
 }

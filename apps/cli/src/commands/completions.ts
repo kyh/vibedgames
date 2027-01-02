@@ -30,7 +30,6 @@ const SUBCOMMANDS = [
   "update",
   "completions",
   "whoami",
-  "check",
   "distribute",
 ];
 

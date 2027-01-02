@@ -955,7 +955,7 @@ clear()
 COAT, LEGS, APRON = paint("coat", "#eeeae0"), paint("legs", "#99928a"), paint("apron", "#26221e")
 SKIN, LEDGE = paint("skin", "#d99a30"), paint("ledge", "#3060c0")
 box("coat", (-.3, .3), (-.2, .2), (1.0, 1.7), COAT)
-box("legs", (-.25, .25), (-.15, .15), (0, .9), LEGS)
+loft("legs", [level(z, -.25, .25, -.2, .2) for z in (0, .9)], LEGS, ends=(0, 0))
 box("apron", (-.32, .32), (-.22, .22), (.5, 1.0), APRON)
 for s in (1, -1):
     box("arm", tuple(sorted((s * .31, s * .42))), (-.08, .08), (.8, 1.6), SKIN)
@@ -1086,19 +1086,24 @@ def look(px, uv):
 flat, spots = faces(${JSON.stringify(model.path)})
 new, _ = faces(${JSON.stringify(glb.path)})
 rng = np.random.default_rng(1)
-heights, light = [], []
+heights, light, turns = [], [], []
 for uv, at in spots:
     if np.abs(look(flat, uv.mean(0)) - np.array([0x99, 0x92, 0x8a]) / 255).max() > 0.05:
         continue
     area = np.linalg.norm(np.cross(at[1] - at[0], at[2] - at[0])) / 2
     share = rng.dirichlet((1, 1, 1), int(area * 2e4) + 1)
     heights.append((share @ at)[:, 2])
+    turns.append(np.degrees(np.arctan2((share @ at)[:, 0] / .25, -(share @ at)[:, 1] / .2)))
     light.append(look(new, share @ uv).mean(-1))
-heights, light = np.concatenate(heights), np.concatenate(light)
+heights, light, turns = (np.concatenate(found) for found in (heights, light, turns))
 for low in (.42, .55, .7):
     here = light[(heights > low) & (heights < low + .12)]
     dark = (here < 0.35).mean()
     assert len(here) > 500 and 0.2 < dark < 0.75, ("no checks under the apron", low, len(here), dark)
+for turn in (30, 50, 70):  # between the front picture and the left one
+    here = light[(heights > .08) & (heights < .4) & (abs(turns - turn) < 10)]
+    dark, pale = (here < 0.35).mean(), (here > 0.55).mean()
+    assert dark > 0.25 and pale > 0.25, ("the checks fade at a slant", turn, dark, pale)
 `,
     );
 
@@ -1627,6 +1632,61 @@ ring = (out > 0.05) & (out < 0.1) & (at[:, 2] > 0.14) & (at[:, 2] < 0.152)
 angle = np.arctan2(at[:, 1], at[:, 0])
 ridge, crease = (at[ring & side, 2].mean() for side in (np.cos(8 * angle) > 0.5, np.cos(8 * angle) < -0.5))
 assert ridge - crease > 0.002, ("the pleats don't sink on the crown", ridge, crease)
+`,
+    );
+  });
+
+  test("creases lie where the pictures have them, and deep folds don't cross", async () => {
+    await execute(
+      "creased",
+      `
+import math
+import bmesh
+import numpy as np
+from parts import *
+clear()
+white = paint("white", "#ffffff")
+drawn = {"front": (-.6, -.1, .4), "left": (-.1,), "back": (.3,), "right": (.2,)}
+wave = pleats(12, .25, at=drawn)
+creases = [90 - math.degrees(math.asin(x)) for x in drawn["front"]]
+creases += [-math.degrees(math.asin(-.1)), 270 - math.degrees(math.asin(.3)), 180 - math.degrees(math.asin(.2))]
+for angle in creases:
+    here, beside = wave(angle, 1), min(wave(angle - 9, 1), wave(angle + 9, 1))
+    assert here < 0.85 < 0.9 < beside, ("no crease where one is drawn", angle, here, beside)
+turn = np.array([wave(angle / 4, 1) for angle in range(1440)])
+count = ((turn < np.roll(turn, 1)) & (turn <= np.roll(turn, -1)) & (turn < 0.9)).sum()
+assert 10 <= count <= 14, ("the other folds are not shared out", count)
+
+cuts = [((0, 0, z), (r, 0, 0), (0, r, 0)) for z, r in ((0, .1), (.04, .12), (.07, .145), (.1, .13), (.12, .09), (.125, .05))]
+o = loft("crown", cuts, white, ends=(0, .5), around=240, step=.006, wave=wave)
+rows = np.array([v.co for v in o.data.vertices]).reshape(-1, 240, 3)
+ahead = np.diff(rows[:-7], axis=0)
+back = (ahead[1:] * ahead[:-1]).sum(-1) < 0
+assert back.mean() < 0.001, ("rows cross in a crease", back.mean())
+`,
+    );
+  });
+
+  test("an ear is one closed skin of the size asked for", async () => {
+    await execute(
+      "ears",
+      `
+import bmesh
+import numpy as np
+from parts import *
+clear()
+skin = paint("skin", "#d9a07a")
+for side, point in ((1, 0), (-1, .35)):
+    o = ear("ear", (side * .1, 0, 1.5), .08, skin, point=point)
+    at = np.array([v.co for v in o.data.vertices])
+    low, high = at.min(0), at.max(0)
+    assert abs(high[2] - low[2] - .08 * (1 + point)) < 0.008, ("its height", low, high)
+    assert abs(at[:, 1].min()) < 0.012 < at[:, 1].max(), ("its front edge isn't at the head", low, high)
+    assert (at[:, 0] * side).max() > .11, ("it doesn't stand off the head", low, high)
+    form = bmesh.new()
+    form.from_mesh(o.data)
+    assert all(edge.is_manifold for edge in form.edges) and form.calc_volume() > 0, "it isn't closed"
+    form.free()
 `,
     );
   });

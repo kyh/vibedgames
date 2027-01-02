@@ -290,7 +290,7 @@ export const playtestRunCommand = defineCommand({
     if (where === "cloud") {
       const { runGameInCloud } = await import("./game-cloud.ts");
       const { rest } = takeFlag(takeFlag(rawArgs, "--where").rest, "--build");
-      await runGameInCloud({ recipe: "playtest-run" }, rest, args.build);
+      await runGameInCloud("run", rest, args.build);
 
       return;
     }
