@@ -34,6 +34,7 @@
     "dev:crazy-waymo": "turbo watch dev -F @repo/crazy-waymo...",
     "dev:battle-arena": "turbo watch dev -F @repo/battle-arena...",
     "dev:riftveil": "turbo watch dev -F @repo/riftveil...",
+    "dev:riftveil-colosseum": "turbo watch dev -F @repo/riftveil-colosseum...",
     "dev:lunerfall": "turbo watch dev -F @repo/lunerfall...",
     "dev:showdown": "turbo watch dev -F @repo/showdown...",
     "dev:strikeforce": "turbo watch dev -F @repo/strikeforce...",

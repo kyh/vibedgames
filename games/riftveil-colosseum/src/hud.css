@@ -1,0 +1,1229 @@
+#world {
+  cursor: none;
+}
+#hud {
+  pointer-events: none;
+  color: #fffae7;
+  font-size: clamp(13px, min(1.28vw, 2.3vh), 24px);
+  --margin: max(2.25vw, 16px);
+  --foot: max(4.6vh, 30px);
+}
+#wound {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse closest-side,
+      transparent 72%,
+      #ed351708 91%,
+      #fb3e191e 112%,
+      #ee22125e 153%
+    ),
+    linear-gradient(to bottom, #d52a1b55, transparent 10%, transparent 88%, #eb271c66);
+}
+#incoming {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  translate: -50% -50%;
+  width: clamp(128px, 29vh, 228px);
+  filter: drop-shadow(0 1px 2px #381221bb);
+}
+#hud button {
+  pointer-events: auto;
+}
+#hud header {
+  position: absolute;
+  top: 3.5%;
+  left: var(--margin);
+  z-index: 2;
+}
+#intel {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  white-space: nowrap;
+  min-height: 0;
+  padding: 0.28em 1.2em 0.28em 0.65em;
+  filter: none;
+  text-shadow: var(--shadow);
+}
+#intel::before {
+  background: linear-gradient(96deg, #181a1aae, #17121ca3 60%, #2113174f);
+  clip-path: var(--swipe);
+}
+#intel::after {
+  display: none;
+}
+#intel svg {
+  width: 1.32em;
+}
+#wins {
+  color: #ffce57;
+  letter-spacing: 0.16em;
+}
+#roster {
+  padding: 0.75em 1em;
+  margin-top: 6px;
+  background: #251b20da;
+  clip-path: var(--edge);
+  font-size: max(0.86em, 12px);
+}
+#roster > div {
+  display: grid;
+  gap: 0.6em;
+  grid-template-columns: 1fr auto 2.5em 3em;
+  line-height: 1.65;
+}
+#roster strong::before {
+  content: "";
+  display: inline-block;
+  width: 0.62em;
+  aspect-ratio: 1;
+  margin-right: 0.5em;
+  background: var(--seat);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #201014;
+}
+#roster i {
+  font-style: normal;
+  opacity: 0.72;
+}
+#roster small {
+  color: #ffbf42;
+}
+#radar {
+  position: absolute;
+  left: 105%;
+  top: 2.5em;
+  width: clamp(96px, 12vw, 160px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #7e3218ab;
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 0 1px var(--paper);
+}
+#safe {
+  position: absolute;
+  inset: 4%;
+  border: 1px solid #ffbc64;
+  border-radius: 50%;
+  background: #151925b9;
+}
+#radar span,
+#radar .pillar,
+#radar .crystal {
+  position: absolute;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+#radar .pillar,
+#radar .crystal {
+  width: 7%;
+  background: #6998c0;
+}
+#radar .crystal {
+  width: 5%;
+  background: #ffbc64;
+}
+#radar span {
+  width: 6%;
+  background: currentColor;
+  border-radius: 50%;
+  box-shadow: 0 0 1px 1px #201014;
+}
+#radar .self {
+  width: 11%;
+  clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%);
+  background: white;
+  z-index: 1;
+}
+#clock,
+#sight {
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  text-align: center;
+  white-space: nowrap;
+}
+#clock {
+  width: 26%;
+  top: 2.5%;
+  filter: drop-shadow(0 1px 1px #24161880);
+}
+#clock svg {
+  width: 70%;
+  display: block;
+  margin: auto;
+  overflow: visible;
+}
+#compass {
+  position: relative;
+  height: 1.05em;
+  background: linear-gradient(90deg, transparent, #1a142261 16% 84%, transparent);
+}
+#compass:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 75%;
+  border: 5px solid transparent;
+  border-top-color: #fffade;
+}
+#compass span {
+  position: absolute;
+  translate: -50%;
+  font:
+    max(0.8em, 12px) Lora,
+    serif;
+  text-shadow: var(--shadow);
+}
+#timer {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: 1.15em;
+  text-shadow: var(--shadow);
+}
+/* Everything the game says in words has a row of its own here, so that no two lines meet. */
+#news {
+  position: absolute;
+  inset: 15% 0 auto;
+  display: grid;
+  grid-auto-rows: 2.6em;
+  place-items: center;
+}
+#news > * {
+  position: relative;
+  grid-area: 1/1;
+  white-space: nowrap;
+}
+#news #threat {
+  grid-row: 2;
+}
+#news #escape {
+  grid-row: 3;
+}
+#threat {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 1.02em;
+  padding: 0.28em 1.15em 0.45em;
+  background: linear-gradient(100deg, #5c1825, #231326 35% 80%, #631e2a);
+  border-top: 1px solid #ff9876;
+  clip-path: polygon(0 0, 100% 0, 95% 100%, 5% 100%);
+  z-index: 1;
+  color: #fff0d0;
+}
+#threat svg {
+  width: 1.15em;
+  fill: currentColor;
+  color: #ff9b6c;
+}
+#threat span {
+  color: #ffbc91;
+  font-variant-numeric: tabular-nums;
+  min-width: 2.5em;
+}
+#threat strong {
+  border-left: 1px solid #ff98768a;
+  padding-left: 0.48em;
+  color: #ffdb73;
+}
+#threat:not([data-dodge]) strong {
+  display: none;
+}
+#hud:has(#threat[data-dodge]:not([hidden])) #spells button:nth-child(2) .tile {
+  filter: drop-shadow(0 0 0.35em #ffaf38);
+}
+#hud:has(#threat[data-dodge]:not([hidden])) #spells button:nth-child(2) .tile::after {
+  background: #ffdb73;
+}
+#threat i {
+  position: absolute;
+  inset: auto 5% 0;
+  height: 0.21em;
+  transform-origin: left;
+  background: #ff8b55;
+  box-shadow: 0 0 5px #ff3818;
+}
+#sight {
+  top: 50%;
+  translate: -50% -50%;
+  filter: drop-shadow(0 1px 1.5px #201013);
+}
+#sight svg {
+  display: block;
+  transition: scale 0.14s;
+}
+#sight.focus svg {
+  scale: 0.75;
+}
+#news #hand {
+  position: fixed;
+  left: 50.5%;
+  top: 68%;
+}
+#hand {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.3em 1.5em 0.42em 1.1em;
+  isolation: isolate;
+  white-space: nowrap;
+  text-shadow: var(--shadow);
+}
+#hand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #1c121ce0;
+  border-left: 0.5em solid var(--wash);
+  clip-path: var(--swipe);
+}
+#hand svg {
+  display: none;
+  width: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+}
+#hand b {
+  font:
+    400 1.45em/1.2 Brush,
+    cursive;
+  color: color-mix(in srgb, var(--wash), #fff 45%);
+}
+#hand span {
+  font-size: 0.94em;
+  font-variant-numeric: tabular-nums;
+}
+#hand.far {
+  color: #fff;
+  font-weight: 700;
+}
+#hand.far::before {
+  background: #a51f12f2;
+  border-color: #ffb3a1;
+}
+#hand.far svg {
+  display: block;
+}
+#hand.far b {
+  color: #ffe0d4;
+}
+/* Broken off by a blow: not red, which means "no", but torn in two. */
+#hand.broken::before {
+  background: #4a3a44f2;
+  clip-path: polygon(
+    0 4%,
+    47% 0,
+    44% 34%,
+    49% 52%,
+    45% 100%,
+    2% 96%,
+    49% 97%,
+    53% 50%,
+    48% 32%,
+    51% 2%,
+    100% 0,
+    97% 97%,
+    49% 100%
+  );
+}
+#hand.broken {
+  gap: 1.3em;
+}
+#hand.broken span {
+  color: #ffd27a;
+  font-weight: 700;
+}
+.enemy {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -100%);
+  font-size: max(0.78em, 12px);
+  line-height: 1.3;
+  width: max-content;
+  min-width: 4.6em;
+  filter: drop-shadow(0 1px 1px #160e21b0);
+}
+.enemy b {
+  display: inline-block;
+  padding: 0 0.5em 0 0.45em;
+  color: #fff4dc;
+  background: #1c121ce6;
+  clip-path: polygon(0 100%, 0 8%, 94% 0, 100% 100%);
+}
+.enemy.low::after {
+  color: #ff5a3c;
+}
+.enemy::after {
+  content: "";
+  display: block;
+  height: 0.42em;
+  color: #ffe7b8;
+  background:
+    linear-gradient(var(--seat), var(--seat)) 0 / 0.42em 100% no-repeat,
+    linear-gradient(to right, currentColor var(--hp), #3a2630 var(--hp)) 0.5em 0 /
+      calc(100% - 0.5em) 100% no-repeat,
+    #1c121c;
+  border: 1px solid #1c121c;
+}
+.face {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid var(--ink);
+}
+/* The whole painting, drawn in to the face. */
+.face i {
+  position: absolute;
+  width: 190%;
+  height: 190%;
+  left: -45%;
+  top: -12.7%;
+}
+.menace {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 2.5em;
+  height: 2.5em;
+  margin: -1.25em;
+  filter: drop-shadow(0 1px 2px #201016);
+  animation: loom 0.16s ease-out;
+}
+.menace svg {
+  position: absolute;
+  inset: -58%;
+  rotate: var(--turn);
+  fill: #ffb52e;
+  stroke: #33151a;
+  stroke-width: 2.4;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+.menace .face {
+  border-color: #ffb52e;
+  box-shadow: 0 0 0 2px #33151a;
+}
+.menace.bolt {
+  scale: 0.72;
+}
+.menace.bolt .face {
+  display: none;
+}
+@keyframes loom {
+  from {
+    scale: 1.5;
+    opacity: 0;
+  }
+}
+#location {
+  position: absolute;
+  left: var(--margin);
+  top: 19%;
+  text-shadow: var(--shadow);
+  animation: arrive 0.38s ease-out;
+}
+#location div {
+  width: fit-content;
+  position: relative;
+  font:
+    400 min(3.1vw, 6vh) Brush,
+    cursive;
+}
+#location span {
+  display: inline-block;
+  padding: 0.22em 0.86em;
+  font-size: max(0.86em, 12px);
+  background: #2723218a;
+  clip-path: var(--swipe);
+}
+#notice,
+#escape {
+  padding: 0.45em 1.25em;
+  color: var(--ink);
+  font-size: 0.96em;
+  isolation: isolate;
+  filter: drop-shadow(0 2px 1px #26161880);
+}
+#notice::before,
+#escape::before,
+#style b::before,
+#style b::after,
+#notice::after,
+#escape::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ink);
+  clip-path: var(--edge);
+  z-index: -2;
+}
+#notice::after,
+#escape::after,
+#style b::after {
+  inset: 1.6px;
+  background: var(--paper);
+  z-index: -1;
+}
+#escape::after {
+  background: #ffce62;
+}
+#notice:empty,
+#danger:empty {
+  display: none;
+}
+#danger {
+  color: #fff3d6;
+  padding: 0.25em 1em;
+  background: #a33519d9;
+  clip-path: var(--swipe);
+}
+#vitals {
+  position: absolute;
+  left: calc(var(--margin) + env(safe-area-inset-left, 0px));
+  bottom: calc(var(--foot) + 4.5em);
+  display: grid;
+  grid-template-columns: 3.7em 15.5em;
+  gap: 0.2em 0.75em;
+  align-items: center;
+}
+#orb {
+  grid-row: 1/3;
+  display: grid;
+  place-items: center;
+  width: 3.7em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(#ffb43f var(--charge, 100%), #412a2c 0);
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px 2px #201216aa;
+}
+/* The whole painting, drawn in to the face. */
+#orb div {
+  width: 84%;
+  aspect-ratio: 1;
+  scale: 1.9;
+  translate: 0 32%;
+  clip-path: circle(26.3% at 50% 33%);
+}
+#identity {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  text-shadow: var(--shadow);
+  font-size: 0.96em;
+}
+#name {
+  font:
+    400 1.3em/1 Brush,
+    cursive;
+}
+#reserve {
+  font-size: max(0.8em, 12px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#bar {
+  position: relative;
+  background: #261822eb;
+  clip-path: var(--edge);
+  height: 1.25em;
+  padding: 2px;
+}
+#lost {
+  position: absolute;
+  inset: 2px;
+  background: #fff0b8;
+  transform-origin: left;
+}
+#bar i {
+  position: relative;
+  display: block;
+  height: 100%;
+  background: linear-gradient(#ffc04a, #f9861c 30%, #f56512);
+  clip-path: var(--edge);
+}
+.low #bar i {
+  background: linear-gradient(#ff7a5c, #e0301c 30%, #c4160f);
+}
+.low #bar {
+  animation: alarm 0.9s ease-in-out infinite alternate;
+}
+@keyframes alarm {
+  to {
+    filter: brightness(1.45);
+  }
+}
+#mine {
+  position: absolute;
+  inset: 0 auto 0 0.68em;
+  display: grid;
+  align-items: center;
+  font-size: max(0.84em, 12px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: var(--shadow);
+}
+.out #spells,
+.out #style {
+  display: none;
+}
+#fall {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  padding: 0.5em 2.4em 0.6em 1.2em;
+  isolation: isolate;
+  text-shadow: var(--shadow);
+  animation: arrive 0.2s ease-out;
+}
+#news #fall {
+  align-self: start;
+}
+#fall::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #1c121ce6;
+  clip-path: var(--swipe);
+}
+#fall small,
+#watch small {
+  display: block;
+  font-size: max(0.86em, 12px);
+  opacity: 0.85;
+}
+#fall b {
+  font:
+    400 2em/1.15 Brush,
+    cursive;
+  color: #ffce65;
+}
+#fall .face {
+  width: 3.9em;
+}
+#watch {
+  position: absolute;
+  left: calc(var(--margin) + env(safe-area-inset-left, 0px));
+  bottom: var(--foot);
+  display: grid;
+  grid-template-columns: 3.7em 15.5em;
+  gap: 0.2em 0.75em;
+  align-items: center;
+}
+#watch .portrait {
+  grid-row: 1/3;
+}
+#watch .named {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  text-shadow: var(--shadow);
+}
+#watch .named b {
+  font:
+    400 1.3em/1 Brush,
+    cursive;
+}
+.health {
+  position: relative;
+  height: 1.25em;
+  padding: 2px;
+  background: #261822eb;
+  clip-path: var(--edge);
+}
+.health i {
+  display: block;
+  height: 100%;
+  background: #ffe7b8;
+  clip-path: var(--edge);
+}
+.health span {
+  position: absolute;
+  inset: 0 auto 0 0.68em;
+  display: grid;
+  align-items: center;
+  font-size: max(0.84em, 12px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  -webkit-text-stroke: 3px #261822;
+  paint-order: stroke fill;
+}
+#skip {
+  grid-column: 1/3;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-height: 48px;
+  margin-top: 0.5em;
+  padding: 0 1.2em 0 0.7em;
+  color: var(--ink);
+  font-weight: 700;
+}
+#spells {
+  position: absolute;
+  left: calc(var(--margin) + env(safe-area-inset-left, 0px));
+  bottom: var(--foot);
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6em;
+}
+#spells button {
+  --size: 2.5em;
+  width: var(--size);
+  height: var(--size);
+  min-height: 0;
+  padding: 0;
+  color: var(--ink);
+  filter: none;
+  transform: none;
+}
+#spells button::before,
+#spells button::after {
+  display: none;
+}
+/* Reading order on a desk: attack, the four spells, then the two ways to move. */
+#spells button:nth-child(n + 3) {
+  --size: 3.2em;
+  order: 1;
+}
+#spells button:nth-child(2) {
+  order: 2;
+}
+#spells button:last-child {
+  --size: 2.5em;
+  order: 3;
+}
+.tile {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  filter: drop-shadow(0 2px 1px #1a0f16b0);
+  transition:
+    scale 0.14s cubic-bezier(0.2, 1.6, 0.5, 1),
+    translate 0.14s cubic-bezier(0.2, 1.6, 0.5, 1);
+}
+.tile::before,
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--ink);
+  clip-path: var(--edge);
+}
+.tile::after {
+  inset: 2px;
+  z-index: -1;
+  background: var(--paper);
+}
+.tile i {
+  position: absolute;
+  inset: 13%;
+}
+.tile u {
+  display: none;
+  position: absolute;
+  inset: 0;
+  clip-path: var(--edge);
+  background: conic-gradient(#0000 calc(100% - var(--left)), #1c121ce0 0);
+}
+.tile b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 0.12em;
+  font-size: 1.15em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  -webkit-text-stroke: 0.22em #1c121c;
+  paint-order: stroke fill;
+}
+.cooling .tile::after {
+  background: #b5a48d;
+}
+.cooling .tile u {
+  display: block;
+}
+.cooling .tile i {
+  opacity: 0.6;
+}
+#spells .cap {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 78%;
+  z-index: 1;
+}
+#spells em {
+  position: absolute;
+  right: -0.35em;
+  top: -0.45em;
+  padding: 0 0.3em;
+  font: 700 max(0.72em, 12px) / 1.4 Lora;
+  color: var(--ink);
+  background: #ffca51;
+  border: 1.5px solid var(--ink);
+}
+#spells em:empty {
+  display: none;
+}
+/* A blow broke the spell off: its tile is cracked across, and says so. */
+#spells small {
+  display: none;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 0.06em);
+  translate: -50%;
+  padding: 0 0.5em;
+  font: 700 max(0.78em, 12px) / 1.5 Lora;
+  color: #fff4dc;
+  background: #1c121ce6;
+  z-index: 3;
+}
+#spells .broken small {
+  display: block;
+}
+#spells .broken .tile::after {
+  background: #ffd27a;
+  clip-path: polygon(
+    0 0,
+    62% 0,
+    43% 36%,
+    58% 52%,
+    34% 100%,
+    42% 100%,
+    67% 50%,
+    52% 35%,
+    71% 0,
+    100% 0,
+    100% 100%,
+    0 100%
+  );
+}
+#spells .broken .tile b,
+#spells .broken .tile u {
+  display: none;
+}
+#spells button:active .tile {
+  scale: 0.92;
+  transition-duration: 0.06s;
+}
+#spells .escape .tile::after,
+#spells .second .tile::after {
+  background: #ffd473;
+}
+/* The spell in hand: its tile steps out of the row, soaked in its color, and the rest stand back. */
+#spells:has(.armed) .tile {
+  filter: brightness(0.72) saturate(0.7);
+}
+#spells .armed {
+  z-index: 2;
+}
+#spells .armed .tile {
+  scale: 1.1;
+  translate: 0 -30%;
+  filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 0.25em var(--wash));
+}
+#spells .armed .tile::before {
+  inset: -3px;
+  background: #fff;
+}
+#spells .armed .tile::after {
+  inset: 0;
+  background: color-mix(in srgb, var(--wash), #fff 12%);
+}
+#spells .armed .wash {
+  fill: #fffdf4;
+}
+#spells .armed .cap {
+  background: #fff;
+  color: var(--ink);
+}
+#pause {
+  display: none;
+}
+#style {
+  position: absolute;
+  right: var(--margin);
+  bottom: 5.3%;
+  display: flex;
+  gap: 0.9em;
+  align-items: flex-end;
+  text-align: right;
+  text-shadow: var(--shadow);
+}
+#style b {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  rotate: 3deg;
+  width: 1.45em;
+  aspect-ratio: 1;
+  font:
+    400 3.25em/1 Brush,
+    cursive;
+  color: var(--ink);
+  filter: drop-shadow(0 2px 1px #23131688);
+  text-shadow: none;
+  padding-right: 0.13em;
+  padding-bottom: 0.15em;
+}
+#style b::after {
+  background:
+    linear-gradient(#ec5b16, #ec5b16) no-repeat 50% 89% / var(--remaining) 9%,
+    var(--paper);
+}
+#style[data-tier="S"] b::after,
+#style[data-tier="A"] b::after {
+  background-color: #ffb741;
+}
+#style strong {
+  display: block;
+  font:
+    400 2em Brush,
+    cursive;
+  color: #ffce65;
+}
+#style small {
+  font-size: max(0.92em, 12px);
+}
+@media (max-height: 620px), (max-width: 1030px) {
+  #hud {
+    font-size: 13px;
+    --foot: 30px;
+  }
+  #clock {
+    width: 22%;
+  }
+  #style b {
+    font-size: 2.8em;
+  }
+}
+#conditions {
+  position: absolute;
+  bottom: calc(100% + 0.5em);
+  display: flex;
+  gap: 0.26em;
+  white-space: nowrap;
+  font-size: clamp(12px, 0.86em, 17px);
+}
+#conditions span {
+  background: #1e1421ea;
+  clip-path: var(--edge);
+  padding: 0.28em 0.55em;
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+}
+#conditions svg {
+  width: 1.2em;
+  height: 1.2em;
+  fill: currentColor;
+}
+#conditions b {
+  font-variant-numeric: tabular-nums;
+  color: #fff4db;
+}
+#burn,
+.signs .burn {
+  color: #ffac64;
+}
+#chill,
+.signs .chill {
+  color: #83edff;
+}
+#shock,
+.signs .shock {
+  color: #e7beff;
+}
+.signs {
+  display: inline-flex;
+  position: absolute;
+  margin-left: 0.2em;
+  white-space: nowrap;
+  filter: drop-shadow(0 1px 2px #120c16);
+}
+.signs svg {
+  width: 1.13em;
+  height: 1.13em;
+  fill: currentColor;
+}
+.figure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  font:
+    italic 700 30px Lora,
+    serif;
+  color: #fff3d2;
+  -webkit-text-stroke: 5px #2a1420;
+  paint-order: stroke fill;
+  pointer-events: none;
+  will-change: transform;
+}
+.figure.great {
+  font-size: 42px;
+  color: #ffc64a;
+}
+.figure.taken {
+  color: #ff8a70;
+  font-size: 26px;
+}
+.figure.burn {
+  color: #ffac64;
+  font-size: 24px;
+}
+.figure.healed {
+  color: #8dffb8;
+  font-size: 26px;
+}
+/* A phone: health moves to the top left, and the right thumb gets its own fan of buttons. */
+@media (pointer: coarse), (max-width: 680px) {
+  #hud {
+    --edge-right: calc(10px + env(safe-area-inset-right, 0px));
+    --edge-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  #hud header {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+  }
+  #intel {
+    min-height: 48px;
+  }
+  #vitals {
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    grid-template-columns: 3.1em 11em;
+  }
+  #orb {
+    width: 3.1em;
+  }
+  /* The standings are a strip of their own: clear of the health, and of the button to the next round. */
+  #roster {
+    position: absolute;
+    left: 206px;
+    top: 0;
+    width: 380px;
+    margin: 0;
+    padding: 6px 10px;
+    display: grid;
+    grid: repeat(4, auto) / auto-flow 1fr;
+    gap: 0 1.4em;
+    background: #251b20f5;
+    pointer-events: auto;
+  }
+  #roster > div {
+    grid-template-columns: 1fr auto 2.3em 2.9em;
+  }
+  #radar {
+    left: 594px;
+    top: 0;
+    width: 92px;
+  }
+  #hud:has(#roster:not([hidden])) #news {
+    top: calc(106px + env(safe-area-inset-top, 0px));
+  }
+  #hud:has(#roster:not([hidden])) :is(#clock, #style) {
+    display: none;
+  }
+  #conditions {
+    flex-wrap: wrap;
+    width: 192px;
+    top: calc(100% + 0.4em);
+    bottom: auto;
+  }
+  #pause {
+    display: block;
+    position: absolute;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: var(--edge-right);
+    width: 48px;
+    height: 48px;
+    min-height: 0;
+    padding: 12px;
+    color: var(--ink);
+  }
+  .embedded #pause {
+    display: none;
+  }
+  #pause svg {
+    display: block;
+    fill: currentColor;
+  }
+  /* Attack in the corner, dodge and jump round it, the spells in an arc a thumb can sweep. */
+  #spells {
+    left: auto;
+    right: var(--edge-right);
+    bottom: var(--edge-bottom);
+    display: block;
+    width: 0;
+    height: 0;
+    font-size: 15px;
+  }
+  #spells button,
+  #spells button:nth-child(n + 3),
+  #spells button:last-child {
+    --size: 52px;
+    --out: 126px;
+    position: absolute;
+    right: calc(36px + var(--out) * cos(var(--turn)) - var(--size) / 2);
+    bottom: calc(36px + var(--out) * sin(var(--turn)) - var(--size) / 2);
+  }
+  #spells button:nth-child(1) {
+    --size: 72px;
+    --out: 0px;
+    --turn: 0deg;
+  }
+  #spells button:nth-child(2) {
+    --size: 48px;
+    --out: 68px;
+    --turn: 19deg;
+  }
+  #spells button:nth-child(3) {
+    --turn: 0deg;
+  }
+  #spells button:nth-child(4) {
+    --turn: 30deg;
+  }
+  #spells button:nth-child(5) {
+    --turn: 60deg;
+  }
+  #spells button:nth-child(6) {
+    --turn: 90deg;
+  }
+  #spells button:last-child {
+    --size: 48px;
+    --out: 68px;
+    --turn: 71deg;
+  }
+  #spells button,
+  #spells .tile::before,
+  #spells .tile::after,
+  #spells .tile u {
+    border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%;
+    clip-path: none;
+  }
+  #spells .tile i {
+    inset: 20%;
+  }
+  #spells em {
+    right: 0;
+    top: -0.2em;
+  }
+  #location {
+    top: 34%;
+  }
+  /* A thumb hides the tile that it took in hand, so the button that casts it lights up too. */
+  #spells:has(.armed) button:first-child .tile {
+    filter: drop-shadow(0 0 0.5em #ffb43f);
+  }
+  #spells:has(.armed) button:first-child .tile::after {
+    background: #ffb43f;
+  }
+  #spells .armed .tile {
+    scale: 1.04;
+    translate: none;
+  }
+  #spells .armed .tile::before {
+    inset: -2px;
+  }
+  #spells .cap,
+  #spells .broken small,
+  #skip .cap {
+    display: none;
+  }
+  #watch {
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    top: calc(60px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    grid-template-columns: 3.1em 11em;
+  }
+  #skip {
+    padding: 0 1.2em;
+  }
+  #style {
+    top: 64px;
+    bottom: auto;
+    right: var(--edge-right);
+    font-size: 11px;
+  }
+  /* Few rows fit above the heads of the others here, so the lines close up. */
+  #news {
+    inset: calc(67px + env(safe-area-inset-top, 0px)) 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    align-items: center;
+  }
+  #news #fall {
+    align-self: auto;
+  }
+  #news #hand {
+    position: relative;
+    left: 0;
+    top: 0;
+  }
+  #hand {
+    padding-block: 0 0.1em;
+  }
+  #news:has(#escape:not([hidden])) #hand {
+    display: none;
+  }
+}
+@media (max-width: 680px) and (orientation: portrait) {
+  #wins,
+  #alive {
+    display: none;
+  }
+  #clock {
+    width: 34%;
+    left: 56%;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  #vitals,
+  #watch {
+    top: calc(76px + env(safe-area-inset-top, 0px));
+  }
+  #news {
+    top: calc(172px + env(safe-area-inset-top, 0px));
+  }
+  #location {
+    top: 34%;
+  }
+  #location div {
+    font-size: 30px;
+  }
+  #roster {
+    left: 0;
+    top: 172px;
+    width: calc(100vw - 20px);
+  }
+  #radar {
+    left: calc(100vw - 114px);
+    top: 56px;
+  }
+  #hud:has(#roster:not([hidden])) #news {
+    top: calc(276px + env(safe-area-inset-top, 0px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #wound {
+    display: none;
+  }
+}
