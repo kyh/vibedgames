@@ -148,6 +148,9 @@ export const GHOST_SCARED_SCALE = 0.92;
 export const GHOST_TREMBLE_AMP = 0.03;
 export const GHOST_TREMBLE_FREQ = 34;
 
+/** Silhouette light on ghosts, stronger than Pacman's, so they lift off the walls. */
+export const GHOST_RIM = 0.4;
+
 export const PELLET_RADIUS = 0.11;
 export const POWER_PELLET_RADIUS = 0.3;
 
@@ -162,53 +165,76 @@ export const PELLET_BOB_FREQ = 2.2;
 export const HEART_PULSE_AMP = 0.12;
 export const HEART_PULSE_FREQ = 3.4;
 
+/** How far (rad) a heart turns either side of facing the camera: a full spin shows it edge-on, as a slab. */
+export const HEART_SWAY = 0.6;
+
 export const COLORS = {
   /** Page background + fog — everything melts into warm cream. */
-  bg: 0xfd_f1_e6,
+  bg: 0xff_f8_ec,
   blush: 0xff_9e_b5,
+  /** Contact darkness under walls and actors: warm brown, never grey. */
+  contact: 0x9a_5f_62,
+  /** Pale half of the cushions lying around the maze. */
+  cushion: 0xff_f3_e2,
   eye: 0x2e_2a_33,
-  floor: 0xfd_f4_ea,
-  floorDot: 0xf4_e2_d8,
+  floor: 0xff_ee_d8,
+  floorDot: 0xf9_d3_bd,
+  /** Haze at the foot of the clinic wall: the colour distance dissolves into. */
+  fog: 0xf9_ea_de,
+  /** The power clock's last two seconds. */
+  haloWarn: 0xe0_1f_5c,
   heartGlow: 0xff_5c_8a,
   /** Warm near-black — pure #000 is too harsh for the soft look. */
   mouth: 0x45_39_41,
-  pacman: 0xff_d6_6b,
+  pacman: 0xff_de_4e,
   /** Butter pearls — cream-on-cream vanishes against the floor. */
-  pellet: 0xff_df_94,
-  pelletGlow: 0xff_b0_54,
+  pellet: 0xff_f3_b8,
+  pelletGlow: 0xff_d4_5e,
+  /** Light a pearl throws on the floor beneath it. */
+  pelletSpill: 0xff_fb_e6,
   power: 0xff_8f_ab,
   /**
    * Deep dusk periwinkle — deliberately OUTSIDE the pastel ghost palette so
    * "scared" reads at chase-cam distance (a pale tint was indistinguishable
    * from the periwinkle ghost's base coat).
    */
-  scared: 0x8c_98_d9,
+  scared: 0x6f_7d_dd,
   /** Scared blink partner color for the wearing-off warning. */
   scaredBlink: 0xf8_f9_ff,
-  wall: 0xf6_cd_d9,
+  wall: 0xff_c8_d2,
 } as const;
 
-export const GHOST_COLORS: readonly number[] = [0xff_b3_c1, 0xff_d6_a5, 0xb8_e8_c8, 0xb5_c7_f7];
+/** Paint of the clinic around the maze: quiet walls, so pink is left for the doors, crosses and hearts. */
+export const ROOM = {
+  ceiling: 0xff_f6_ea,
+  panel: 0xff_e3_e0,
+  rail: 0xf8_c8_c8,
+  shelf: 0xd9_a9_87,
+  sill: 0xe0_b8_98,
+  wallHigh: 0xff_f0_dc,
+  wallLow: 0xfb_e0_cc,
+} as const;
+
+export const GHOST_COLORS: readonly number[] = [0xff_9c_b8, 0xff_c0_7e, 0xa4_ec_bc, 0xb0_a8_f8];
 
 /** Deterministic per-wall lightness wobble so the candy blocks aren't flat. */
-export const WALL_TINT_WOBBLE = 0.04;
+export const WALL_TINT_WOBBLE = 0.018;
 
-/**
- * Gummy translucency — the chase camera sits low (CAM_HEIGHT 2), so fully
- * opaque walls hide the corridors; this is readability, not just style.
- */
-export const WALL_OPACITY = 0.85;
+/** Floor to wall top: low enough that the chase camera sees the next lanes, and ghosts stand clear of the tops. */
+export const WALL_HEIGHT = 0.72;
 
-export const HEMI_SKY = 0xff_f6_ec;
-export const HEMI_GROUND = 0xf3_dc_e2;
-export const HEMI_INTENSITY = 0.85;
-export const KEY_COLOR = 0xff_f2_e0;
-export const KEY_INTENSITY = 1.6;
-export const TONE_EXPOSURE = 1.1;
+/** Fill is warmer below than above, so shade shifts hue instead of going grey. */
+export const HEMI_SKY = 0xf8_f4_f0;
+export const HEMI_GROUND = 0xff_dc_c8;
+export const HEMI_INTENSITY = 1.6;
+export const ENV_INTENSITY = 0.55;
+export const KEY_COLOR = 0xff_f2_e2;
+export const KEY_INTENSITY = 2.3;
+export const TONE_EXPOSURE = 1;
 
 /** Fog near/far in world units. */
-export const FOG_NEAR = 10;
-export const FOG_FAR = 36;
+export const FOG_NEAR = 12;
+export const FOG_FAR = 44;
 
 /** Land squash: y scale dips to 1-SQUASH, x/z bulge, recovers at RATE/s ease-out. */
 export const STEP_SQUASH = 0.16;

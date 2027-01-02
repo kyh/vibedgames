@@ -9,9 +9,9 @@ export class PowerHalo {
   private readonly group = new THREE.Group();
   private readonly arcGeometry = new THREE.RingGeometry(0.6, 0.69, SEGMENTS, 1, Math.PI / 2);
   private readonly arcMaterial = new THREE.MeshBasicMaterial({
-    color: COLORS.power,
+    color: COLORS.heartGlow,
     depthWrite: false,
-    opacity: 0.9,
+    opacity: 0.95,
     side: THREE.DoubleSide,
     transparent: true,
   });
@@ -22,7 +22,7 @@ export class PowerHalo {
       new THREE.MeshBasicMaterial({
         color: COLORS.power,
         depthWrite: false,
-        opacity: 0.18,
+        opacity: 0.35,
         side: THREE.DoubleSide,
         transparent: true,
       }),
@@ -30,6 +30,8 @@ export class PowerHalo {
 
     const arc = new THREE.Mesh(this.arcGeometry, this.arcMaterial);
     arc.position.z = 0.002;
+    track.renderOrder = 3;
+    arc.renderOrder = 4;
     this.group.add(track, arc);
     this.group.rotation.x = -Math.PI / 2;
     this.group.visible = false;
@@ -46,6 +48,8 @@ export class PowerHalo {
     this.group.position.set(x, FLOOR_Y + 0.025, z);
     const fraction = Math.min(1, remainingMs / SCARED_MS);
     this.arcGeometry.setDrawRange(0, Math.ceil(fraction * SEGMENTS) * 6);
-    this.arcMaterial.color.setHex(remainingMs <= SCARED_WARN_MS ? COLORS.heartGlow : COLORS.power);
+    this.arcMaterial.color.setHex(
+      remainingMs <= SCARED_WARN_MS ? COLORS.haloWarn : COLORS.heartGlow,
+    );
   }
 }
