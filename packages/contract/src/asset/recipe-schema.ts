@@ -838,9 +838,7 @@ export const playtestRunInput = builtGameInput(
   '["--ticks", "60", "--goal", "reach the exit", "--json"]',
 );
 
-export const playtestCanvasInput = builtGameInput('["--out", "shot.png", "--json"]');
-
-export const playtestScriptedInput = builtGameInput('["--seed", "42", "--expect-progress"]');
+export const playtestSmokeInput = builtGameInput('["--out", "shot.png", "--json"]');
 
 export const statusInput = z.object({
   job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
@@ -1146,16 +1144,6 @@ export const RECIPES = {
     input: framesToVideoInput,
     tools: ["ffmpeg"],
   },
-  "playtest-canvas": {
-    description:
-      "Opens a built game in headless Chromium on Vibedgames' servers, screenshots it and fails on a blank canvas or an uncaught page error. The game needs no test hooks. For a caller with no shell or no browser. `result.code` is the test's exit code (0 passed, 1 failed) and `result.stdout` its report.",
-    title: "Check that a built game draws",
-    capSeconds: 180,
-    image: "browser",
-    input: playtestCanvasInput,
-    router: "playtest",
-    tools: ["vg", "browser"],
-  },
   "playtest-run": {
     description:
       "Lets the decision model play a built game in headless Chromium on Vibedgames' servers and report how it went: what it pressed, how far it moved, whether the score rose, what got stuck, page errors. The game needs the diagnostics contract (the playtest skill). For a caller with no shell or no browser. `result.code` is the run's exit code (0 passed, 1 failed) and `result.stdout` its report (`--json` makes it JSON).",
@@ -1166,15 +1154,15 @@ export const RECIPES = {
     router: "playtest",
     tools: ["vg", "agent-browser"],
   },
-  "playtest-scripted": {
+  "playtest-smoke": {
     description:
-      "Plays a built game with a fixed sweep of inputs in headless Chromium on Vibedgames' servers and reports whether it moved and progressed. The game needs the diagnostics contract (the playtest skill). For a caller with no shell or no browser. `result.code` is the test's exit code (0 passed, 1 failed) and `result.stdout` its report.",
-    title: "Play a built game with scripted input",
+      "Opens a built game in headless Chromium on Vibedgames' servers, screenshots it and fails on a blank canvas or an uncaught page error. The quick check before `playtest-run`; the game needs no test hooks. For a caller with no shell or no browser. `result.code` is the test's exit code (0 passed, 1 failed) and `result.stdout` its report.",
+    title: "Smoke-test a built game",
     capSeconds: 180,
     image: "browser",
-    input: playtestScriptedInput,
+    input: playtestSmokeInput,
     router: "playtest",
-    tools: ["vg", "agent-browser"],
+    tools: ["vg", "browser"],
   },
   "reference-clip": {
     description:

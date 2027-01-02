@@ -6,7 +6,7 @@ import { die, landResult, relativeHere, shipPaths, uploadArchive } from "../lib/
 import { followJob } from "../lib/recipe-job.ts";
 
 /** A `vg playtest` command that Vibedgames can host against a built game. */
-export type GameRun = "canvas" | "run" | "scripted";
+export type GameRun = "run" | "smoke";
 
 const TARGET_FLAG = /^--(?:url|game)(?:=|$)/u;
 
@@ -24,10 +24,10 @@ const siteOf = (build: string | undefined) => {
   return relativeHere(folder);
 };
 
-const canvasTarget = (run: GameRun, argv: readonly string[]) => {
+const smokeTarget = (run: GameRun, argv: readonly string[]) => {
   const [first, ...rest] = argv;
 
-  if (run !== "canvas" || first === undefined || first.startsWith("-")) {
+  if (run !== "smoke" || first === undefined || first.startsWith("-")) {
     return { args: argv, build: undefined };
   }
 
@@ -54,7 +54,7 @@ export const runGameInCloud = async (run: GameRun, argv: readonly string[], buil
     );
   }
 
-  const named = canvasTarget(run, argv);
+  const named = smokeTarget(run, argv);
   const site = siteOf(build ?? named.build);
   const { args, inputs } = shipPaths(named.args);
   const client = createClient();

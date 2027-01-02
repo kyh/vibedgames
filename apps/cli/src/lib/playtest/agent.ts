@@ -114,6 +114,8 @@ export interface AgentResult {
   records: AgentRecord[];
   usage: AgentUsage;
   wallMs: number;
+  /** Frames the page itself drew, which a machine with no GPU keeps low. */
+  pageFrames: number;
   completedAtTick: number | null;
   stop: () => void;
 }
@@ -594,6 +596,7 @@ export const inPageAgent = (config: AgentConfig, env: AgentEnv) => {
     completedAtTick: null,
     done: false,
     error: null,
+    pageFrames: 0,
     records: [],
     stop: () => {
       stopped = true;
@@ -864,6 +867,7 @@ export const inPageAgent = (config: AgentConfig, env: AgentEnv) => {
     }
 
     sample();
+    result.pageFrames += 1;
 
     if (pending) {
       runReflex(pending);

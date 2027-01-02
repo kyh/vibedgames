@@ -7,7 +7,7 @@ import { recipeJob } from "../asset/asset-contract.ts";
 import { RECIPES } from "../asset/recipe-schema.ts";
 import { decideInput } from "./playtest-schema.ts";
 
-type HostedPlaytest = "playtest-canvas" | "playtest-run" | "playtest-scripted";
+type HostedPlaytest = "playtest-run" | "playtest-smoke";
 
 const hosted = (name: HostedPlaytest, backs: string) =>
   protectedBase.meta(requiresScope("playtest")).meta(
@@ -19,10 +19,6 @@ const hosted = (name: HostedPlaytest, backs: string) =>
   );
 
 export const playtestContract = {
-  canvas: hosted("playtest-canvas", "vg playtest canvas")
-    .input(RECIPES["playtest-canvas"].input)
-    .output(recipeJob),
-
   decide: protectedBase
     .meta(requiresScope("playtest"))
     .meta(
@@ -59,7 +55,7 @@ export const playtestContract = {
     .input(RECIPES["playtest-run"].input)
     .output(recipeJob),
 
-  scripted: hosted("playtest-scripted", "vg playtest scripted")
-    .input(RECIPES["playtest-scripted"].input)
+  smoke: hosted("playtest-smoke", "vg playtest smoke")
+    .input(RECIPES["playtest-smoke"].input)
     .output(recipeJob),
 };

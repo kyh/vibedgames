@@ -9,7 +9,7 @@ Use the Vibedgames plugin or MCP tools when connected. Read the `game-playbook` 
 
 Use the tools your connection exposes. Look for `games_browse` for examples, `references_search` for prefabs (finished code, such as effects), 3D models and captures of games to study, `generate_*` for art and audio, `asset_*` for processing, `playtest_*` for hosted tests, and `deploy` for publishing. Check each input schema. Connected tools can request OAuth directly. If a tool is missing and you have a shell, use the CLI below.
 
-`playtest_run` requires a build that publishes `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` under `?test=1`. For an uninstrumented canvas game, use `playtest_canvas` for a boot check. See the `playtest` skill for the archive upload and manual input checks.
+`playtest_run` requires a build that publishes `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` under `?test=1`. For any canvas game, `playtest_smoke` checks that the build draws without errors. See the `playtest` skill for the archive upload and manual input checks.
 
 The npm packages a game itself imports (`@vibedgames/multiplayer`, `gamepad`, `playtest`, `animation-lab`) need no account: `game-playbook` → "Libraries a game installs".
 
@@ -37,7 +37,7 @@ to read one skill without installing it.
 Only commands that reach Vibedgames need an account: `deploy`, `fork`, `games list`, `games delete`,
 `generate` (except runs the `codex` provider handles locally; `--async` runs and
 URL references fall back to Vibedgames), `credits`, `playtest run`, `whoami`,
-and any `vg asset`, `vg playtest canvas` or `vg playtest scripted` run that goes to the cloud (`--where cloud`, or
+and any `vg asset` or `vg playtest smoke` run that goes to the cloud (`--where cloud`, or
 `auto` when a tool it needs isn't installed).
 `vg games browse`, `vg references search|get`, `vg report issue`, `vg new` and plain `vg playtest` work without an account. The first
 `vg playtest` installs `agent-browser` globally (`npm install -g`) and a

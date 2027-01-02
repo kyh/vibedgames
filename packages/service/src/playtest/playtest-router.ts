@@ -157,10 +157,6 @@ const decideUrl = (context: ORPCContext) => {
 };
 
 export const playtestRouter = {
-  canvas: authed.canvas.handler(
-    async ({ context, input }) => await submitRecipe(context, "playtest-canvas", input),
-  ),
-
   decide: authed.decide.handler(
     async ({ context, input }) => await forwardDecision(context.decision, input),
   ),
@@ -172,10 +168,6 @@ export const playtestRouter = {
     return await submitRecipe(context, "playtest-run", input, { token, url });
   }),
 
-  scripted: authed.scripted.handler(
-    async ({ context, input }) => await submitRecipe(context, "playtest-scripted", input),
-  ),
-
   /**
    * A token for one in-page playtest run: minutes-long, bound to this user,
    * honoured only by `/api/playtest/decide`. The CLI hands it to the game
@@ -183,5 +175,9 @@ export const playtestRouter = {
    */
   session: authed.session.handler(
     async ({ context }) => await mintPlaytestToken(tokenSecret(context), context.session.user.id),
+  ),
+
+  smoke: authed.smoke.handler(
+    async ({ context, input }) => await submitRecipe(context, "playtest-smoke", input),
   ),
 };

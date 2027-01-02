@@ -51,7 +51,7 @@ interface Result extends Partial<Stats> {
 }
 
 const USAGE =
-  "usage: vg playtest canvas <url|file> [--selector css] [--out png] [--wait ms] [--min-std n] [--mobile] [--json]";
+  "usage: vg playtest smoke <url|file> [--selector css] [--out png] [--wait ms] [--min-std n] [--mobile] [--json]";
 
 const RENDER_BUDGETS = {
   desktop: { calls: 300, geometries: 300, textures: 60, triangles: 750_000 },

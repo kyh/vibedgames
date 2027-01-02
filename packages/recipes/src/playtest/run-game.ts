@@ -83,10 +83,6 @@ const runGame = async (
 export const playtestRun = async (ctx: RecipeContext<RecipeInput<"playtest-run">>) =>
   await runGame(ctx, (url) => ["playtest", "run", "--url", url]);
 
-/** `vg playtest canvas` against the uploaded build. */
-export const playtestCanvas = async (ctx: RecipeContext<RecipeInput<"playtest-canvas">>) =>
-  await runGame(ctx, (url) => ["playtest", "canvas", url]);
-
-/** `vg playtest scripted` against the uploaded build. */
-export const playtestScripted = async (ctx: RecipeContext<RecipeInput<"playtest-scripted">>) =>
-  await runGame(ctx, (url) => ["playtest", "scripted", "--url", url]);
+/** `vg playtest smoke` against the uploaded build. */
+export const playtestSmoke = async (ctx: RecipeContext<RecipeInput<"playtest-smoke">>) =>
+  await runGame(ctx, (url) => ["playtest", "smoke", url]);

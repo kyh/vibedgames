@@ -324,7 +324,7 @@ export const projectSessionId = () => {
  * is harmless.
  *
  * The floor exists because agent-browser is pre-1.0: the playtest skill teaches
- * a command surface, and the bot script depends on response shapes, both of
+ * a command surface, and `vg playtest run` depends on response shapes, both of
  * which a minor bump can move. Installing the spec only on first use would
  * leave an older global install — already on PATH from some earlier project —
  * driving every run, which is how a documented contract silently stops holding.
@@ -347,7 +347,7 @@ export const runPlaytest = (rawArgs: string[]): never => {
 export const playtestCommand = defineCommand({
   meta: {
     description:
-      "Drive a real browser against a game: open, click, hold keys, read state, screenshot, diff (arguments pass through; `vg playtest --help`). `vg playtest run` has a model play it and report, `canvas` checks that a build draws and `scripted` plays a fixed sweep of inputs.",
+      "Drive a real browser against a game: open, click, hold keys, read state, screenshot, diff (arguments pass through; `vg playtest --help`). `vg playtest run` has a model play it and report, and `vg playtest smoke` checks that a build draws without errors.",
     name: "playtest",
   },
   run: ({ rawArgs }) => {

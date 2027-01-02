@@ -73,7 +73,7 @@ visual cues alone convey each event and skip audio measurements.
 
 | Role               | Mandate                                                     | Tools                                                     |
 | ------------------ | ----------------------------------------------------------- | --------------------------------------------------------- |
-| **Breaker**        | Make it crash, softlock, cheat or misbehave                 | `vg playtest`, the scripted bot, errors and console       |
+| **Breaker**        | Make it crash, softlock, cheat or misbehave                 | `vg playtest`, `vg playtest run`, errors and console      |
 | **Cold player**    | Play it as a stranger: does the first minute work?          | `vg playtest run`, screenshots, recordings                |
 | **Feel critic**    | Is every action responsive, weighty and readable in motion? | recordings, frame-stepped clips, `game-feel` numbers      |
 | **Taste critic**   | Does it look like one shipped game, next to the refs?       | `references/critic-loop.md`, `quality-bar.md` tells       |
@@ -88,8 +88,8 @@ get (the deployed or preview URL, not a dev server):
 - Mash, hold and combine every input; pause and unpause mid-action; restart
   from every state; lose focus mid-run (tab away, minimise); resize and rotate.
 - Hunt softlocks: stand in corners, back into walls, kill yourself during a
-  transition, finish a level while dying. `longestStuckRun` from the scripted
-  bot over 2 is a finding.
+  transition, finish a level while dying. A `longestStuckRun` of 3 or more
+  from `vg playtest run` is a finding.
 - Hunt exploits: a strategy that wins without playing (stand still, spam one
   attack, farm one spot). Point `vg playtest run` at "win without playing
   properly" as the goal.
