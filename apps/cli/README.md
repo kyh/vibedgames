@@ -114,7 +114,6 @@ Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and the manife
 | `vg skills`            | `skills`            | List the game-studio skills, or read one                                         |
 | `vg references search` | `references_search` | Search prefabs, 3D models and captures of games                                  |
 | `vg references get`    | `references_get`    | Copy a prefab or a model into the game, or open a capture                        |
-| `vg playtest smoke`    | `playtest_smoke`    | Check that a build draws and throws no page error                                |
 | `vg playtest run`      | `playtest_run`      | Have a model play the game and report                                            |
 | `vg playtest`          | —                   | Drive a browser by hand: `open`, `click`, `press`, `screenshot` and more         |
 | `vg animation`         | —                   | Check and film clips in the game's Animation Lab viewer                          |
@@ -188,8 +187,8 @@ Blender scene commands use private cloud sessions. For direct file conversion, r
 For `vg playtest run`, `--where auto` drives a local browser. Model play requires `vg login` or `VG_TOKEN` even with a local
 browser. Use `--where cloud` to upload a build for a hosted browser run.
 
-For `vg asset <tool>` and `vg playtest smoke`, `--where auto` runs locally when
-the required tools are available (ffmpeg, Blender, the project's Playwright, …)
+For `vg asset <tool>`, `--where auto` runs locally when
+the required tools are available (ffmpeg, Blender, …)
 and otherwise in a Vibedgames container, billed by the second against your
 credits. Use `--where local` to prevent fallback. The Python tools run on
 Pyodide bundled into the CLI (`uv` on PATH is a faster path), and glTF inspect,

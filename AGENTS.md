@@ -223,7 +223,7 @@ Skills carry no scripts; the commands they run are `vg asset <tool>` and `vg pla
 ln -s "$PWD/skills/<name>" ~/.claude/skills/<name>
 ```
 
-Do **not** bulk-link them: `~/.claude/skills/` is the global namespace shared with `~/.agents/skills`, and a link shadows any same-named skill already there. Some tools still need runtime deps in the target project (`vg playtest smoke` wants `playwright`; without it, it runs hosted against the build). The `vg asset` Python tools run on Pyodide bundled into the CLI (uv on PATH is a faster path), and `vg asset render-model` falls back to the hosted `render-model` recipe.
+Do **not** bulk-link them: `~/.claude/skills/` is the global namespace shared with `~/.agents/skills`, and a link shadows any same-named skill already there. The `vg asset` Python tools run on Pyodide bundled into the CLI (uv on PATH is a faster path), and `vg asset render-model` falls back to the hosted `render-model` recipe.
 
 ## The CLI in a cloud session
 

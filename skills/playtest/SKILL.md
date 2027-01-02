@@ -1,6 +1,6 @@
 ---
 name: playtest
-description: "Drive a real browser against a game with `vg playtest`: `vg playtest smoke` (draws, no errors), `vg playtest run` (a model plays the game and reports), softlock detection, screenshots and visual diffs, on localhost or a deployed URL. Use when checking that a game really plays, after a change and before a deploy."
+description: "Drive a real browser against a game with `vg playtest`: `vg playtest run` (fails a blank or broken build at once, then a model plays the game and reports), softlock detection, screenshots and visual diffs, on localhost or a deployed URL. Use when checking that a game really plays, after a change and before a deploy."
 ---
 
 # Playtest a game
@@ -37,7 +37,7 @@ vg playtest skills list           # everything available on this version
 
 **`skills get core` is the source of truth for the generic surface** — the snapshot-and-ref loop, sessions, waiting, forms, auth, troubleshooting. Don't re-derive it here, and don't trust a stale memory of it. An older agent-browser build with no `skills` subcommand falls back to `vg playtest --help`.
 
-This skill covers only what upstream can't know: the game diagnostics contract, `vg playtest smoke` and `run`, canvas/WebGL determinism, `--game`, and the traps we hit driving real games (see below). `references/cli-cheatsheet.md` is the game-shaped subset of commands.
+This skill covers only what upstream can't know: the game diagnostics contract, `vg playtest run`, canvas/WebGL determinism, `--game`, and the traps we hit driving real games (see below). `references/cli-cheatsheet.md` is the game-shaped subset of commands.
 
 **Playtest a deployed game with no local setup at all:**
 
@@ -48,22 +48,9 @@ vg playtest --game               # reads the slug from ./vibedgames.json
 
 That is the fastest possible loop after `vg deploy`: ship it, then play it.
 
-## Start here: does it draw?
+## Start here: does it reach live play?
 
-`vg playtest smoke` opens the build, saves a screenshot and fails on a blank canvas or an uncaught error. It needs nothing from the game:
-
-```sh
-vg playtest smoke http://localhost:5173 --out shot.png --json               # a running preview, with the project's Playwright
-vg playtest smoke --where cloud --build dist --out shot.png --json          # the build, on Vibedgames' servers
-```
-
-Locally it uses Playwright and its Chromium browser (`npm install -D playwright`, then `npx playwright install chromium`); without them it goes to the cloud by itself. Look at the screenshot as well as the exit code. Passing means it draws, not that it plays.
-
-With no shell, use the hosted tools. Pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `playtest_smoke` (`args: ["--out", "shot.png", "--json"]`) or `playtest_run`. Follow the returned `job_id` with `job_status`.
-
-## Then: does it reach live play?
-
-This check and `vg playtest run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` (the contract below). Gated hooks need the test URL: `vg playtest open 'https://my-game.vibedgames.com/?test=1'`, or `--url` for `vg playtest run`.
+`vg playtest run` is the playtest: it fails at once on a blank screen or an uncaught error, then a model plays (§ Playtest below). While you build, this quick look by hand is free and needs no account. Both need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` (the contract below). Gated hooks need the test URL: `vg playtest open 'https://my-game.vibedgames.com/?test=1'`, or `--url` for `vg playtest run`.
 
 ```sh
 vg playtest batch \
@@ -76,6 +63,8 @@ vg playtest batch \
 vg playtest errors     # uncaught exceptions — must be empty
 vg playtest console    # console.error — treat as product failure
 ```
+
+Look at the screenshot: a blank one means it runs and draws nothing. For a game without the contract, `open`, `screenshot` and `errors` still show whether it draws.
 
 `batch` runs the whole sequence in one invocation and returns one result array.
 
@@ -109,12 +98,16 @@ A game that draws may still not play. Hand the controls to a model to learn whet
 ```sh
 vg playtest run --url 'http://localhost:5173/?test=1' --goal "Reach the flag on the right; pits kill, jump them"
 vg playtest run --url 'https://my-game.vibedgames.com/?test=1' --json        # the deployed game, full report as JSON
-vg playtest run --where cloud --build dist   # no browser here: Vibedgames plays the build on its servers
+vg playtest run --where cloud --build dist --out shot.png   # no browser here: Vibedgames plays the build on its servers
 ```
+
+It looks before it plays: an uncaught error or a screen that stays blank fails the run there, before the model is asked anything. `--out shot.png` keeps the picture it looked at.
+
+With no shell, use the hosted tool. Pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `playtest_run` (`args: ["--out", "shot.png", "--json"]`). Follow the returned `job_id` with `job_status`.
 
 `--where cloud` packs the built folder and any file the arguments name, plays it in a Vibedgames container billed by the second, prints the same report and writes the files the run wrote back here.
 
-`run` and `smoke` are the `vg playtest` verbs that are ours rather than agent-browser's, so each has its own `--help` (`vg playtest run --help`) and `vg playtest --help` (the binary's help) does not list them.
+`run` is the one `vg playtest` verb that is ours rather than agent-browser's, so it has its own `--help` (`vg playtest run --help`) and `vg playtest --help` (the binary's help) does not list it.
 
 The loop runs inside the game's page. Several times a second it reads `__GAME_DIAGNOSTICS__`, asks a decision-only model (straight from the page to the Vibedgames API with a short-lived token — nothing to configure beyond a signed-in `vg`; see `vg-setup`) which movement to hold and which actions to take, dispatches them as real held input, and repeats. Code does perception and keystrokes; the model only decides, and the decision latency is the hold, so it plays at about a player's reaction time. For fast games, a move in `__GAME_PLAYTEST__` can carry a `reflex(game)` that runs every frame while it is the model's intent — the model picks _what_ to do a few times a second, the reflex does it at 60 fps. The report has the play metrics (`framesAdvanced`, `maxTickDisplacement`, `scoreAfter`, `longestStuckRun`, page and console errors) and `decisions` (what it chose, how sure it was, `reflexFrames`, and `progress` — the model's own 0–1 read of how close the player got to the goal, first to last), `decisionsPerSecond`, `model` (calls, tokens, latency) and a per-decision `timeline`.
 
@@ -208,7 +201,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 
 ## References
 
-- `vg playtest smoke` — the quick check that a build draws and throws no error
+- `vg playtest run` — the playtest: fails a blank or broken build, then a model plays it
 - `vg asset compare-reference` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
 - `references/diagnostics-contract.md` — the diagnostics contract, what may ship, playing by hand
 - `modules/walk-level.md` — a bot for any 3D ground the player moves over freely, open fields and ice as much as rooms: it walks to every goal and a point every 4 m, and lists where they stop dead, snag, fall or can't go
@@ -221,7 +214,7 @@ For anything generic — the snapshot/ref loop, sessions, auth, waiting, trouble
 
 ## Done means
 
-- [ ] `vg playtest smoke` passes, and the game boots, reaches a live frame, zero console/page errors
+- [ ] The game boots, draws, reaches a live frame, zero console/page errors
 - [ ] Diagnostics contract exposed and honest (no silent no-op hooks)
 - [ ] `__GAME_PLAYTEST__` published, and `vg playtest run --expect-progress` passes with `meanConfidence` ≥ 0.3 — or the diagnostics gained what the playtester was missing
 - [ ] Fail state triggers and retry restores play (for games that can be lost)

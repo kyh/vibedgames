@@ -42,10 +42,6 @@ export const mainCommand = defineCommand({
         meta: playtestCommand.meta,
         subCommands: {
           run: lazy(async () => await import("./commands/playtest-run.ts"), "playtestRunCommand"),
-          smoke: lazy(
-            async () => await import("./commands/playtest-smoke.ts"),
-            "playtestSmokeCommand",
-          ),
         },
       });
     },

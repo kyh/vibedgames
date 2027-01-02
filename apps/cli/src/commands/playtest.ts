@@ -347,7 +347,7 @@ export const runPlaytest = (rawArgs: string[]): never => {
 export const playtestCommand = defineCommand({
   meta: {
     description:
-      "Drive a real browser against a game: open, click, hold keys, read state, screenshot, diff (arguments pass through; `vg playtest --help`). `vg playtest run` has a model play it and report, and `vg playtest smoke` checks that a build draws without errors.",
+      "Drive a real browser against a game: open, click, hold keys, read state, screenshot, diff (arguments pass through; `vg playtest --help`). `vg playtest run` fails a blank or broken game at once, then has a model play it and report.",
     name: "playtest",
   },
   run: ({ rawArgs }) => {

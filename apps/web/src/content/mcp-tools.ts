@@ -113,8 +113,8 @@ export const mcpToolsTable = groupedTable(
       rows: [
         [
           "Playtest",
-          "A quick check that the built game draws without errors, with a screenshot, or a model that plays it and reports.",
-          tools("playtest_smoke", "playtest_run"),
+          "A model plays the built game and reports. A blank screen or an error fails it at once.",
+          tools("playtest_run"),
         ],
         [
           "Deploy and browse",

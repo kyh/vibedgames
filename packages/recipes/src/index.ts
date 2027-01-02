@@ -20,7 +20,7 @@ import { trailerRender } from "./ffmpeg/trailer-render.ts";
 import { inspectVideo } from "./ffmpeg/inspect-video.ts";
 import { videoToSheet } from "./ffmpeg/video-to-sheet.ts";
 import { collectOutputs, ensureDir, RecipeError, snapshotFiles } from "./recipe.ts";
-import { playtestRun, playtestSmoke } from "./playtest/run-game.ts";
+import { playtestRun } from "./playtest/run-game.ts";
 import { runTool } from "./tool/run-tool.ts";
 import { findTools } from "./tools.ts";
 
@@ -56,7 +56,6 @@ const HANDLERS: Record<RecipeName, Handler> = {
   decimate: async (ctx) => await runBlender(ctx, "decimate"),
   measure: async (ctx) => await runBlender(ctx, "measure"),
   "playtest-run": playtestRun,
-  "playtest-smoke": playtestSmoke,
   "reference-clip": referenceClip,
   render: async (ctx) => await runBlender(ctx, "render"),
   "render-model": renderModel,

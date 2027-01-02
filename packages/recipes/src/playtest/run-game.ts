@@ -10,8 +10,6 @@ import { failureText, returnWritten, runVg, unpackArchive } from "../vg-run.ts";
 import { serveDir } from "./serve-dir.ts";
 import { decideUrlOverride } from "../env.ts";
 
-type GameParams = Pick<RecipeInput<"playtest-run">, "args" | "site">;
-
 const TARGET_FLAG = /^--(?:url|game)(?:=|$)/u;
 
 const withPlaytestHooks = (served: string) => {
@@ -33,10 +31,8 @@ const siteOf = (dir: string, site: string) => {
   return root;
 };
 
-const runGame = async (
-  ctx: RecipeContext<GameParams>,
-  command: (url: string) => readonly string[],
-) => {
+/** `vg playtest run` against the uploaded build. */
+export const playtestRun = async (ctx: RecipeContext<RecipeInput<"playtest-run">>) => {
   const target = ctx.params.args.find((arg) => TARGET_FLAG.test(arg));
 
   if (target !== undefined) {
@@ -49,19 +45,18 @@ const runGame = async (
   await unpackArchive(ctx, one(ctx.files, "archive_url"), dir);
   const site = await serveDir(siteOf(dir, ctx.params.site));
   const before = snapshotFiles(dir);
-  const argv = [...command(withPlaytestHooks(site.url)), ...ctx.params.args];
+  const argv = ["playtest", "run", "--url", withPlaytestHooks(site.url), ...ctx.params.args];
 
   const env = {
     VG_AGENT_BROWSER_BIN: ctx.tools.agentBrowser,
     VG_PLAYTEST_DECIDE_URL: decideUrlOverride() ?? CLOUD_DECIDE_URL,
-    VG_RENDER_MODULES: ctx.tools.renderModules,
   };
 
   try {
     const printed = await runVg(ctx, { argv, cwd: dir, env });
 
     if (printed.code !== 0 && printed.code !== 1) {
-      throw new RecipeError(`vg ${argv.slice(0, 2).join(" ")} failed:\n${failureText(printed)}`);
+      throw new RecipeError(`vg playtest run failed:\n${failureText(printed)}`);
     }
 
     return {
@@ -78,11 +73,3 @@ const runGame = async (
     site.close();
   }
 };
-
-/** `vg playtest run` against the uploaded build. */
-export const playtestRun = async (ctx: RecipeContext<RecipeInput<"playtest-run">>) =>
-  await runGame(ctx, (url) => ["playtest", "run", "--url", url]);
-
-/** `vg playtest smoke` against the uploaded build. */
-export const playtestSmoke = async (ctx: RecipeContext<RecipeInput<"playtest-smoke">>) =>
-  await runGame(ctx, (url) => ["playtest", "smoke", url]);

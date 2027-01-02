@@ -176,8 +176,4 @@ export const playtestRouter = {
   session: authed.session.handler(
     async ({ context }) => await mintPlaytestToken(tokenSecret(context), context.session.user.id),
   ),
-
-  smoke: authed.smoke.handler(
-    async ({ context, input }) => await submitRecipe(context, "playtest-smoke", input),
-  ),
 };

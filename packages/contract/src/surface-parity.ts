@@ -226,13 +226,6 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.playtest.run],
   },
-  "playtest smoke": {
-    noFlag: {
-      names: ["archive_url", "args", "site"],
-      why: "the command packs --build and passes its other flags through as args",
-    },
-    procedures: [contract.playtest.smoke],
-  },
   "references get": {
     procedures: [contract.references.get],
   },

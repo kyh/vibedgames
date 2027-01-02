@@ -77,24 +77,24 @@ describe("playtest recipes", () => {
     );
   });
 
-  test("smoke takes the build as its target; site picks the folder", async () => {
+  test("site picks the folder to serve", async () => {
     const { archive, dir, tools } = setup("nested");
-    const smoke = path.join(dir, "smoke");
+    const out = path.join(dir, "nested");
 
-    await runRecipe("playtest-smoke", {
+    await runRecipe("playtest-run", {
       files: { archive_url: archive },
-      out: smoke,
+      out,
       params: { args: ["--json"], site: "dist" },
       tools,
     });
 
-    assert.equal(read(smoke, "out__args.txt"), "playtest smoke <served> --json");
+    assert.equal(read(out, "out__args.txt"), "playtest run --url <served> --json");
   });
 
   test("a failed check is a result; a run that could not happen is an error", async () => {
     const { archive, tools } = setup();
 
-    const failed = await runRecipe("playtest-smoke", {
+    const failed = await runRecipe("playtest-run", {
       files: { archive_url: archive },
       params: { args: ["--exit=1"] },
       tools,
@@ -103,13 +103,13 @@ describe("playtest recipes", () => {
     assert.equal(z.object({ passed: z.boolean() }).parse(failed.result).passed, false);
 
     await assert.rejects(
-      runRecipe("playtest-smoke", {
+      runRecipe("playtest-run", {
         files: { archive_url: archive },
         params: { args: ["--exit=2"] },
         tools,
       }),
       (error: Error) =>
-        error.name === "RecipeError" && error.message.startsWith("vg playtest smoke failed:\n"),
+        error.name === "RecipeError" && error.message.startsWith("vg playtest run failed:\n"),
     );
   });
 

@@ -143,7 +143,7 @@ The same JSON works as a `--controls` file for a game you don't own or can't edi
 
 ## Flags
 
-`run` and `smoke` are the `vg playtest` verbs that belong to `vg` rather than to agent-browser; `vg playtest run --help` is the reference here, and every other `vg playtest …` still passes straight through to the binary.
+`run` is the one `vg playtest` verb that belongs to `vg` rather than to agent-browser; `vg playtest run --help` is its reference, and every other `vg playtest …` still passes straight through to the binary.
 
 | Flag                              | Meaning                                                                                                                                      |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -156,13 +156,14 @@ The same JSON works as a `--controls` file for a game you don't own or can't edi
 | `--seed <n>`                      | Seed passed to `__GAME_TEST_HOOKS__.seed()` / `?seed=` (default `12345`)                                                                     |
 | `--pin-move <name>`               | Hold one move for the whole run and never call the model — for tuning a reflex                                                               |
 | `--expect-progress`               | Assert the objective advances                                                                                                                |
+| `--out <png>`                     | Save a picture of the game as play starts                                                                                                    |
 | `--min-displacement <n>`          | The input-alive gate, in the game's `player` units (default `5`, pixel-scale). Overrides the manifest's `minDisplacement`                    |
 | `--model <id>`                    | Decision model id (default `jev-latest`)                                                                                                     |
 | `--headed`                        | Show the browser                                                                                                                             |
 | `--keep-open`                     | Leave the page open afterwards                                                                                                               |
 | `--json` / `--field <path>`       | The full report as JSON, or one value from it                                                                                                |
 
-Exit `0` = the game plays under the playtester, `1` = it doesn't (the report names which check failed), `2` = the harness itself failed (bad flags, no browser, the game never booted, the model unreachable). Not logged in exits `1` like every other command.
+Exit `0` = the game plays under the playtester, `1` = it doesn't (the report names which check failed; a blank screen or an uncaught error at the start ends the run before the model plays), `2` = the harness itself failed (bad flags, no browser, the game never booted, the model unreachable). Not logged in exits `1` like every other command.
 
 The page calls the API itself, so the two have to be able to reach each other: a local game against the deployed API works, a deployed game against the deployed API works, and a **deployed game against a `localhost` `VG_API_URL` does not** — Chrome refuses a public page a request to a loopback address. `run` says so up front (exit `2`) rather than failing every decision with "Failed to fetch".
 

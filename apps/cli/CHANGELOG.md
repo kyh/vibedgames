@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- **Breaking:** `vg playtest canvas` is `vg playtest smoke`, the one quick check: it opens a build and fails on a blank screen or an error
-- **Breaking:** `vg playtest scripted` is gone; `vg playtest run` plays the game, and `--pin-move` holds one move with no model
+- **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays
+- `vg playtest run --out shot.png` saves a picture of the game as play starts
 - `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's
 
 ## 0.18.0 — 2027-01-02

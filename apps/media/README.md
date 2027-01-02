@@ -1,7 +1,7 @@
 # @repo/media
 
 Cloudflare Worker + Containers that run hosted recipes: the cloud side of
-`vg blender`, `vg asset <recipe> --where cloud`, `vg playtest run|smoke --where cloud`,
+`vg blender`, `vg asset <recipe> --where cloud`, `vg playtest run --where cloud`,
 and the `blender_*`, `asset_*` and `playtest_*` MCP tools.
 
 The same recipe code (`@repo/recipes`) runs on the user's machine when the tools
@@ -18,7 +18,7 @@ One container per job (a Blender scene keeps one per scene instead), picked by t
 | `tools`   | `ToolsContainer`   | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `inspect-video`, `video-to-sheet` |
 | `blender` | `BlenderContainer` | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`, `rig`                                                |
 | `blender` | `SceneContainer`   | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                       |
-| `browser` | `BrowserContainer` | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`, `playtest-smoke`                                                                   |
+| `browser` | `BrowserContainer` | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`                                                                                     |
 
 Dockerfiles and the in-container HTTP server are in [`container/`](./container).
 
