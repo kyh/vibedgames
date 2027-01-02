@@ -137,10 +137,11 @@ def _lengths(points):
     return np.r_[0, np.cumsum(np.maximum(steps, 1e-4))]
 
 
-def pleats(count, depth=0.2, grow=0.7, at=None):
-    """A `wave` of round, full folds with a sharp crease between them: gathered or pleated cloth, a
-    puffed hat, a cushion, a pumpkin. depth: how far a crease cuts in, as a share of the radius;
-    a fold is a half round at about 3 / count. grow: how much of that is missing at the first cut;
+def pleats(count, depth=0.2, grow=0.7, at=None, flat=4.0):
+    """A `wave` of folds with a sharp crease between them: gathered or pleated cloth, a puffed hat,
+    a cushion, a pumpkin. depth: how far a crease cuts in, as a share of the radius. flat: 4 makes
+    broad panels that turn in at a narrow crease, as sewn cloth does; 2 makes round rolls, a half
+    round at a depth of about 3 / count. grow: how much of that is missing at the first cut;
     it comes in over the first half of the part, as cloth opens out from a band.
     at: where the pictures show creases, {"front": (-.6, -.2, .3), "left": (...), "back": (...)},
     from -1 at the picture's left edge of the part to 1 at its right edge. The pictures are painted
@@ -166,7 +167,7 @@ def pleats(count, depth=0.2, grow=0.7, at=None):
         wide = creases[k] - creases[k - 1]
         across = 2 * (place - creases[k - 1]) / wide - 1
         deep = depth * min(1.5, wide / usual) * (1 - grow + grow * min(1, 2 * along))
-        return 1 - deep * (1 - math.sqrt(1 - min(1, abs(across)) ** 2 * 0.99))
+        return 1 - deep * (1 - (1 - min(1, abs(across)) ** flat * 0.99) ** (1 / flat))
 
     return wave
 
@@ -285,6 +286,48 @@ def loft(
     else:
         faces += [tuple(range(n)), tuple(last + j for j in range(n))]
     return _add(name, points, faces, material)
+
+
+def flare(name, neck, rim, top, material=None, swell=0.6, **more):
+    """Cloth that opens out from a band to a wide rim and turns over it to a nearly flat top: a
+    chef's hat, a puffed cap, a mushroom's cap. Folds run up to the rim, where a dome would pull
+    them together in the middle.
+
+    neck: the cut along the band's top edge, a few millimetres wider than the band. The cloth tucks
+    in under it, so the edge is clean all round. rim: the cut where it is widest, so `slant` with
+    the widest points in the front picture and in the side one; it mostly leans back. top: the
+    height of the highest point, above the front of the rim. swell: how soon it opens, from 0 a
+    straight cone to 1.
+    The rest as in `loft`.
+    """
+    neck, rim = (np.array(cut, float) for cut in (neck, rim))
+    up = np.cross(rim[1], rim[2])
+    up *= math.copysign(1 / np.linalg.norm(up), up @ (rim[0] - neck[0]))
+    wide = np.linalg.norm(rim[1:], axis=1)
+    tucked = neck.copy()
+    tucked[1:] *= 0.88
+    tucked[0] -= up * 0.06 * np.linalg.norm(neck[1:], axis=1).min()
+    sides = [tucked]
+    for share in (0, 0.15, 0.35, 0.6, 0.85, 1):
+        out = (1 - swell) * share + swell * math.sin(share * math.pi / 2)
+        cut = neck + (rim - neck) * share
+        cut[1:] = neck[1:] + (rim[1:] - neck[1:]) * out
+        sides.append(cut)
+    over = top - rim[0, 2] - np.linalg.norm(rim[1:, 2])
+    for attempt in range(3):  # folds and a leaning rim take some of the height
+        over = float(np.clip(over, 0.1 * wide.min(), 0.6 * wide.min()))
+        cuts = sides[:]
+        for turn in np.radians((30, 55, 75)):
+            cut = rim.copy()
+            cut[0] += up * over * math.sin(turn)
+            cut[1:] *= (1 - over * (1 - math.cos(turn)) / wide)[:, None]
+            cuts.append(cut)
+        o = loft(name, cuts, material, **{"ends": (0, 0.12), **more})
+        short = top - max(v.co.z for v in o.data.vertices)
+        if abs(short) < 0.001 or attempt == 2:
+            return o
+        over += short
+        bpy.data.meshes.remove(o.data)
 
 
 def _strands(name, rows, sides, outs, material, count, flat):
