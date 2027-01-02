@@ -6,11 +6,12 @@ vec3 CustomToneMapping(vec3 color){
   color=max(color,vec3(0.));
   float value=dot(color,vec3(.26,.65,.09));
   // Cool in the shade, warm in the sun.
-  color*=mix(vec3(.95,.975,1.1),vec3(1.045,1.005,.935),smoothstep(.03,.55,value));
+  color*=mix(vec3(.92,.96,1.12),vec3(1.05,1.,.915),smoothstep(.03,.5,value));
+  color=max(mix(vec3(value),color,1.05)-.01,0.);
   // Straight up to the middle, then it rolls off to white instead of clipping.
   vec3 over=max(color-.58,vec3(0.));
   color=min(color,vec3(.58))+.42*(1.-exp(-over/.5));
-  return mix(color,color*color*(3.-2.*color),.16);
+  return mix(color,color*color*(3.-2.*color),.36);
 }`;
 
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(

@@ -53,19 +53,51 @@ test("a click holds the attack back but never the dodge", () => {
   assert.deepEqual(pressed(arming.apply(both, true, dt).keys), [1, 5]);
 });
 
-test("a click waits for a busy fighter, though not for long", () => {
+test("a click waits for a busy fighter, follows the aim, and goes back in hand after a second", () => {
   const arming = createArming();
   arming.pick(2);
   arming.cast(aim);
-  let ticks = 0;
+  assert.deepEqual(arming.apply(idle, true, dt).aim, aim);
+  let ticks = 1;
 
   while (arming.queued !== undefined) {
-    assert.deepEqual(arming.apply(idle, true, dt).aim, aim);
+    assert.deepEqual([arming.slot, arming.held, arming.waiting], [-1, 2, true]);
+    const input = arming.apply(idle, true, dt);
+    assert.deepEqual(input.aim, ticks < 7 ? aim : idle.aim);
     ticks += 1;
   }
 
   assert.ok(ticks >= 64 && ticks <= 68);
+  assert.deepEqual([arming.slot, arming.waiting], [2, false]);
   assert.equal(arming.apply(idle, true, dt), idle);
+});
+
+test("a click in the countdown waits for the fight and can be taken back", () => {
+  const arming = createArming();
+  arming.pick(3);
+  arming.cast(aim);
+
+  for (let i = 0; i < 200; i += 1) {
+    arming.apply(idle, true, dt, true);
+  }
+
+  assert.equal(arming.held, 3);
+  arming.drop();
+  assert.deepEqual([arming.held, arming.queued], [-1, undefined]);
+  arming.pick(3);
+  arming.cast(aim);
+  arming.pick(3);
+  assert.deepEqual([arming.held, arming.queued], [-1, undefined]);
+});
+
+test("a cast that has begun cannot be put away", () => {
+  const arming = createArming();
+  arming.pick(3);
+  arming.cast(aim);
+  arming.apply(idle, false, dt);
+  arming.drop();
+  assert.equal(arming.queued, 3);
+  assert.equal(arming.held, -1);
 });
 
 test("once the cast begins the key stays down for two network sends, then lets go", () => {

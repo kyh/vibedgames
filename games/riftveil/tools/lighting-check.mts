@@ -109,7 +109,7 @@ await run(async (browser) => {
 
       const show = (time: number, seconds: number) => {
         const { fx, fz } = at(state.p, 0);
-        const look = { yaw: Math.atan2(fx, -fz), range: 10, focus: false };
+        const look = { yaw: Math.atan2(fx, -fz), range: 10, focus: false, ease: 0 };
         Object.assign(drawn, { calls: 0, triangles: 0 });
         draw(state, 0, time, seconds, listen, { look, aim: { x: 0, z: 0 }, spell: undefined });
       };

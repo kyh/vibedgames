@@ -56,7 +56,7 @@ export const hear = (e: CombatEvent, volume: number, pan: number) => {
 
 /** A sound of the interface or the match, by a name in audio/moments.ts. */
 export const cue = (name: string) => {
-  if (sound && !savedSound.get()) {
+  if (sound?.ctx.state === "running" && !savedSound.get()) {
     sound.director.cue(name, sound.ctx.currentTime);
   }
 };

@@ -1,3 +1,4 @@
+import { laneLength } from "./abilities.ts";
 import { arenaRadius, cover, jumpTime } from "./arena.ts";
 import { createArming } from "./armed.ts";
 import { ai } from "./bots.ts";
@@ -17,6 +18,8 @@ import {
   lookDrag,
   lookKeys,
   lookStick,
+  pullIn,
+  settleSight,
   resetSight,
   sight,
 } from "./aim.ts";
@@ -25,7 +28,7 @@ import { GuestMotion } from "./prediction.ts";
 import { blend, capture, present, presentGuest } from "./presentation.ts";
 import { worldPacket, inputPacket, snapshot, latchInput } from "./wire.ts";
 import { at } from "./state.ts";
-import type { Game, Input } from "./state.ts";
+import type { Game, Input, Point } from "./state.ts";
 import { FixedRate, Interpolator, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { JsonValue } from "@vibedgames/multiplayer";
 import { PhysicalGamepad, attachDomGamepad } from "@vibedgames/gamepad/dom";
@@ -671,11 +674,11 @@ const showPause = () => {
 const arming = createArming();
 
 const inHand: () => Spell | undefined = () =>
-  arming.slot < 0 ? undefined : at(spellsFor(at(state.p, me).kit), arming.slot);
+  arming.held < 0 ? undefined : at(spellsFor(at(state.p, me).kit), arming.held);
 
 setPauseHandlers({
   escapePauses: () => {
-    if (arming.slot >= 0) {
+    if (arming.held >= 0) {
       arming.drop();
 
       return false;
@@ -786,24 +789,40 @@ const takeUp = (slot: number) => {
   cue(spell ? "arm" : "drop");
 
   if (spell?.area === "cone") {
-    sight.range = Math.min(sight.range, spell.range - 0.4);
+    pullIn(spell.range - 0.4);
   }
+};
+
+const troubleWith = (spell: Spell, a: Game["p"][number], aim: Point) => {
+  const dx = aim.x - a.x;
+  const dz = aim.z - a.z;
+  const far = Math.hypot(dx, dz) || 1;
+
+  if (!inReach(spell, a, aim)) {
+    return "Out of range";
+  }
+
+  return spell.area === "lane" &&
+    laneLength(a, dx / far, dz / far, spell.range, spell.radius * 0.6) < 1.5
+    ? "Blocked by a pillar"
+    : "";
 };
 
 const trigger = () => {
   const spell = inHand();
 
-  if (!spell) {
-    return false;
+  if (!spell || arming.waiting) {
+    return arming.waiting;
   }
 
   const player = at(state.p, me);
   const aim = aimAt(player);
+  const trouble = troubleWith(spell, player, aim);
 
-  if (inReach(spell, player, aim)) {
+  if (trouble === "") {
     arming.cast(aim);
   } else {
-    refuseSlot(arming.slot, "Out of range");
+    refuseSlot(arming.slot, trouble);
   }
 
   return true;
@@ -815,7 +834,28 @@ const canAim = () =>
   at(state.p, me).h > 0 &&
   (state.phase === "ready" || state.phase === "fight");
 
-bindAim($("#world"), canAim);
+bindAim($("#world"), canAim, {
+  press(which) {
+    if (which === 2) {
+      arming.drop();
+    } else if (which === 0 && !trigger()) {
+      keys.mouse = true;
+      taps[0] = true;
+    }
+  },
+  release(which) {
+    if (which === 0) {
+      keys.mouse = false;
+    }
+  },
+  escape() {
+    if (arming.held >= 0) {
+      arming.drop();
+    } else {
+      pauseGame();
+    }
+  },
+});
 
 const leaveMenu = () => {
   if (document.querySelector("#loadout") && panel.hidden === false) {
@@ -841,6 +881,7 @@ const skipRound = () => {
 
   previous = undefined;
   acc = 0;
+  hurried = true;
 };
 
 const shortcut = (e: KeyboardEvent, slot: number) => {
@@ -904,23 +945,6 @@ window.addEventListener("keydown", (e) => {
 
 window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
-});
-
-window.addEventListener("pointerdown", (e) => {
-  if (e.target !== $("#world") || e.pointerType !== "mouse" || !canAim()) {
-    return;
-  }
-
-  if (e.button === 2) {
-    arming.drop();
-  } else if (e.button === 0 && !trigger()) {
-    keys.mouse = true;
-    taps[0] = true;
-  }
-});
-
-window.addEventListener("pointerup", () => {
-  keys.mouse = false;
 });
 
 window.addEventListener("blur", () => {
@@ -1037,6 +1061,7 @@ const controls: (dt: number) => Input = (dt) => {
     const thumb = pad.getStick("aim");
     lookDrag(thumb.travelX, thumb.travelY);
     lookKeys(keys, dt);
+    settleSight(dt);
   }
 
   const { yaw } = sight;
@@ -1061,13 +1086,8 @@ const controls: (dt: number) => Input = (dt) => {
 
   const { queued } = arming;
   const waits = queued !== undefined && player.castSlot !== queued && at(player.cd, queued) <= 0.25;
-  const next = arming.apply(input, waits, state.phase === "fight" ? dt : 0);
 
-  if (waits && queued !== undefined && arming.queued === undefined && player.h > 0) {
-    refuseSlot(queued, "Could not cast");
-  }
-
-  return next;
+  return arming.apply(input, waits, dt, state.phase !== "fight");
 };
 
 const ranks = Array.from({ length: 8 }, () => {
@@ -1163,6 +1183,8 @@ let shownAt = Infinity;
 
 let offered: boolean | undefined;
 
+let hurried = false;
+
 let closing = false;
 
 const announce = (s: Game) => {
@@ -1212,7 +1234,8 @@ const updatePanel = (s: Game) => {
   if (phase === "pick" || phase === "end") {
     resumeGame();
     panel.hidden = true;
-    shownAt = performance.now() + 2200;
+    shownAt = performance.now() + (hurried ? 400 : 2200);
+    hurried = false;
   } else if (!paused) {
     panel.hidden = true;
   }
@@ -1300,12 +1323,16 @@ const radar = (s: Game) => {
 
 const showHand = (a: Game["p"][number]) => {
   const spell = inHand();
-  const far = spell !== undefined && !inReach(spell, a, aimAt(a));
+  const trouble = spell ? troubleWith(spell, a, aimAt(a)) : "";
   reticle.toggleAttribute("hidden", !canAim() || spell !== undefined);
-  drawHand(spell, far ? `Out of range · ${Math.round(sight.range)} of ${spell.range} m` : "");
+
+  const how =
+    spell && trouble === "Out of range" ? `${Math.round(sight.range)} of ${spell.range} m` : "";
+
+  drawHand(spell, [trouble, how].filter((part) => part !== "").join(" · "), arming.waiting);
 
   for (const [i, slot] of slots.entries()) {
-    slot.arm(spell !== undefined && i === arming.slot);
+    slot.arm(spell !== undefined && i === arming.held);
   }
 };
 
@@ -1390,7 +1417,11 @@ const jumpTimer = (a: Game["p"][number]) => {
 
 const mobilityHud = (s: Game, a: Game["p"][number]) => {
   const escape =
-    a.recovery > 0 && (a.escapeCd === 0 || at(a.cd, 1) === 0) && a.h > 0 && s.phase === "fight";
+    a.recovery > 0 &&
+    a.root === 0 &&
+    (a.escapeCd === 0 || at(a.cd, 1) === 0) &&
+    a.h > 0 &&
+    s.phase === "fight";
 
   escapeHint.toggleAttribute("hidden", !escape);
 
@@ -1399,8 +1430,7 @@ const mobilityHud = (s: Game, a: Game["p"][number]) => {
   }
 
   if (escape) {
-    const [, { name }] = spellsFor(a.kit);
-    setText(escapeHint, touchLayout.matches ? `Tap ${name} to escape` : `Shift: ${name} to escape`);
+    setText(escapeHint, touchLayout.matches ? "Tap Dodge to escape" : "Shift to escape");
   }
 
   const remaining = Math.ceil(a.escapeCd * 10) / 10;

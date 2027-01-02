@@ -111,12 +111,13 @@ export const createUnit = (stage: Stage, seat: number, color: number) => {
     }
 
     if (current) {
-      current.avatar.root.visible = false;
+      current.avatar.root.removeFromParent();
       current.movement.clear();
     }
 
     current = built.get(hero) ?? build(stage, seat, hero, color);
     built.set(hero, current);
+    stage.scene.add(current.avatar.root);
     shadow.bind(current.avatar.root);
 
     return current;
@@ -194,7 +195,7 @@ export const createUnit = (stage: Stage, seat: number, color: number) => {
 
       if (spell !== "lava" && Math.hypot(a.x, a.z) < arenaRadius) {
         const element = killer === undefined ? "ember" : elementOf(killer);
-        death(stage, { body: current.body, element, way, wait: thrown ? 0.85 : 0.7 });
+        death(stage, { body: current.body, element, way, wait: thrown ? 0.6 : 0.3 });
       }
     },
     draw(a: Fighter, s: Game, dt: number, distance: number, constrained: boolean) {

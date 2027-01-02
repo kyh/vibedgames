@@ -1,6 +1,22 @@
 import type { Fighter } from "./state.ts";
 
-export const sight = { yaw: 0, range: 10, focus: false };
+/** Where the player looks. `ease` is how far the picture still trails a jump of `range`. */
+export const sight = { yaw: 0, range: 10, focus: false, ease: 0 };
+
+const reachTo = (range: number) => {
+  const next = Math.max(1, Math.min(26, range));
+  sight.ease += sight.range - next;
+  sight.range = next;
+};
+
+/** Brings the aim in to `range`, and lets the picture follow. */
+export const pullIn = (range: number) => {
+  reachTo(Math.min(sight.range, range));
+};
+
+export const settleSight = (dt: number) => {
+  sight.ease *= Math.exp(-16 * dt);
+};
 
 export const aimAt = (a: Fighter) => ({
   x: a.x + Math.sin(sight.yaw) * sight.range,
@@ -32,16 +48,28 @@ export const resetSight = (a: Fighter) => {
   sight.range = 10;
 };
 
+let asked = false;
+
 export const freePointer = () => {
   sight.focus = false;
 
   if (document.pointerLockElement) {
+    asked = true;
     document.exitPointerLock();
   }
 };
 
-export const bindAim = (canvas: HTMLElement, active: () => boolean) => {
+export interface MouseHandlers {
+  press: (button: number) => void;
+  release: (button: number) => void;
+  /** The browser kept an Escape for itself, to let go of the mouse. */
+  escape: () => void;
+}
+
+/** Mouse events, since a second button held with the first sends no pointer event of its own. */
+export const bindAim = (canvas: HTMLElement, active: () => boolean, on: MouseHandlers) => {
   let tracking = false;
+  let touched = false;
 
   const capture = async () => {
     try {
@@ -55,7 +83,10 @@ export const bindAim = (canvas: HTMLElement, active: () => boolean) => {
     e.preventDefault();
   });
   canvas.addEventListener("pointerdown", (e) => {
-    if (!active() || e.pointerType !== "mouse") {
+    touched = e.pointerType !== "mouse";
+  });
+  canvas.addEventListener("mousedown", (e) => {
+    if (!active() || touched) {
       return;
     }
 
@@ -66,10 +97,23 @@ export const bindAim = (canvas: HTMLElement, active: () => boolean) => {
     if (!document.pointerLockElement && "requestPointerLock" in canvas) {
       void capture();
     }
+
+    on.press(e.button);
   });
-  window.addEventListener("pointerup", (e) => {
+  window.addEventListener("mouseup", (e) => {
     if (e.button === 2) {
       sight.focus = false;
+    }
+
+    on.release(e.button);
+  });
+  document.addEventListener("pointerlockchange", () => {
+    const wanted = asked;
+    asked = false;
+
+    if (!document.pointerLockElement && !wanted && active()) {
+      sight.focus = false;
+      on.escape();
     }
   });
   canvas.addEventListener("mouseleave", () => {
@@ -85,7 +129,7 @@ export const bindAim = (canvas: HTMLElement, active: () => boolean) => {
   });
   canvas.addEventListener("wheel", (e) => {
     if (active()) {
-      turn(0, Math.sign(e.deltaY) * 1.25);
+      reachTo(sight.range - Math.sign(e.deltaY) * 1.25);
     }
   });
 };

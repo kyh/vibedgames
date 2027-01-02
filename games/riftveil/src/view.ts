@@ -154,6 +154,8 @@ let slow = 0;
 let celebrated = false;
 let mourning = 0;
 let standing = false;
+let decided = 0;
+let drawnAt = 0;
 let followed = -1;
 
 const launchBolt = (q: Shot) => {
@@ -255,12 +257,15 @@ const wound = (e: CombatEvent, s: Game, me: number) => {
   at(units, e.i).hurt(e);
   numbers.show(e, me, altitude(a));
 
-  const pause = e.heavy === true ? 0.1 : Math.max(0, force - 0.3) * 0.16;
+  const { damage = 0 } = e;
+  const beat = damage >= 12 ? 0.04 : 0.017;
+  const light = damage < 4 ? 0 : Math.max(beat, (force - 0.3) * 0.16);
+  const pause = e.heavy === true ? 0.1 : light;
 
   if (pause > 0.01 && !reduced()) {
     at(units, e.i).freeze(pause, e.i !== me);
 
-    if (owner !== undefined && owner >= 0 && owner !== e.i && force > 0.4) {
+    if (owner !== undefined && owner >= 0 && owner !== e.i && pause > 0.03) {
       at(units, owner).freeze(pause * 0.7, false);
     }
   }
@@ -493,6 +498,7 @@ export const reset = () => {
   slow = 0;
   mourning = 0;
   standing = false;
+  decided = 0;
   celebrated = false;
 };
 
@@ -584,6 +590,21 @@ const keepPace = (step: number) => {
   }
 };
 
+const lastFallSeconds = 1.2;
+
+const watched = ({ phase, t, win = -1 }: Game, { target }: Fighter, step: number) => {
+  const skipped = t - drawnAt > 1;
+  decided = phase === "pick" || phase === "end" ? decided + step : 0;
+
+  if (win >= 0 && decided > 0 && (skipped || decided > lastFallSeconds)) {
+    decided = Math.max(decided, lastFallSeconds);
+
+    return win;
+  }
+
+  return phase === "fight" && target >= 0 ? target : Math.max(0, followed);
+};
+
 export const draw = (
   s: Game,
   me: number,
@@ -596,8 +617,9 @@ export const draw = (
   const alive = player.h > 0;
   mourning = standing && !alive ? fallSeconds : Math.max(0, mourning - step);
   standing = alive;
-  const own = alive || mourning > 0 || s.phase !== "fight" || player.target < 0;
-  const follow = own ? me : player.target;
+  const follow = alive || mourning > 0 ? me : watched(s, player, step);
+  const own = follow === me;
+  drawnAt = s.t;
   const live = alive && (s.phase === "fight" || s.phase === "ready");
   const spell = live ? aiming.spell : undefined;
   slow = Math.max(0, slow - step);
@@ -617,6 +639,7 @@ export const draw = (
   if (followed !== follow) {
     followed = follow;
     rig.cut();
+    finish.cut();
   }
 
   showBolts(s.shots, dt);

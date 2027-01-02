@@ -33,8 +33,8 @@ export interface Moment {
   focus: { x: number; z: number };
 }
 
-const sunPower = 6.1;
-const skyPower = 1.12;
+const sunPower = 7;
+const skyPower = 0.9;
 const rimPower = 0.85;
 
 const load = async (name: string) => {

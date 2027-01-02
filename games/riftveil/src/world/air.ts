@@ -13,9 +13,9 @@ export const air = () => ({
       Math.cos(azimuth) * Math.cos(elevation),
     ),
   },
-  sunlight: { value: new T.Color(0xff_ca_8e) },
+  sunlight: { value: new T.Color(0xff_c7_88) },
   zenith: { value: new T.Color(0x5b_78_b4) },
-  haze: { value: new T.Color(0xb9_ac_bd) },
+  haze: { value: new T.Color(0xb4_a0_ac) },
   glow: { value: new T.Color(0xff_d9_ab) },
   day: { value: 1 },
   clock: { value: 0 },
@@ -50,7 +50,7 @@ vec3 veil(vec3 c,vec3 world,float density){
 }
 `;
 
-export const hazeDensity = 0.0085;
+export const hazeDensity = 0.0068;
 
 /**
  * `clearView` is how much there is to see of what stands between the camera and the fighter it follows,

@@ -320,7 +320,7 @@ const write = ({ name, color }: Named, note: string) => {
 };
 
 /** Names the spell in hand under the aim and says how to cast it, or in red why it cannot be. */
-export const drawHand = (spell: Spell | undefined, trouble: string) => {
+export const drawHand = (spell: Spell | undefined, trouble: string, waits: boolean) => {
   armed = spell !== undefined;
 
   if (armed || (refusal && performance.now() > refusal.until)) {
@@ -332,7 +332,7 @@ export const drawHand = (spell: Spell | undefined, trouble: string) => {
   hand.classList.toggle("broken", refusal?.broken === true);
 
   if (spell) {
-    write(spell, trouble || castPrompt());
+    write(spell, trouble || (waits ? "Casts as soon as you can" : castPrompt()));
   } else if (refusal) {
     write(refusal.ability, refusal.reason);
   }

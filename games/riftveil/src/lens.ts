@@ -12,7 +12,6 @@ const glideSeconds = 0.13;
  * never has to move for it. A fighter that appears somewhere else draws the camera after it.
  */
 export const follower = (camera: T.PerspectiveCamera, reduced: () => boolean) => {
-  let range = 10;
   let raise = 0;
   let rush = 0;
   let lift = 0;
@@ -48,7 +47,7 @@ export const follower = (camera: T.PerspectiveCamera, reduced: () => boolean) =>
       const left = smoothstep(glide, 0, glideSeconds);
       const x = a.x + behind.x * left;
       const z = a.z + behind.y * left;
-      range = damp(range, look ? look.range : 10, 16 * snap, dt);
+      const range = look ? look.range + look.ease : 10;
       raise = damp(raise, Number(aiming), 11 * snap, dt);
       rush = damp(rush, a.dash > 0 || a.leap > 0 ? 1 : 0, a.dash > 0 ? 22 : 7, dt);
       const height = altitude(a);
