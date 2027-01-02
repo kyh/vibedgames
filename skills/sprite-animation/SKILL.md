@@ -1,6 +1,6 @@
 ---
 name: sprite-animation
-description: "Make 2D sprite animation read well: frame budgets per clip, timing and spacing, cancel windows, smears, secondary motion, wiring clips in Phaser. Generating frames is pixel-art / spritesheets. Use when sprite motion looks stiff, floaty, late or unreadable, or before choosing frame counts."
+description: "Make 2D sprite animation read well: frame budgets per clip, timing and spacing, weight, cancel windows, smears, secondary motion, wiring clips in Phaser. Generating frames is pixel-art / spritesheets. Use when sprite motion looks stiff, light, floaty, late or unreadable, or before choosing frame counts."
 ---
 
 # Animate sprites
@@ -87,6 +87,21 @@ follow-through and recovery, which don't delay input.
   damage 300–700 ms before the blade shows. When a boss shares an atlas with
   variants, keep its authored telegraph timings; only the variants retime.
 
+## Weight in few frames
+
+Weight is the order in which the body moves. The five causes of a light-looking
+move, with numbers, are in `game-feel` → `references/body-weight.md`. In frames:
+
+- **Kinetic chain**: one pose of every swing shows the hips and chest already
+  turned toward the target with the weapon still behind. Without it the arm
+  swings alone, like a puppet's.
+- **Weight shift**: in a walk's passing pose the hips sit over the standing
+  foot. Before a first step or a heavy swing, one frame leans onto the foot that
+  stays down. The player's own first step skips it: there, draw the lean in the
+  first running frame.
+- **Overlapping action**: the body reaches its last pose one frame before the
+  weapon arm, and the arm one frame before the cloth and hair.
+
 ## Readability at small sizes
 
 - **Silhouette test**: idle, walk, anticipation, attack must be
@@ -171,7 +186,7 @@ Every answer is yes:
 4. Strikes are 1–2 fast frames with a smear; anticipation/recovery hold longer?
 5. Recovery cancelable; sprite never looks idle before control returns?
 6. All loops seamless — no doubled seam frame, no baseline bob?
-7. Hair/cloth lags one frame and settles after the body?
+7. Hips lead the weapon in every swing, and arms, then hair and cloth, settle after the body?
 8. Feet planted — stride matches move speed, no moonwalking?
 9. Palette/outline/volume consistent across frames (no AI shimmer)?
 10. Land/hit squash triggered by the game event, not the clip timeline?

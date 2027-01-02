@@ -1,6 +1,6 @@
 ---
 name: 3d-action
-description: "Make a 3D action game hold up: enemies and bots that reach, recover and read, bosses that telegraph, first-person weapons and view models, collision that equals the picture, stairs and doors that work, ragdolls that rest, and rigged characters that don't tear or slide, plus foot IK, swinging capes and buildings that collapse. Use when enemies get stuck or feel harmless, guns look like toys or clip, players walk through walls or snag, or characters T-pose, slide or bend wrong."
+description: "Make a 3D action game hold up: enemies and bots that reach, recover and read, bosses that telegraph, first-person weapons and view models, collision that equals the picture, stairs and doors that work, ragdolls that rest, and rigged characters that don't tear or slide, plus foot IK, swinging capes and buildings that collapse. Use when enemies get stuck or feel harmless, guns look like toys or clip, players walk through walls or snag, or characters T-pose, slide, bend wrong or move without weight."
 ---
 
 # Make a 3D action game hold up
