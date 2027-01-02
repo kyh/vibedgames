@@ -283,6 +283,9 @@ for o in bpy.data.objects:
 import math
 from mathutils import Matrix
 for o in bpy.context.scene.objects:
+    if o.name.startswith("skirt"):
+        for v in o.data.vertices:
+            v.co.y += 0.12 * max(0, min(1, v.co.y / 0.05)) * max(0, 1 - abs(v.co.z - 0.95) / 0.3)
     o.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world
 `,
         },
@@ -299,7 +302,7 @@ for o in bpy.context.scene.objects:
       const unjoined = await run(
         "rig",
         "rig-parts",
-        { clips: ["idle"], preview: false },
+        { clips: ["idle", "death_back"], preview: false },
         { model_url: backwards.file("scene.glb") },
       );
 
@@ -326,6 +329,20 @@ for o in bpy.context.scene.objects:
         if face.material_index in cloth and 0.82 < z < 0.88:
             deep.append(-y)
 assert deep and max(deep) < 0.085, ("legs draw in under a skirt", len(deep), max(deep, default=0))
+rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
+lies = next(t for t in rig.animation_data.nla_tracks if t.name == "death_back")
+for track in rig.animation_data.nla_tracks:
+    track.mute = track != lies
+bpy.context.scene.frame_set(int(lies.strips[0].action_frame_end))
+low = []
+for o in rig.children:
+    groups = [g.name for g in o.vertex_groups]
+    seen = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    for v in o.data.vertices:
+        held = {groups[g.group]: g.weight for g in v.groups}
+        if held.get("Spine01", 0) + held.get("Spine02", 0) > 0.9:
+            low.append((seen.matrix_world @ seen.data.vertices[v.index].co).z)
+assert min(low) < 0.08, ("the back of a fallen body lies on the floor", min(low))
 `,
         },
         {},
