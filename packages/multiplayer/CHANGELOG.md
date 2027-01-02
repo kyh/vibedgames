@@ -14,6 +14,14 @@ status needs a case for it. Deploy the matching party server first.
   dialing and reads why from `client.removal`.
 - `quickMatch` goes back to a held seat's room, and never to a room that removed
   this tab.
+- **The relay**: on a connection that loses packets, positions and events no longer wait
+  for the resend. Everything a player sends the others also goes through Cloudflare's
+  Realtime SFU on an unordered channel, and whichever copy lands first is applied, once
+  and in order. Nothing to change in a game; `relay: false` turns it off. A server without
+  the relay's keys, or a browser without WebRTC, plays over the WebSocket as before, and so does a room whose relay allowance runs out
+  mid-match.
+- Shared-state, player-state and event messages carry a number (`n`), and `sync` says
+  whether the server has a relay (`relay`).
 
 ## 0.4.0 — 2026-12-30
 

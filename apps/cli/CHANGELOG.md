@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `vg check net` turns WebRTC off in the pages it opens, so the multiplayer relay can't slip past the lag and loss it puts on the socket
+
 ## 0.17.0 — 2027-01-01
 
 - **Breaking:** overlapping skills merged, 49 to 44: `storytelling` and `cinematography` are `cinematics`; `model-prompting` is in `ai-models` (was `model-catalog`), `motion-design` in `game-ui`, `character-rigging` in `gameplay-animation` (was `procedural-animation`) and `pixel-snapper` in `pixel-art`. Their guides moved over whole

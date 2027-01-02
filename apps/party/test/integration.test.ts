@@ -21,6 +21,13 @@ import {
   quickMatch,
 } from "@vibedgames/multiplayer";
 
+import {
+  gameOf,
+  RELAY_BUDGET_BYTES,
+  RELAY_GAME_BUDGET_BYTES,
+  RELAY_METER,
+} from "../src/relay-budget.ts";
+
 const OUTPUT = path.join(
   import.meta.dirname,
   "..",
@@ -32,6 +39,7 @@ const OUTPUT = path.join(
 );
 
 const BuiltWorkerSchema = z.looseObject({
+  env: z.looseObject({}),
   manifest: z.object({
     mainModule: z.string(),
     modules: z.record(z.string(), z.object({ type: z.string() })),
@@ -76,6 +84,20 @@ before(async () => {
 after(async () => {
   await miniflare.dispose();
 });
+
+interface RelayMeters {
+  VgRelayMeter: {
+    getByName: (name: string) => {
+      spend: (game: string, bytes: number) => Promise<boolean>;
+    };
+  };
+}
+
+const relayMeter = async (name: string, server = miniflare) => {
+  const { VgRelayMeter } = await server.getBindings<RelayMeters>();
+
+  return VgRelayMeter.getByName(name);
+};
 
 let roomCounter = 0;
 
@@ -258,6 +280,8 @@ interface JsonRecord {
   [key: string]: JsonValue;
 }
 
+const isJsonNumber = (value: JsonValue | undefined): value is number => typeof value === "number";
+
 const isJsonString = (value: JsonValue | undefined): value is string =>
   Object.prototype.toString.call(value) === "[object String]";
 
@@ -271,6 +295,7 @@ const toRecord = (value: JsonValue | undefined) => {
 
 interface WireMessage {
   type: string;
+  n: number | null;
   data: JsonValue | undefined;
 }
 
@@ -282,7 +307,7 @@ const parseWireMessage = (raw: string) => {
     throw new Error(`message without a type: ${raw}`);
   }
 
-  return { data: record.data, type };
+  return { data: record.data, n: isJsonNumber(record.n) ? record.n : null, type };
 };
 
 class RawClient {
@@ -292,7 +317,7 @@ class RawClient {
   closeCode: number | null = null;
   private readonly ws: WebSocket;
 
-  constructor(room: string, params: Record<string, string>) {
+  constructor(room: string, params: Record<string, string>, host = worker.host) {
     const id = params._pk;
 
     if (id === undefined || id === "") {
@@ -306,7 +331,7 @@ class RawClient {
       Object.entries(withToken).filter(([, value]) => value !== ""),
     ).toString();
 
-    this.ws = new WebSocket(`ws://${worker.host}/parties/vg-server/${room}?${query}`);
+    this.ws = new WebSocket(`ws://${host}/parties/vg-server/${room}?${query}`);
     this.ws.addEventListener("close", (event) => {
       this.closed = true;
       this.closeCode = event.code;
@@ -2160,5 +2185,74 @@ test("quick match fills one room before opening another, and skips a locked one"
     for (const client of clients) {
       client.destroy();
     }
+  }
+});
+
+test("a server without the relay's keys says so, and the room plays over the socket", async () => {
+  const room = uniqueRoom("no-relay");
+  const talker = new RawClient(room, { _pk: `talker-${process.pid}` });
+  const listener = new RawClient(room, { _pk: `listener-${process.pid}` });
+
+  try {
+    await waitFor(() => talker.synced() && listener.synced(), "both in");
+    assert.equal(talker.received("sync")[0]?.relay, false);
+
+    talker.send({ data: { sdp: "v=0" }, type: "relay_offer" });
+    talker.send({ data: { event: "say", payload: 1 }, n: 7, type: "emit" });
+    await waitFor(() => listener.messages.some(({ type }) => type === "event"), "the event");
+    assert.equal(listener.messages.find(({ type }) => type === "event")?.n, 7);
+    assert.deepEqual(talker.received("relay_answer"), []);
+  } finally {
+    talker.close();
+    listener.close();
+  }
+});
+
+test("the relay's meter keeps a game to its share, and everyone to the whole budget", async () => {
+  const meter = await relayMeter("meter");
+  assert.equal(await meter.spend("one", 0), true);
+  assert.equal(await meter.spend("one", RELAY_GAME_BUDGET_BYTES), false);
+  assert.equal(await meter.spend("two", 1), true, "another game goes on");
+  assert.equal(await meter.spend("two", RELAY_BUDGET_BYTES), false);
+  assert.equal(await meter.spend("three", 0), false, "nothing is left for anyone");
+});
+
+test("only a page on vibedgames.com has a share of its own", () => {
+  assert.equal(gameOf("https://strikeforce.vibedgames.com"), "strikeforce");
+  assert.equal(gameOf("https://strikeforce.vibedgames.com.example.com"), "elsewhere");
+  assert.equal(gameOf("http://localhost:5173"), "elsewhere");
+  assert.equal(gameOf(null), "elsewhere");
+});
+
+test("past the relay's budget a player is told to do without, and the room plays on", async () => {
+  const key = { type: "text", value: "key" };
+
+  const config = MiniflareWorkerConfigBaseSchema.parse({
+    ...built,
+    env: { ...built.env, REALTIME_APP_ID: key, REALTIME_APP_TOKEN: key },
+    manifest: { mainModule: built.manifest.mainModule, modules },
+  });
+
+  const server = new Miniflare({ workers: [{ config }] });
+
+  try {
+    const { host } = await server.ready;
+    const room = uniqueRoom("spent");
+    const talker = new RawClient(room, { _pk: "talker" }, host);
+    const listener = new RawClient(room, { _pk: "listener" }, host);
+    await waitFor(() => talker.synced() && listener.synced(), "both in");
+    assert.equal(talker.received("sync")[0]?.relay, true);
+
+    const meter = await relayMeter(RELAY_METER, server);
+    await meter.spend(gameOf(null), RELAY_GAME_BUDGET_BYTES);
+    talker.send({ data: { sdp: "v=0" }, type: "relay_offer" });
+    await waitFor(() => talker.messages.some(({ type }) => type === "relay_close"), "no relay");
+
+    talker.send({ data: { event: "say", payload: 1 }, n: 7, type: "emit" });
+    await waitFor(() => listener.messages.some(({ type }) => type === "event"), "the event");
+    talker.close();
+    listener.close();
+  } finally {
+    await server.dispose();
   }
 });

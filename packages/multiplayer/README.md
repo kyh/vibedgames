@@ -441,6 +441,35 @@ back becomes host and brings theirs.
 Peers never get a burst of stale frames. Events and claims do queue, and go out
 on reconnect.
 
+## Lost packets: the relay
+
+A WebSocket delivers in order, so one lost packet holds up everything behind it until it
+is resent: about a round trip during which other players stop moving. The relay gets round
+that, and a game does nothing for it.
+
+Every shared-state write, player-state write and event goes over the WebSocket as always,
+and a compressed copy goes through Cloudflare's Realtime SFU on a WebRTC channel that
+neither orders nor resends. Each packet repeats the last two messages, so a single loss
+costs nothing. Messages are numbered: a page applies each one once, in the order it was
+sent, from whichever path brings it first.
+
+- It opens by itself when a second player is in the room, a second or so after. Until
+  then, and whenever it can't open (no WebRTC, a firewall, a server without the keys), the
+  WebSocket carries the game alone.
+- `relay: false` in the options keeps a game off it.
+- On `party.vibedgames.com` each game has a monthly relay allowance. Past it, the relay
+  closes mid-match and the WebSocket plays on: nobody reconnects, and lost packets cost
+  a wait again.
+- Players never learn each other's address: both ends talk to Cloudflare.
+- A private event (`to`) goes only to the host's own channel, or stays on the WebSocket.
+- Copies skip the server, so the receiving page checks them itself: who the host is, the
+  shape, `limits` and `interest`. With `interest`, a modified client could still read the
+  positions of players out of its range.
+- It doesn't help what waits for the server's answer: claims, and the inputs of a tick
+  room.
+- It costs upload: in our games a guest sends 6-9 KB/s instead of 1-3, and a host 9-30
+  instead of 3-10. A message over `MAX_RELAY_ITEM_CHARS` goes by WebSocket only.
+
 ## Server time
 
 ```ts
@@ -574,7 +603,7 @@ game, setting `VITE_PARTY_HOST` changes the default for all of them.
 
 Speaks the Vibedgames party server's protocol
 ([`apps/party`](https://github.com/kyh/vibedgames/tree/main/apps/party)), which
-handles shared state, player state, events, capacity, reconnection, host
+handles shared state, player state, events, the relay, capacity, reconnection, host
 election, server time, claims, ticks, interest, limits, locks and lobbies
 generically — it never knows a game's shape.
 
