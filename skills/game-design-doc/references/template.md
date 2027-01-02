@@ -241,7 +241,10 @@ Each one ends in something a person can play. One heading for each:
 - **Skills:** the ones to open for this milestone, in the order they are needed.
 - **Proof:** what the builder runs, and the result that counts as a pass. Then, on its
   own line, what only people can show. The builder reports that part as open and goes on.
-- **If it fails:** what is changed or cut. For M1: what would end the project.
+- **If it fails:** what is changed or cut. For M1: what the newcomer stumbled on is
+  repaired first, and played by another stranger. Only a core that a newcomer then still
+  doesn't get or doesn't enjoy ends the project. A scripted player that wins never does:
+  that is a repair, or a job for the next milestone's new situations.
 ```
 
 A good default order:
@@ -259,7 +262,9 @@ A good default order:
      past each of the first two challenges, and after a loss it can say what to do
      differently. Losing the same way three times means that the screen hides the rule
      that matters: show that rule before changing the difficulty;
-   - that agent would go again, because the action itself feels good.
+   - that agent would go again, because the action itself feels good. If it would have quit
+     before it had seen the whole prototype, this pass failed, whatever it says about going
+     again, and the reason it quit is the first thing to repair.
 
    Keep the proof as small as the prototype: a couple of scripted players, one filmed
    run, no tests for code that is thrown away, and never longer than the building took.
