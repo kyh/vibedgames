@@ -288,22 +288,30 @@ def loft(
     return _add(name, points, faces, material)
 
 
-def flare(name, neck, rim, top, material=None, swell=0.6, **more):
-    """Cloth that opens out from a band to a wide rim and turns over it to a nearly flat top: a
-    chef's hat, a puffed cap, a mushroom's cap. Folds run up to the rim, where a dome would pull
-    them together in the middle.
+SHOULDER = 0.25  # how high a flare's top rises above its rim at most, as a share of its radius
+
+
+def flare(name, neck, rim, top, material=None, swell=0.2, **more):
+    """Cloth that opens out from a band in nearly straight sides to a shoulder, and turns over it to
+    a nearly flat top: a chef's hat, a beret. Folds run up to the shoulder and notch the outline,
+    where a dome would pull them together in the middle.
 
     neck: the cut along the band's top edge, a few millimetres wider than the band. The cloth tucks
-    in under it, so the edge is clean all round. rim: the cut where it is widest, so `slant` with
-    the widest points in the front picture and in the side one; it mostly leans back. top: the
-    height of the highest point, above the front of the rim. swell: how soon it opens, from 0 a
-    straight cone to 1.
+    in under it, so the edge is clean all round. rim: the cut at the shoulder, as wide as the widest
+    points in the pictures, and as high as each side stays near that width: read it in the side
+    picture, where a hat that leans back has its front shoulder close to the top and its back one
+    well below. top: the height of the highest point. Where that leaves a dome above the rim, the
+    rim moves up. swell: how the sides open, from 0 a straight cone to 1 a ball.
     The rest as in `loft`.
     """
     neck, rim = (np.array(cut, float) for cut in (neck, rim))
     up = np.cross(rim[1], rim[2])
     up *= math.copysign(1 / np.linalg.norm(up), up @ (rim[0] - neck[0]))
     wide = np.linalg.norm(rim[1:], axis=1)
+    over = top - rim[0, 2] - np.linalg.norm(rim[1:, 2])
+    if over > SHOULDER * wide.min():  # the widest point was given: the sides go on above it
+        rim[0] += up * (over - SHOULDER * wide.min())
+        over = SHOULDER * wide.min()
     tucked = neck.copy()
     tucked[1:] *= 0.88
     tucked[0] -= up * 0.06 * np.linalg.norm(neck[1:], axis=1).min()
@@ -313,7 +321,6 @@ def flare(name, neck, rim, top, material=None, swell=0.6, **more):
         cut = neck + (rim - neck) * share
         cut[1:] = neck[1:] + (rim[1:] - neck[1:]) * out
         sides.append(cut)
-    over = top - rim[0, 2] - np.linalg.norm(rim[1:, 2])
     for attempt in range(3):  # folds and a leaning rim take some of the height
         over = float(np.clip(over, 0.1 * wide.min(), 0.6 * wide.min()))
         cuts = sides[:]
@@ -394,6 +401,55 @@ def limb(name, points, material=None, flat=1.0, wide=(1, 0, 0), step=0.006, stra
         for row, side, out in zip(rows, sides, outs, strict=True)
     ]
     return loft(name, cuts, material, step=step, **{"ends": (1, 1), "around": 16, **more})
+
+
+def locks(
+    name, root, edge, count, material=None, curl=0.02, between=(190, 350), on=None, thick=0.35
+):
+    """Smooth hair all around a head: `count` long locks side by side, each from under the hat or
+    the parting down to where the hair ends, their tips turning up and out.
+
+    root, edge: the cuts where the locks start and where they end, as in `loft`, with the hair's own
+    outline at the edge as read off the front and side pictures. between: from which angle to which,
+    0 their left, 90 the front, 180 their right, 270 the back; the back of a head is (190, 350).
+    on: cuts between the two that the hair bulges out to. curl: how far the tips turn out.
+    thick: how far a lock stands out, as a share of its width.
+    """
+    cuts = np.array([root, *(on or []), edge], float)
+    chance = np.random.RandomState(count)
+    start, stop = between
+    made = []
+    for i in range(count):
+        at = math.radians(start + (stop - start) * (i + 0.5) / count)
+        line = cuts[:, 0] + math.cos(at) * cuts[:, 1] - math.sin(at) * cuts[:, 2]
+        out = line[-1] - cuts[-1, 0]
+        out = np.array((out[0], out[1], 0)) / np.linalg.norm(out[:2])
+        beside = np.cross((0, 0, 1), out)
+        round_ = np.linalg.norm(cuts[:, 1:, :2], axis=2).mean(1)
+        # Each overlaps its neighbours by half, or the head shows between them.
+        wide = round_.max() * math.radians(abs(stop - start)) / count * 0.85
+        # Every second one lies on top and ends higher up, so the curls sit in two rows.
+        top, down = i % 2, line[0] - line[-1]
+        wide = wide * (1 if top else 1.3)
+        short = (0.3 if top else 0) + chance.uniform(0, 0.08)
+        spots = _curve(_lengths(line), line, np.linspace(0, _lengths(line)[-1] * (1 - short), 6))
+        bow = chance.uniform(0.2, 0.45) * wide * (1 if (i // 2) % 2 else -1)
+        lift = wide * thick * (0.7 if top else 0)
+        rows = []
+        for k, spot in enumerate(spots):
+            sway = beside * bow * math.sin(k / 5 * 2 * math.pi)
+            rise = out * (lift * min(1, k / 2) - wide * thick * (k == 0))
+            rows.append((*(spot + sway + rise), wide * (0.8, 1, 1.05, 1.05, 1, 0.9)[k]))
+        tip, up = np.array(rows[-1][:3]), down / np.linalg.norm(down)
+        side = beside * (1 if bow > 0 else -1) * curl
+        rows += [
+            (*(tip + out * curl * 0.35 - up * curl * 0.35), wide * 0.72),
+            (*(tip + out * curl * 0.8 - up * curl * 0.25 + side * 0.15), wide * 0.5),
+            (*(tip + out * curl + up * curl * 0.2 + side * 0.3), wide * 0.28),
+            (*(tip + out * curl * 0.8 + up * curl * 0.5 + side * 0.35), wide * 0.1),
+        ]
+        made.append(limb(name, rows, material, flat=thick, wide=tuple(beside)))
+    return made
 
 
 def ball(name, at, radii, material=None, turn=(0, 0, 0)):
@@ -504,23 +560,42 @@ def circle(x, z, radius, count=32):
     return [(x + radius * math.cos(t), z + radius * math.sin(t)) for t in turns]
 
 
-def plate(name, outline, onto, lift, material=None, view="front", bevel=0.0, dome=0.0, sink=0.004):
-    """A panel cut to an outline drawn in one picture and laid on other parts: a pocket, a button,
-    a chest plate, a stripe that stands off.
+# A button from its foot to its middle: how far out, and how high.
+RIMMED = (
+    (0.9, -0.5),
+    (1, 0.3),
+    (1, 0.7),
+    (0.93, 0.95),
+    (0.84, 1),
+    (0.75, 0.9),
+    (0.66, 0.6),
+    (0.3, 0.5),
+)
 
-    outline: corner points as read off the picture: (x, z) in front or back, (y, z) at a side.
-    onto: the part, or parts, it lies on.
-    lift: how far it stands off them; `dome` adds that much more in its middle.
-    bevel: how wide the slope at its rim is.
-    """
+
+def _under(onto, view):
+    """What a panel is laid on, seen from `view`: the way towards the viewer, whether that is the
+    front or back, a tree to cast rays at, and the points."""
     ways = {"front": (0, -1, 0), "back": (0, 1, 0), "left": (1, 0, 0), "right": (-1, 0, 0)}
-    away, flat = np.array(ways[view], float), view in {"front", "back"}
     points, faces = [], []
     for o in onto if isinstance(onto, (list, tuple)) else [onto]:
         base = len(points)
         points += [o.matrix_world @ v.co for v in o.data.vertices]
         faces += [[base + i for i in f.vertices] for f in o.data.polygons]
     tree = BVHTree.FromPolygons(points, faces)
+    return np.array(ways[view], float), view in {"front", "back"}, tree, points
+
+
+def plate(name, outline, onto, lift, material=None, view="front", bevel=0.0, dome=0.0, sink=0.004):
+    """A panel cut to an outline drawn in one picture and laid on other parts: a pocket, a
+    chest plate, a stripe that stands off.
+
+    outline: corner points as read off the picture: (x, z) in front or back, (y, z) at a side.
+    onto: the part, or parts, it lies on.
+    lift: how far it stands off them; `dome` adds that much more in its middle.
+    bevel: how wide the slope at its rim is.
+    """
+    away, flat, tree, points = _under(onto, view)
     outer = np.array(points)[:, (0, 2) if flat else (1, 2)]
     line = np.array(outline, float)
     low, high = line.min(0), line.max(0)
@@ -578,6 +653,38 @@ def plate(name, outline, onto, lift, material=None, view="front", bevel=0.0, dom
     o = _add(name, [*top, *foot], faces, material)
     _crisp(o, 40)
     return o
+
+
+def button(name, at, radius, onto, material=None, view="front", high=0.45):
+    """A round button with a raised rim and a dip in its middle, flat on the cloth wherever that
+    leans. A `plate` this small comes out as a bare disc.
+
+    at: its middle as read off the picture, (x, z) in front or back, (y, z) at a side. onto: the
+    part, or parts, it lies on. high: how far it stands off them, as a share of its radius.
+    """
+    away, flat, tree, _ = _under(onto, view)
+    start = np.array((at[0], 0, at[1]) if flat else (0, *at)) + away * 5
+    hit, normal, *_ = tree.ray_cast(Vector(start), Vector(-away))
+    if hit is None:
+        raise ValueError(f"{name}: {tuple(at)} lies past the edge of what it sits on")
+    normal = np.array(normal) * (1 if np.array(normal) @ away > 0 else -1)
+    up = np.array((0, 0, 1.0))
+    u = np.cross(normal, up) / np.linalg.norm(np.cross(normal, up))
+    v = np.cross(normal, u)
+    turn = np.linspace(0, 2 * np.pi, 28, endpoint=False)
+    round_ = np.cos(turn)[:, None] * u + np.sin(turn)[:, None] * v
+    rows = np.array(RIMMED) * radius
+    points = [np.array(hit) + round_ * out + normal * lift * high for out, lift in rows]
+    points = [*np.concatenate(points), np.array(hit) + normal * rows[-1][1] * high]
+    n, faces = len(turn), []
+    for row in range(len(rows) - 1):
+        for i in range(n):
+            a, b = row * n + i, row * n + (i + 1) % n
+            faces.append([a, b, b + n, a + n])
+    last = (len(rows) - 1) * n
+    faces += [[last + i, last + (i + 1) % n, len(points) - 1] for i in range(n)]
+    faces.append([*range(n)][::-1])
+    return _add(name, points, faces, material)
 
 
 def fuse(name, parts, material=None, voxel=0.004, soften=5):
