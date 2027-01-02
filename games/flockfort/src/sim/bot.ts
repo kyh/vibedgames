@@ -2,7 +2,6 @@ import {
   BUILD_REACH,
   GRID,
   LEAP_TIME,
-  MAX_CLOVERS,
   PIECES,
   SHEEP_LEAP_CD,
   WOLF_LEAP_CD,
@@ -72,7 +71,7 @@ const STEPS = [
 
 const NIMBLE = 14;
 
-const SAVINGS: Ware[] = ["fangs", "paws", "frenzy", "fangs", "watch", "frenzy", "paws"];
+const SAVINGS: Ware[] = ["frenzy", "paws", "fangs", "frenzy", "watch", "frenzy", "paws"];
 
 const trail = (from: Int32Array, start: number, end: number, half: number) => {
   const path: { x: number; y: number }[] = [];
@@ -124,7 +123,7 @@ export const findPath = (world: World, unit: Unit, tx: number, ty: number, throu
         const piece = world.pieces.get(world.tiles[at(cx, cy)] ?? 0);
 
         if (piece && (big || !shelters(piece.kind))) {
-          price = Math.max(price, through + piece.hp / 12);
+          price = Math.max(price, through + piece.hp * 4);
         }
       }
     }
@@ -673,7 +672,7 @@ export class Bots {
         mind.bought += isWall(job.kind) ? 0 : 1;
         unit.buildAt = now + 0.23 + this.rng() * 0.2;
         mind.build.shift();
-      } else if (why === "blocked" || why === "too many" || why === "one only") {
+      } else if (why === "blocked") {
         const wall = isWall(job.kind);
         mind.shunned.set(`${job.x},${job.y}`, now + (wall ? 3 : SHUN_FOR));
         mind.bought += wall ? 0 : 1;
@@ -909,12 +908,6 @@ export class Bots {
 
     const own = [...world.pieces.values()].filter((p) => p.owner === unit.id);
     const full = own.filter((p) => workOf(p) === kind).length;
-
-    if ((kind === "clover" && full >= MAX_CLOVERS) || (kind === ultimate && full > 0)) {
-      mind.bought += 1;
-
-      return;
-    }
 
     const wall = PIECES[kind].role === "topper" ? Bots.bestWall(world, unit, true) : null;
 

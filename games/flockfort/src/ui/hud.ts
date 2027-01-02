@@ -16,6 +16,7 @@ import {
 import type { Ability, Breed, Picks } from "../shared/breeds.ts";
 import { GRID, PIECES, RAGE_TIME, WARES, WARE_SPECS } from "../shared/constants.ts";
 import { TILE } from "../sim/map.ts";
+import type { Piece } from "../sim/piece.ts";
 import type { Relief } from "../sim/relief.ts";
 import { canLearn, starOf } from "../sim/world.ts";
 import type { Team, Unit, World } from "../sim/world.ts";
@@ -35,8 +36,6 @@ const pen = () => {
 
   return g;
 };
-
-const blend = (color: string, k: number) => `color-mix(in srgb, ${color} ${k * 100}%, #24465c)`;
 
 const dot = (g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) => {
   g.fillStyle = color;
@@ -248,6 +247,18 @@ const cover = (
 const soil = (tile: number, bare: readonly [number, number, number]) =>
   tile === TILE.tree || tile === TILE.grass ? bare : (SOIL[tile] ?? bare);
 
+const UNSEEN = [26, 21, 48] as const;
+
+/** What the small map shows: the team's fog, the pieces it knows of and whoever it can see. */
+interface Chart {
+  me: Unit | null;
+  met: Uint8Array;
+  night: boolean;
+  pieces: Piece[];
+  seen: Uint8Array;
+  shows: (u: Unit) => boolean;
+}
+
 /** Everything drawn over the field: title, clock, flock, cards, skills, map, results. */
 export class Hud {
   readonly root = inPage(".hud", HTMLElement);
@@ -284,6 +295,7 @@ export class Hud {
   private readonly waitText = el("span", "wait-text");
   private readonly stick = el("div", "stick-cue");
   private readonly land = pen();
+  private readonly veil = pen();
   private readonly map: HTMLCanvasElement = el("canvas", "map");
   private readonly studio: Studio;
   private readonly handlers: HudHandlers;
@@ -307,6 +319,8 @@ export class Hud {
     this.map.height = GRID * 7;
     this.land.canvas.width = GRID;
     this.land.canvas.height = GRID;
+    this.veil.canvas.width = GRID;
+    this.veil.canvas.height = GRID;
     this.wireTitle(name);
     const { top } = this;
     top.append(this.clock, this.flock);
@@ -771,35 +785,28 @@ export class Hud {
     );
   }
 
-  drawMap(
-    world: World,
-    seen: Uint8Array,
-    shows: (u: Unit) => boolean,
-    me: Unit | null,
-    night: boolean,
-  ) {
+  drawMap(world: World, { me, met, night, pieces, seen, shows }: Chart) {
     const g = this.map.getContext("2d");
 
     if (!g || this.map.offsetParent === null) {
       return;
     }
 
-    this.drawLand(g, world, seen, night);
+    this.drawLand(g, world, night);
+    this.drawVeil(g, met, seen);
     const s = this.map.width / GRID;
 
     drawDen(g, world.den, s);
 
-    for (const p of world.pieces.values()) {
-      if ((seen[p.y * GRID + p.x] ?? 0) > 0) {
-        const wide = (PIECES[p.kind].size - 0.24) * s;
-        g.fillStyle = PIECES[p.kind].role === "ultimate" ? "#ff8f5a" : "#f4c65c";
-        g.strokeStyle = "#8f5644";
-        g.lineWidth = 0.28 * s;
-        g.beginPath();
-        g.roundRect((p.x + 0.12) * s, (p.y + 0.12) * s, wide, wide, 0.5 * s);
-        g.fill();
-        g.stroke();
-      }
+    for (const p of pieces) {
+      const wide = (PIECES[p.kind].size - 0.24) * s;
+      g.fillStyle = PIECES[p.kind].role === "ultimate" ? "#ff8f5a" : "#f4c65c";
+      g.strokeStyle = "#8f5644";
+      g.lineWidth = 0.28 * s;
+      g.beginPath();
+      g.roundRect((p.x + 0.12) * s, (p.y + 0.12) * s, wide, wide, 0.5 * s);
+      g.fill();
+      g.stroke();
     }
 
     for (const u of world.units.values()) {
@@ -809,13 +816,25 @@ export class Hud {
     }
   }
 
-  private drawLand(g: CanvasRenderingContext2D, world: World, seen: Uint8Array, night: boolean) {
+  private drawVeil(g: CanvasRenderingContext2D, met: Uint8Array, seen: Uint8Array) {
+    const size = this.map.width;
+    const px = this.veil.createImageData(GRID, GRID);
+
+    for (let i = 0; i < GRID * GRID; i += 1) {
+      const past = met[i] === 1 ? 140 : 236;
+      px.data.set([...UNSEEN, seen[i] === 1 ? 0 : past], i * 4);
+    }
+
+    this.veil.putImageData(px, 0, 0);
+    g.drawImage(this.veil.canvas, 0, 0, size, size);
+  }
+
+  private drawLand(g: CanvasRenderingContext2D, world: World, night: boolean) {
     const size = this.map.width;
     const s = size / GRID;
     const px = this.land.createImageData(GRID, GRID);
     const dimRed = night ? 0.62 : 1;
     const dimGreen = night ? 0.5 : 1;
-    const lit = (i: number) => (seen[i] ?? 0) > 0;
     const { map } = paletteOf(world.field.season);
     const { wood } = map;
     const grove: number[] = [];
@@ -832,7 +851,7 @@ export class Hud {
       const [r, gr, b] = wet ? FORD : soil(tile, bare);
       const foot = underCliff(world.field.relief, i);
       const sun = rocky ? 0 : Math.max(0, high - 1) * 0.24;
-      const k = (lit(i) ? 1 : 0.62) * (1 + high * (night ? 0.42 : 0.17)) * (foot ? 0.55 : 1);
+      const k = (1 + high * (night ? 0.42 : 0.17)) * (foot ? 0.55 : 1);
       px.data.set(
         [
           (r + (244 - r) * sun) * k * dimRed,
@@ -869,10 +888,9 @@ export class Hud {
     }
 
     g.restore();
-    const [bright, dull] = night ? ["#4a5aa8", "#37387a"] : [wood, blend(wood, 0.55)];
+    const color = night ? "#4a5aa8" : wood;
 
     for (const i of grove) {
-      const color = (lit(i) ? bright : dull) ?? map.wood;
       dot(g, ((i % GRID) + 0.5) * s, (Math.floor(i / GRID) + 0.5) * s, 0.85 * s, color);
     }
   }

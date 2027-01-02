@@ -60,6 +60,7 @@ export class Vignette {
     for (let i = 0; i < field.tiles.length; i += 1) {
       if (!far(i % GRID, Math.floor(i / GRID)) && field.tiles[i] !== TILE.fence) {
         field.tiles[i] = TILE.grass;
+        field.brush[i] = 0;
       }
     }
 

@@ -16,22 +16,27 @@ export interface Eye {
   lift: number;
 }
 
+const SIGHT = { long: 10.5, short: 7.5 };
+
 const PEEK = 3;
 
 const EYE = 0.55;
 
 const CANOPY = 0.9;
 
-const hides = (world: World, x: number, y: number, eye: number, far: number) => {
+const hides = (world: World, x: number, y: number, eye: number) => {
   const ground = world.heightAt(x + 0.5, y + 0.5);
-  const cover = world.coverAt(x, y);
 
-  return eye < ground + CANOPY && (cover === COVER.solid || (cover === COVER.leaf && far > PEEK));
+  return eye < ground + CANOPY && world.coverAt(x, y) === COVER.solid;
 };
 
+/** Whether a spot is inside a bush too far off to make out who is in it. The bush itself still shows. */
+export const inBush = (world: World, { x, y }: Pick<Eye, "x" | "y">, x1: number, y1: number) =>
+  Math.hypot(x1 - x, y1 - y) > PEEK && world.coverAt(Math.floor(x1), Math.floor(y1)) === COVER.leaf;
+
 /**
- * Whether a spot can be seen from another: not up a cliff (an open ramp hides nothing), not through trees or rocks unless you
- * look down on them from a hill, and into or out of the leaves only from close by.
+ * Whether a spot can be seen from another: never up onto higher ground (but for a few steps up an open ramp), and not
+ * through trees or rocks unless you look down on them from a hill. Bushes are low, so they are seen past.
  */
 export const clearLine = (
   world: World,
@@ -43,7 +48,7 @@ export const clearLine = (
   const [tx, ty] = [Math.floor(x1), Math.floor(y1)];
   const far = Math.hypot(x1 - x0, y1 - y0);
 
-  if (far > PEEK && (world.coverAt(tx, ty) === COVER.leaf || (blind && world.shaded(tx, ty)))) {
+  if (far > PEEK && blind && world.shaded(tx, ty)) {
     return false;
   }
 
@@ -56,26 +61,26 @@ export const clearLine = (
     const y = Math.floor(y0 + ((y1 - y0) * i) / steps);
     const between = (x !== tx || y !== ty) && (x !== fx || y !== fy);
 
-    if (between && hides(world, x, y, eye, (far * i) / steps)) {
+    if (between && hides(world, x, y, eye)) {
       return false;
     }
 
     high = Math.max(high, world.heightAt(x + 0.5, y + 0.5));
   }
 
-  return high <= eye + EYE || !world.field.relief.divides({ x: x0, y: y0 }, { x: x1, y: y1 });
+  if (high <= eye + EYE) {
+    return true;
+  }
+
+  return far <= PEEK && !world.field.relief.divides({ x: x0, y: y0 }, { x: x1, y: y1 });
 };
 
 export const sightOf = (world: World, unit: Unit, now: number) => {
-  if (unit.puff) {
-    return 9;
+  if (unit.puff || unit.owner !== "" || (unit.team === "sheep" && world.isNight(now))) {
+    return SIGHT.short;
   }
 
-  if (unit.team === "sheep" && world.isNight(now)) {
-    return 9;
-  }
-
-  return unit.owner === "" ? 14 : 9;
+  return SIGHT.long;
 };
 
 /** Everything that sees for a team: its bodies, its lanterns, its stones. */
@@ -128,6 +133,7 @@ export const sees = (
     (e) =>
       (e.keen || !cloaked) &&
       Math.hypot(e.x - unit.x, e.y - unit.y) < e.r &&
+      !inBush(world, e, unit.x, unit.y) &&
       clearLine(world, e, unit.x, unit.y),
   );
 };

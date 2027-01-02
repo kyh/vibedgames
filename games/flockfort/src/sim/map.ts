@@ -4,7 +4,7 @@ import type { Relief } from "./relief.ts";
 
 export const TILE = { fence: 2, grass: 0, rock: 3, tree: 1, water: 4 } as const;
 
-/** What hides things on a tile: nothing, leaves that meet over a gap, or a trunk or rock. */
+/** What hides things on a tile: nothing, a bush, or a trunk or rock. */
 export const COVER = { leaf: 1, none: 0, solid: 2 } as const;
 
 export const MID = GRID / 2;
@@ -16,14 +16,14 @@ export interface Point {
 }
 
 export interface Prop extends Point {
-  kind: "tree" | "rock" | "bush";
+  kind: "tree" | "rock";
   size: number;
   turn: number;
 }
 
 export const SEASONS = 4;
 
-export interface Field {
+export interface Land {
   /** What the map is called, after what there is most of. */
   name: string;
   /** Which of the four palettes it is painted in. */
@@ -39,6 +39,11 @@ export interface Field {
   /** How high the ground lies, and where its cliffs run. */
   relief: Relief;
   hills: Hill[];
+}
+
+export interface Field extends Land {
+  /** The tiles a bush grows on: anyone can walk in, and nobody sees in from afar. */
+  brush: Uint8Array;
 }
 
 export const at = (x: number, y: number) => y * GRID + x;

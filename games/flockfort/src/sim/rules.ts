@@ -1,6 +1,6 @@
 import { GRID } from "../shared/constants.ts";
 import { MID, TILE, at, inPen, inside } from "./map.ts";
-import type { Field, Point } from "./map.ts";
+import type { Land, Point } from "./map.ts";
 import { beyond } from "./hills.ts";
 import type { Ramp } from "./relief.ts";
 import { refuges, sheepReach, wolfFits, wolfReach } from "./roads.ts";
@@ -9,7 +9,7 @@ const GRASS_LEAST = 0.6;
 const RAISED = { least: 0.03, most: 0.34 };
 const BARE = 9;
 
-const strays = ({ relief, tiles }: Field) => {
+const strays = ({ relief, tiles }: Land) => {
   const reached = sheepReach(tiles, relief);
   const out: Point[] = [];
 
@@ -24,12 +24,12 @@ const strays = ({ relief, tiles }: Field) => {
   return out;
 };
 
-const plant = ({ props, tiles }: Field, { x, y }: Point) => {
+const plant = ({ props, tiles }: Land, { x, y }: Point) => {
   tiles[at(x, y)] = TILE.tree;
   props.push({ kind: "tree", size: 1, turn: x + y, x: x + 0.5, y: y + 0.5 });
 };
 
-const dig = (field: Field, spot: Point) => {
+const dig = (field: Land, spot: Point) => {
   let best = -1;
   let least = 2;
 
@@ -59,7 +59,7 @@ const dig = (field: Field, spot: Point) => {
  * Pull up whatever tree or stone shuts a spot off, until none is. A nook that only a cliff and
  * water make gets a tree of its own.
  */
-export const mend = (field: Field, den: Point) => {
+export const mend = (field: Land, den: Point) => {
   for (let round = 0; round < 24; round += 1) {
     const lost = [...strays(field), ...refuges(field.tiles, field.relief, den)];
 
@@ -78,7 +78,7 @@ export const mend = (field: Field, den: Point) => {
   }
 };
 
-const widestBare = ({ relief, tiles }: Field) => {
+const widestBare = ({ relief, tiles }: Land) => {
   let widest = 0;
 
   for (let y = 6; y < GRID - 6; y += 2) {
@@ -106,7 +106,7 @@ const widestBare = ({ relief, tiles }: Field) => {
   return widest;
 };
 
-const ownWay = ({ relief, tiles }: Field, den: Point, ramp: Ramp, ramps: Ramp[]) => {
+const ownWay = ({ relief, tiles }: Land, den: Point, ramp: Ramp, ramps: Ramp[]) => {
   const shut = new Uint8Array(tiles);
 
   for (const { deep, dx, wide, x, y } of ramps) {
@@ -130,7 +130,7 @@ const ownWay = ({ relief, tiles }: Field, den: Point, ramp: Ramp, ramps: Ramp[])
  * to all the grass there is; no grass is out of every wolf's reach; every hill has two ways up or
  * more, with nothing on them; there is room to run and to build, and cover never far off.
  */
-export const faults = (field: Field, den: Point) => {
+export const faults = (field: Land, den: Point) => {
   const { hills, relief, tiles } = field;
   const out: string[] = [];
   const free = wolfReach(tiles, relief, den, false);

@@ -1,8 +1,9 @@
 import { GRID } from "../shared/constants.ts";
 import { seeded } from "../shared/random.ts";
+import { sprout } from "./brush.ts";
 import { Hills, beyond, hillSpot } from "./hills.ts";
 import { MID, PEN, TILE, at, denOf, inside, seasonOf } from "./map.ts";
-import type { Field, Point, Prop } from "./map.ts";
+import type { Field, Land, Point, Prop } from "./map.ts";
 import { nameOf } from "./names.ts";
 import { Relief } from "./relief.ts";
 import { Roads, wolfFits } from "./roads.ts";
@@ -500,7 +501,7 @@ const draw = (seed: number, rng: () => number, tame: boolean) => {
     shallows,
     tiles,
     trails: roads.trails,
-  } satisfies Field;
+  } satisfies Land;
 
   mend(field, denOf(seed));
 
@@ -518,7 +519,10 @@ export const makeField = (seed: number) => {
     const { field, whole } = draw(seed, rng, tries > TRIES / 2);
 
     if ((whole && faults(field, denOf(seed)).length === 0) || tries >= TRIES) {
-      return field satisfies Field;
+      return {
+        ...field,
+        brush: sprout(field, denOf(seed), seeded(seed * 104_729 + 5)),
+      } satisfies Field;
     }
   }
 };

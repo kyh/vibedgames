@@ -107,21 +107,21 @@ const zap = (world: World, p: Piece, now: number) => {
   }
 };
 
-const mend = (world: World, from: Piece, reach: number, share: number) => {
+const mend = (world: World, from: Piece, reach: number, bites: number) => {
   const { x, y } = middle(from);
 
   for (const q of world.pieces.values()) {
     const spot = middle(q);
 
     if (Math.hypot(spot.x - x, spot.y - y) < reach) {
-      q.hp = Math.min(fullHp(q), q.hp + fullHp(q) * share);
+      q.hp = Math.min(fullHp(q), q.hp + bites);
     }
   }
 };
 
 const toll = (world: World, p: Piece, now: number) => {
   p.slingAt = now + TOLL_REST;
-  mend(world, p, MEND_REACH, 0.16);
+  mend(world, p, MEND_REACH, 1);
   tell(world, p, "bell", null);
   const { x, y } = middle(p);
 
@@ -178,11 +178,11 @@ export const toil = (world: World, now: number, dt: number) => {
         owner.gold += cropOf(p) * dt;
       }
     } else if (work === "oak") {
-      mend(world, p, OAK_REACH, 0.035 * dt);
+      mend(world, p, OAK_REACH, 0.1 * dt);
     }
 
     if (p.kind === "hedge" && now - p.hurtAt > REGROW_AFTER) {
-      p.hp = Math.min(fullHp(p), p.hp + fullHp(p) * 0.08 * dt);
+      p.hp = Math.min(fullHp(p), p.hp + 0.25 * dt);
     }
   }
 };

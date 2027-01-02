@@ -124,11 +124,9 @@ const REFUSALS = new Map([
   ["not learnt", "Not learnt yet"],
   ["not now", "Not yet"],
   ["nothing", "Nothing to undo"],
-  ["one only", "Only one of those"],
   ["resting", "Not ready"],
   ["tallest", "As tall as it goes"],
   ["too far", "Too far"],
-  ["too many", "No more of those"],
 ]);
 
 const inPhase = (phase: GameDiagnostics["phase"]) => phase;

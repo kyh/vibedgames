@@ -3,7 +3,7 @@ import * as THREE from "three";
 import type { Cue, Pose } from "../net/wire.ts";
 import { CHARGE_WIND, FLIGHT, GRID, PIECES, PIECE_KINDS } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
-import { COVER, TILE, MID, PEN, at } from "../sim/map.ts";
+import { COVER, MID, PEN, at } from "../sim/map.ts";
 import { ROW } from "../sim/lineup.ts";
 import { STAGE } from "../sim/vignette.ts";
 import { fullHp, isRaised, workOf } from "../sim/piece.ts";
@@ -430,17 +430,6 @@ export class View {
     this.comeDue(now);
     const bodies = this.bodies();
     this.fx.sidestep(bodies, now);
-    const behind = [...bodies];
-
-    for (const p of world.pieces.values()) {
-      const half = PIECES[p.kind].size / 2;
-
-      if (this.mist.sees(p.x, p.y)) {
-        behind.push({ wide: half - 0.1, x: p.x + half, z: p.y + half });
-      }
-    }
-
-    behind.push(...this.fx.overhead(now).map((f) => ({ wide: 1.9, x: f.x, z: f.y })));
 
     const view = {
       eye: this.stage.camera.position,
@@ -450,7 +439,9 @@ export class View {
 
     painted.uClock.value = now % 1000;
     painted.uFocus.value.set(this.focus.x, this.focus.y, world === this.dayOnly ? 12 : 5.5);
-    this.ground.sway(world, view, behind, now, dt);
+    const spots = (x: number, z: number) => this.mist.sees(x, z);
+    this.ground.sway(world, view, { bodies, spots }, now, dt);
+    this.trace(view.eye);
     this.ground.slacken(this.treading(), dt);
     this.lamps(world, poses, me);
     this.forts.domes = this.fx.shields;
@@ -501,7 +492,9 @@ export class View {
 
     if (me && !this.choosing && now >= this.mapAt) {
       this.mapAt = now + 0.2;
-      this.hud.drawMap(world, this.mist.seen, shows, me, world.isNight(now));
+      const { lit: seen, met } = this.mist;
+      const pieces = this.forts.remembered;
+      this.hud.drawMap(world, { me, met, night: world.isNight(now), pieces, seen, shows });
     }
 
     this.stage.render();
@@ -543,6 +536,14 @@ export class View {
     const own = this.actors.get(this.mine);
 
     return own?.root.visible === true ? { x: own.root.position.x, z: own.root.position.z } : null;
+  }
+
+  private trace(eye: THREE.Vector3) {
+    for (const actor of this.actors.values()) {
+      const { x, z } = actor.root.position;
+      const wide = actor.team === "wolf" ? 1 : 0.7;
+      actor.trace(actor.root.visible && this.ground.screens({ wide, x, z }, eye));
+    }
   }
 
   private treading() {
@@ -1176,11 +1177,9 @@ export class View {
     return nudge;
   }
 
-  private static wooded(world: World, { x, y }: Pose) {
-    return [-1.5, -0.7, 0, 0.7, 1.5].some((dx) =>
-      [-1.5, -0.7, 0, 0.7, 1.5].some(
-        (dy) => world.groundAt(Math.floor(x + dx), Math.floor(y + dy)) === TILE.tree,
-      ),
+  private static inBush(world: World, { x, y }: Pose) {
+    return [-0.7, 0, 0.7].some((dx) =>
+      [-0.7, 0, 0.7].some((dy) => world.bushAt(Math.floor(x + dx), Math.floor(y + dy))),
     );
   }
 
@@ -1221,7 +1220,7 @@ export class View {
     }
 
     if (seen === 0 || seen === 1) {
-      actor.leafy = View.wooded(world, this.last.get(id) ?? pose);
+      actor.leafy = View.inBush(world, this.last.get(id) ?? pose);
     }
   }
 
@@ -1692,8 +1691,11 @@ export class View {
 
     switch (cue.type) {
       case "brace": {
-        this.fx.dome(cue.x, cue.y, now, SLAM);
-        this.actors.get(cue.id)?.strain(now);
+        if (this.mist.sees(cue.x, cue.y)) {
+          this.fx.dome(cue.x, cue.y, now, SLAM);
+          this.actors.get(cue.id)?.strain(now);
+        }
+
         break;
       }
 
@@ -1856,7 +1858,9 @@ export class View {
       this.later.push({
         at: now + CALLS[0],
         run: (t) => {
-          this.fx.dusk(x, z, t);
+          if (this.mist.sees(x, z)) {
+            this.fx.dusk(x, z, t);
+          }
         },
       });
 
@@ -2014,7 +2018,7 @@ export class View {
       const half = PIECES[q.kind].size / 2;
       const far = Math.hypot(q.x + half - from.x, q.y + half - from.z);
 
-      return far > 0.1 && far < from.reach && q.hp < fullHp(q) - 0.5 && this.mist.sees(q.x, q.y);
+      return far > 0.1 && far < from.reach && q.hp < fullHp(q) - 0.05 && this.mist.sees(q.x, q.y);
     });
 
     for (const q of hurt.toSorted(() => Math.random() - 0.5).slice(0, leafy ? 2 : 5)) {

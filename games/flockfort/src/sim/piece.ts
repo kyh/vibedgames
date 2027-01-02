@@ -1,4 +1,4 @@
-import { PIECES, RAISE_COST, TIER_HP } from "../shared/constants.ts";
+import { PIECES, RAISE_COST } from "../shared/constants.ts";
 import type { PieceKind } from "../shared/constants.ts";
 
 export interface Piece {
@@ -30,11 +30,8 @@ export const shelters = (kind: PieceKind) =>
 
 export const isRaised = (p: Piece) => p.top !== "";
 
-/** How much a piece can take, whole: its layers and what sits on them. */
-export const fullHp = (p: Pick<Piece, "kind" | "tier" | "top">) =>
-  PIECES[p.kind].hp * (TIER_HP[p.tier - 1]?.[0] ?? 1) +
-  (TIER_HP[p.tier - 1]?.[1] ?? 0) +
-  (p.top ? PIECES[p.top].hp : 0);
+/** How many bites a whole piece takes: its own, and one more for each layer. */
+export const fullHp = (p: Pick<Piece, "kind" | "tier">) => PIECES[p.kind].hp + p.tier - 1;
 
 /** Every acorn that went into a piece. */
 export const worthOf = (p: Piece) =>

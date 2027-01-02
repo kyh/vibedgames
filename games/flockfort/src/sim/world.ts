@@ -1,9 +1,9 @@
 import {
   AGAIN,
   AGAIN_GRACE,
-  BITE_DAMAGE,
   BITE_GAP,
   BITE_REACH,
+  BITE_SLACK,
   BITE_WINDUP,
   BRACE_CD,
   BRACE_RADIUS,
@@ -26,8 +26,6 @@ import {
   MARK_POUNCE,
   RAISE_COST,
   TIERS,
-  MAX_CLOVERS,
-  MAX_PIECES,
   NIGHT,
   PIECES,
   CRUMBLE,
@@ -65,7 +63,7 @@ import { makeField } from "./lands.ts";
 import { COVER, MID, PEN, TILE, at, denOf, inPen, inside } from "./map.ts";
 import type { Field } from "./map.ts";
 import { eyesOf, sees } from "./sight.ts";
-import { fullHp, isWall, shelters, workOf, worthOf } from "./piece.ts";
+import { fullHp, isWall, shelters, worthOf } from "./piece.ts";
 import type { Piece } from "./piece.ts";
 import { popDecoy, repay, retort, shadeOf, toil } from "./works.ts";
 
@@ -225,18 +223,12 @@ export const newUnit = (
 
 const STEP = 0.2;
 
-const ACROSS = [
-  [1, 0],
-  [0, 1],
-  [1, 1],
-  [1, -1],
-] as const;
-
 const DEN_ROOM = 4;
 const CLIMB = 0.3;
 const AMBUSH = 1.1;
 const TEAR = 4;
 const FRENZIED = 3;
+const NIGHT_BITE = 1.25;
 const PREY_NEAR = 8;
 const RALLIED = 1.45;
 const SMASH_XP = 2;
@@ -290,7 +282,6 @@ export class World {
   /** Trees bitten down, by tile, and when each grows back. */
   readonly felled = new Map<number, number>();
   private readonly barkLeft = new Map<number, number>();
-  private wood: Uint8Array | null = null;
   readonly tiles: Uint32Array;
   readonly den: { x: number; y: number };
   readonly seed: number;
@@ -393,33 +384,20 @@ export class World {
     return this.field.relief.heightAt(x, y);
   }
 
-  private leafy(x: number, y: number) {
-    return ACROSS.some(([dx, dy]) => {
-      const [a, b] = [this.groundAt(x + dx, y + dy), this.groundAt(x - dx, y - dy)];
-
-      return (a === TILE.tree && b >= TILE.tree) || (b === TILE.tree && a >= TILE.tree);
-    });
-  }
-
-  private coverNow(x: number, y: number) {
+  /** What hides things on a tile: a trunk or rock, or a bush that nothing is built on. */
+  coverAt(x: number, y: number) {
     const ground = this.groundAt(x, y);
 
     if (ground === TILE.tree || ground === TILE.rock) {
       return COVER.solid;
     }
 
-    return ground === TILE.grass && this.leafy(x, y) ? COVER.leaf : COVER.none;
+    return this.bushAt(x, y) ? COVER.leaf : COVER.none;
   }
 
-  /** What hides things on a tile: a trunk or rock, or the leaves where trees meet over a gap. */
-  coverAt(x: number, y: number) {
-    this.wood ??= Uint8Array.from({ length: GRID * GRID }, (_, i) =>
-      this.coverNow(i % GRID, Math.floor(i / GRID)),
-    );
-
-    const there = inside(x, y) ? (this.wood[at(x, y)] ?? COVER.none) : COVER.none;
-
-    return there !== COVER.none && this.felled.size > 0 ? this.coverNow(x, y) : there;
+  /** Whether a bush stands on a tile. Building there tramples it; it springs back afterwards. */
+  bushAt(x: number, y: number) {
+    return inside(x, y) && this.field.brush[at(x, y)] === 1 && this.tiles[at(x, y)] === 0;
   }
 
   private tileBlocks(x: number, y: number, unit: Unit) {
@@ -590,9 +568,11 @@ export class World {
       return;
     }
 
-    const twin = [...this.pieces.values()].find(
+    const dug = [...this.pieces.values()].filter(
       (p) => p.kind === "burrow" && p.owner === here.owner && p.id !== here.id,
     );
+
+    const twin = dug.find((p) => p.id > here.id) ?? dug[0];
 
     const deep = Math.hypot(here.x + 1 - unit.x, here.y + 1 - unit.y) < 0.6;
 
@@ -742,11 +722,8 @@ export class World {
       return "not now";
     }
 
-    const own = [...this.pieces.values()].filter((p) => p.owner === unit.id);
-    const crop = kind === "clover" && own.filter((p) => workOf(p) === kind).length >= MAX_CLOVERS;
-
     if (onto) {
-      return crop ? "too many" : World.stackRefusal(unit, kind, onto);
+      return World.stackRefusal(unit, kind, onto);
     }
 
     if (unit.gold < cost) {
@@ -761,15 +738,7 @@ export class World {
       return "too far";
     }
 
-    if (this.bodyIn(unit, x, y, size)) {
-      return "blocked";
-    }
-
-    if (PIECES[kind].role === "ultimate" && own.some((p) => p.kind === kind)) {
-      return "one only";
-    }
-
-    return crop || own.length >= MAX_PIECES ? "too many" : "";
+    return this.bodyIn(unit, x, y, size) ? "blocked" : "";
   }
 
   setPiece(piece: Piece) {
@@ -858,10 +827,6 @@ export class World {
 
     unit.gold -= PIECES[kind].cost;
 
-    if (kind === "burrow") {
-      this.fillOldest(unit);
-    }
-
     const piece: Piece = {
       crackedUntil: 0,
       hp: PIECES[kind].hp,
@@ -887,15 +852,6 @@ export class World {
   private stamp(piece: Piece) {
     this.stamps += 1;
     piece.stamps.push(this.stamps);
-  }
-
-  private fillOldest(unit: Unit) {
-    const dug = [...this.pieces.values()].filter((p) => p.kind === "burrow" && p.owner === unit.id);
-
-    if (dug.length > 1 && dug[0]) {
-      this.unsetPiece(dug[0].id);
-      this.events.push({ piece: dug[0], type: "drop" });
-    }
   }
 
   /** Step a body out of a wall it stands in: the shortest way, and backwards when it is a toss-up. */
@@ -975,7 +931,7 @@ export class World {
     this.events.push({ piece: last, type: "drop" });
   }
 
-  /** What a blow takes off a piece, cracks and braces counted. */
+  /** How many bites a blow counts for on a piece, cracks and braces counted. */
   forceOn(piece: Piece, amount: number, now: number) {
     const half = PIECES[piece.kind].size / 2;
 
@@ -1158,9 +1114,13 @@ export class World {
   }
 
   biteGap(unit: Unit, now: number) {
-    const gap = BITE_GAP / (1 + unit.frenzy * 0.16) / (unit.rallyUntil > now ? RALLIED : 1);
+    const pace =
+      (1 + unit.frenzy * 0.16) *
+      (unit.rallyUntil > now ? RALLIED : 1) *
+      (this.isNight(now) ? NIGHT_BITE : 1) *
+      (this.raging(now) ? RAGE_BITE : 1);
 
-    return this.raging(now) ? gap / RAGE_BITE : gap;
+    return BITE_GAP / pace;
   }
 
   private landSwings(now: number) {
@@ -1180,13 +1140,15 @@ export class World {
   }
 
   private landSwing(unit: Unit, swing: Swing, now: number) {
-    const sheep = this.units.get(swing.sheep);
+    const sheep =
+      this.units.get(swing.sheep) ?? this.biteTarget(unit, swing.face, swing.stretch).sheep;
+
     const wall = sheep ? this.barrier(unit.x, unit.y, sheep.x, sheep.y) : null;
 
     if (sheep && !wall?.piece) {
       const gap =
         Math.hypot(sheep.x - unit.x, sheep.y - unit.y) -
-        (halfOf(unit) + BITE_REACH + 0.7 + swing.stretch);
+        (halfOf(unit) + BITE_REACH + BITE_SLACK + swing.stretch);
 
       const near = !wall && gap < 0;
 
@@ -1209,10 +1171,7 @@ export class World {
     }
 
     const piece = wall?.piece ?? this.pieces.get(swing.piece);
-    const base = BITE_DAMAGE * (isPup(unit) ? 0.95 : 1) * (1 + unit.fangs * 0.35);
-
-    const amount =
-      base * (this.isNight(now) ? 1.25 : 1) * (swing.stretch > 0 ? TEAR : this.keen(unit, now));
+    const amount = (1 + unit.fangs) * (swing.stretch > 0 ? TEAR : this.keen(unit, now));
 
     if (piece) {
       retort(this, piece, unit, now);

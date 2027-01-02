@@ -1,4 +1,4 @@
-import type { Field } from "./map.ts";
+import type { Land } from "./map.ts";
 
 const FIRST = [
   "Bramble",
@@ -31,7 +31,7 @@ const pick = <T>(list: readonly T[], roll: number) => list[Math.floor(roll * lis
 
 /** Name a map after what there is most of. */
 export const nameOf = (
-  { hills, ponds, props }: Field,
+  { hills, ponds, props }: Land,
   { hedges, running }: { hedges: number; running: boolean },
   rng: () => number,
 ) => {

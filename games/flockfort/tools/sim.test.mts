@@ -28,6 +28,7 @@ import {
   RESCUE_PAY,
   CHARGE_WIND,
   PIECES,
+  PIECE_KINDS,
   RAGE_BITE,
   RAGE_SPEED,
   RAGE_TIME,
@@ -45,11 +46,13 @@ import { MID, TILE, at, denOf, nextSeed, seasonOf } from "../src/sim/map.ts";
 import { Lineup } from "../src/sim/lineup.ts";
 import { huntersAmong, seatRound } from "../src/sim/match.ts";
 import { fullHp, workOf } from "../src/sim/piece.ts";
+import type { Piece } from "../src/sim/piece.ts";
 import { cast, pupsOf, unable } from "../src/sim/powers.ts";
 import { eyesOf, sees } from "../src/sim/sight.ts";
 import { Relief } from "../src/sim/relief.ts";
 import { Vignette } from "../src/sim/vignette.ts";
 import { World, canLearn, newUnit } from "../src/sim/world.ts";
+import type { Unit } from "../src/sim/world.ts";
 import { playRound } from "./match.mts";
 
 const HUNT = HEAD_START + 1;
@@ -57,6 +60,7 @@ const HUNT = HEAD_START + 1;
 const yard = () => {
   const world = new World(1, 0);
   world.field.tiles.fill(TILE.grass);
+  world.field.brush.fill(0);
   world.field.relief = new Relief();
   const sheep = newUnit("s", "S", "sheep", 0, false);
   const wolf = newUnit("w", "W", "wolf", 0, false);
@@ -208,12 +212,84 @@ describe("bites", () => {
     assert.ok(kinds(world).includes("miss"));
   });
 
+  it("catches a sheep that runs for it, and one that comes in reach as the teeth close", () => {
+    const { wolf, world } = yard();
+    const sheep = corner(world);
+    world.walk(sheep, -1, 0, BITE_WINDUP, HUNT);
+    world.step(HUNT + BITE_WINDUP + 0.01, 0.01);
+    assert.equal(sheep.puff, true);
+    Object.assign(sheep, { graceUntil: 0, puff: false, x: 30, y: 30 });
+    world.win = null;
+    Object.assign(wolf, { biteAt: 0, x: 20, y: 30 });
+    assert.ok(world.bite(wolf, 0, HUNT + 5));
+    sheep.x = 21.5;
+    world.step(HUNT + 5 + BITE_WINDUP + 0.01, 0.01);
+    assert.equal(sheep.puff, true);
+  });
+
   it("misses a sheep that gets out of reach", () => {
     const { world } = yard();
     const sheep = corner(world);
     sheep.x -= 3;
     world.step(HUNT + BITE_WINDUP + 0.01, 0.01);
     assert.equal(sheep.puff, false);
+  });
+});
+
+const keep = (world: World, sheep: Unit) => world.build(sheep, "keep", { x: 12, y: 12 }, 1);
+
+const bitesFor = (
+  build: (world: World, sheep: Unit) => Piece | null,
+  change: Partial<Unit> = {},
+) => {
+  const { sheep, wolf, world } = yard();
+  Object.assign(sheep, { gold: 999, x: 12.5, y: 13 });
+  build(world, sheep);
+  Object.assign(sheep, { x: 4, y: 4 });
+  Object.assign(wolf, { x: 17.2, y: 13, ...change });
+  let bites = 0;
+
+  for (let now = HUNT; world.pieces.size > 0 && bites < 20; now += 1) {
+    Object.assign(wolf, { biteAt: 0, dazedUntil: now, shoveAt: Infinity });
+    assert.ok(world.bite(wolf, Math.PI, now));
+    world.step(now + BITE_WINDUP + 0.01, 0);
+    bites += 1;
+  }
+
+  return bites;
+};
+
+describe("how many bites a building takes", () => {
+  it("is one to four for every kind", () => {
+    for (const kind of PIECE_KINDS) {
+      assert.ok([1, 2, 3, 4].includes(PIECES[kind].hp), kind);
+      const x = 16 - PIECES[kind].size;
+      const bites = bitesFor((world, sheep) => world.build(sheep, kind, { x, y: 12 }, 1));
+      assert.equal(bites, PIECES[kind].hp, kind);
+    }
+  });
+
+  it("is one more for each layer, never over four", () => {
+    for (const kind of ["hollow", "stone"] as const) {
+      for (const tier of [1, 2, 3]) {
+        const bites = bitesFor((world, sheep) => {
+          const wall = world.build(sheep, kind, { x: 14, y: 12 }, 1);
+
+          for (let i = 1; i < tier; i += 1) {
+            world.build(sheep, kind, { x: 14, y: 12 }, 1 + i, wall);
+          }
+
+          return wall;
+        });
+
+        assert.equal(bites, PIECES[kind].hp + tier - 1);
+        assert.ok(bites <= 4);
+      }
+    }
+  });
+
+  it("halves with fangs", () => {
+    assert.equal(bitesFor(keep, { fangs: 1 }), 2);
   });
 });
 
@@ -257,15 +333,30 @@ describe("sight", () => {
     assert.equal(spots([15]), false);
   });
 
-  it("does not reach into the leaves between two trees, except from close by", () => {
+  it("does not reach into a bush, except from close by", () => {
     const { sheep, wolf, world } = yard();
-    world.field.tiles[at(12, 11)] = TILE.tree;
-    world.field.tiles[at(12, 13)] = TILE.tree;
+    world.field.brush[at(12, 12)] = 1;
     const seen = () => sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT);
     Object.assign(wolf, { x: 17.5, y: 12.5 });
     assert.equal(seen(), false);
     Object.assign(wolf, { x: 15, y: 12.5 });
     assert.equal(seen(), true);
+  });
+
+  it("shows whoever stands between two trees, and whoever builds over the bush", () => {
+    const { sheep, wolf, world } = yard();
+    world.field.tiles[at(12, 11)] = TILE.tree;
+    world.field.tiles[at(12, 13)] = TILE.tree;
+    Object.assign(wolf, { x: 17.5, y: 12.5 });
+    const seen = () => sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT);
+    assert.equal(seen(), true);
+    world.field.brush[at(12, 12)] = 1;
+    assert.equal(seen(), false);
+    world.field.brush[at(14, 12)] = 1;
+    const wall = world.build(sheep, "hollow", { x: 14, y: 12 }, 1);
+    assert.ok(wall && !world.bushAt(14, 12));
+    world.unsetPiece(wall.id);
+    assert.ok(world.bushAt(14, 12));
   });
 });
 
@@ -292,6 +383,18 @@ describe("hills", () => {
     Object.assign(wolf, { x: 33, y: 25 });
     assert.equal(sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT), false);
     assert.equal(sees(world, eyesOf(world, "sheep", HUNT), "sheep", wolf, HUNT), true);
+  });
+
+  it("shows a ramp from its foot but not who stands at the top of it", () => {
+    const { sheep, wolf, world } = hill();
+    const seen = () => sees(world, eyesOf(world, "wolf", HUNT), "wolf", sheep, HUNT);
+    Object.assign(wolf, { x: 13, y: 25 });
+    Object.assign(sheep, { x: 18, y: 25 });
+    assert.equal(seen(), true);
+    Object.assign(sheep, { x: 21, y: 25 });
+    assert.equal(seen(), false);
+    Object.assign(wolf, { x: 19.5, y: 25 });
+    assert.equal(seen(), true);
   });
 
   it("is walked up by the ramp and not by the cliff", () => {
@@ -397,10 +500,45 @@ describe("stacks", () => {
     assert.equal(world.refusal(sheep, "spikes", { x: 14, y: 12 }, 3, wall), "blocked");
   });
 
-  it("allows one ultimate each", () => {
+  it("limits what a sheep builds by nothing but acorns and ground", () => {
     const { sheep, world } = yard();
-    assert.ok(world.build(sheep, "bell", { x: 14, y: 12 }, 1));
-    assert.equal(world.refusal(sheep, "bell", { x: 9, y: 12 }, 2), "one only");
+    sheep.gold = 9999;
+    let now = 1;
+
+    for (const kind of ["stone", "clover", "bell", "burrow"] as const) {
+      for (let i = 0; i < 90; i += 1) {
+        const spot = { x: 2 + (i % 10) * 2, y: 2 + Math.floor(i / 10) * 2 };
+        Object.assign(sheep, { x: spot.x + 1, y: spot.y + 3 });
+        assert.ok(world.build(sheep, kind, spot, now), `${kind} ${i}`);
+        now += 1;
+      }
+
+      assert.equal(world.pieces.size, 90);
+
+      for (const id of world.pieces.keys()) {
+        world.unsetPiece(id);
+      }
+    }
+  });
+
+  it("leads through every burrow a sheep dug, one after another", () => {
+    const { sheep, world } = yard();
+
+    for (const [i, x] of [10, 20, 30].entries()) {
+      Object.assign(sheep, { x: x - 1, y: 12 });
+      assert.ok(world.build(sheep, "burrow", { x, y: 11 }, i + 1));
+    }
+
+    const stops = [20, 30, 10].map((_, i) => {
+      const now = 10 + i * 10;
+      const from = [10, 20, 30][i] ?? 0;
+      Object.assign(sheep, { tunnelled: false, x: from + 0.9, y: 12 });
+      world.walk(sheep, 1, 0, 0.01, now);
+
+      return Math.floor(sheep.x);
+    });
+
+    assert.deepEqual(stops, [21, 31, 11]);
   });
 
   it("takes back the last thing done, for half its price", () => {

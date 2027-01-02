@@ -1,7 +1,7 @@
 export const GRID = 64;
 export const SEATS = 9;
 export const WOLVES = 3;
-export const ROOM_ID = "flockfort-v1";
+export const ROOM_ID = "flockfort-v2";
 export const LOBBY = "flockfort";
 export const FALLBACK_MS = 3500;
 
@@ -27,16 +27,17 @@ export const BRACE_RADIUS = 6;
 
 export const BUILD_REACH = 5;
 export const BUILD_GAP = 0.12;
-export const MAX_PIECES = 70;
 
 export const BITE_REACH = 1.35;
 export const BITE_GAP = 0.5;
-export const BITE_WINDUP = 0.25;
-export const BITE_DAMAGE = 31;
+export const BITE_WINDUP = 0.14;
 
-export const TREE_HP = 90;
+/** How much further off a sheep may be when the teeth close than when the bite began. */
+export const BITE_SLACK = 1.1;
+
+/** How many bites fell a tree. */
+export const TREE_HP = 3;
 export const REGROW = 30;
-export const MAX_CLOVERS = 5;
 
 export const RESCUE_REACH = 1.15;
 
@@ -138,6 +139,7 @@ export type PieceRole = "wall" | "topper" | "block" | "ultimate";
 export interface PieceSpec {
   size: number;
   cost: number;
+  /** How many bites it takes, one to four. Each layer of a wall adds one. */
   hp: number;
   label: string;
   /** Its label where there is little room. */
@@ -153,7 +155,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 34,
     hint: "mends the fort and dazes wolves with every toll",
-    hp: 260,
+    hp: 4,
     label: "Bell tower",
     short: "Bell",
     role: "ultimate",
@@ -163,7 +165,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "blows further",
     cost: 9,
     hint: "blows wolves back and slows them",
-    hp: 90,
+    hp: 2,
     label: "Bellows",
     role: "topper",
     size: 2,
@@ -171,8 +173,8 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
   burrow: {
     combo: "",
     cost: 9,
-    hint: "dig two: sheep pop from one to the other",
-    hp: 110,
+    hint: "dig two or more: sheep pop from one to the next",
+    hp: 2,
     label: "Burrow",
     role: "block",
     size: 2,
@@ -181,7 +183,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "grows half as many again",
     cost: 11,
     hint: "grows acorns",
-    hp: 40,
+    hp: 1,
     label: "Clover",
     role: "topper",
     size: 2,
@@ -190,7 +192,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 30,
     hint: "zaps up to three wolves, twice as long if they are slowed",
-    hp: 220,
+    hp: 3,
     label: "Storm coil",
     short: "Coil",
     role: "ultimate",
@@ -200,7 +202,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 1,
     hint: "a wall that pays you back when it breaks",
-    hp: 98,
+    hp: 1,
     label: "Crate",
     role: "wall",
     size: 2,
@@ -209,7 +211,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "bursts and dazes the whole pack",
     cost: 5,
     hint: "a straw sheep that dazes who bites it",
-    hp: 20,
+    hp: 1,
     label: "Decoy",
     role: "topper",
     size: 2,
@@ -218,7 +220,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 1,
     hint: "a wall that grows back",
-    hp: 95,
+    hp: 1,
     label: "Hedge",
     role: "wall",
     size: 2,
@@ -227,7 +229,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "bees fly further",
     cost: 13,
     hint: "its bees chase and slow wolves",
-    hp: 90,
+    hp: 2,
     label: "Hive",
     role: "topper",
     size: 2,
@@ -236,7 +238,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 3,
     hint: "only sheep squeeze through; teeth reach inside",
-    hp: 72,
+    hp: 1,
     label: "Hollow",
     role: "wall",
     size: 2,
@@ -245,7 +247,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 14,
     hint: "a castle: sheep on its roof are safe until it falls",
-    hp: 950,
+    hp: 4,
     label: "Keep",
     role: "block",
     size: 4,
@@ -254,7 +256,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "sees over trees and up hills",
     cost: 6,
     hint: "sees far, spots cloaks",
-    hp: 50,
+    hp: 1,
     label: "Lantern",
     role: "topper",
     size: 1,
@@ -263,7 +265,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 36,
     hint: "wolves outside its mist can't see in",
-    hp: 170,
+    hp: 3,
     label: "Mist pot",
     short: "Mist",
     role: "ultimate",
@@ -273,7 +275,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 36,
     hint: "mends what is near and hides sheep under its leaves",
-    hp: 300,
+    hp: 4,
     label: "Great oak",
     short: "Oak",
     role: "ultimate",
@@ -283,7 +285,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "throws wolves back too",
     cost: 5,
     hint: "dazes a wolf that touches it",
-    hp: 80,
+    hp: 2,
     label: "Spikes",
     role: "topper",
     size: 2,
@@ -292,7 +294,7 @@ export const PIECES: Record<PieceKind, PieceSpec> = {
     combo: "",
     cost: 1,
     hint: "the toughest wall",
-    hp: 114,
+    hp: 2,
     label: "Stone",
     role: "wall",
     size: 2,
@@ -303,13 +305,6 @@ export const TIERS = 3;
 
 /** What the second and third layer of a wall cost. */
 export const RAISE_COST = [0, 3, 8] as const;
-
-/** What the first layer's health counts for at each height, and what the height adds by itself. */
-export const TIER_HP = [
-  [1, 0],
-  [1.6, 160],
-  [3, 420],
-] as const;
 
 export const WARES = ["fangs", "frenzy", "paws", "watch"] as const;
 
@@ -323,7 +318,7 @@ export interface WareSpec {
 }
 
 export const WARE_SPECS: Record<Ware, WareSpec> = {
-  fangs: { cost: 14, hint: "bites hit harder", label: "Fangs", max: 6 },
+  fangs: { cost: 45, hint: "each bite on a building counts as two", label: "Fangs", max: 1 },
   frenzy: { cost: 14, hint: "bites come faster", label: "Frenzy", max: 5 },
   paws: { cost: 18, hint: "run faster", label: "Paws", max: 4 },
   watch: { cost: 8, hint: "a stone that watches this spot", label: "Watch", max: 0 },
