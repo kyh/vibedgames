@@ -1,8 +1,8 @@
 # @repo/media
 
 Cloudflare Worker + Containers that run hosted recipes: the cloud side of
-`vg blender`, `vg asset <recipe> --where cloud`, `vg playtest run --where cloud`,
-and the `blender_*`, `asset_*` and `playtest_*` MCP tools.
+`vg blender`, `vg model <recipe> --where cloud`, `vg asset <recipe> --where cloud`, `vg playtest run --where cloud`,
+and the `blender_*`, `model_*`, `asset_*` and `playtest_*` MCP tools.
 
 The same recipe code (`@repo/recipes`) runs on the user's machine when the tools
 are installed. This Worker is the fallback for everyone else, including chat

@@ -220,10 +220,10 @@ describe("optimizeGlb", () => {
     );
   });
 
-  test("refuses height and size together", async () => {
+  test("refuses a height and a length together", async () => {
     await assert.rejects(
       optimizeGlb(await model(), { ...OPTIMIZE_DEFAULTS, height_meters: 1, length_meters: 1 }),
-      /height or size/u,
+      /height_meters or length_meters/u,
     );
   });
 

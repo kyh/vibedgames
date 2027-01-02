@@ -5,6 +5,7 @@ import type { JsonValue } from "@repo/contract/json";
 import { creditEntry, generation } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call, ORPCError } from "@orpc/server";
+import { z } from "zod";
 
 import { createAuth } from "../identity/auth.ts";
 import { eq } from "@repo/db";
@@ -865,6 +866,30 @@ describe("generate assets", () => {
         "https://media.example/back.png",
       ],
     });
+  });
+
+  test("sends music and video lengths in the units each model reads", async () => {
+    await stubFal();
+    routes = { ...routes, other: json(200, { request_id: "request-1", status: "IN_QUEUE" }) };
+    const context = contextAs("user");
+    const prompt = "a calm harbour";
+
+    await call(
+      generateRouter.music,
+      { duration_seconds: 12.5, prompt, wait_seconds: 0 },
+      { context },
+    );
+    await call(generateRouter.video, { duration_seconds: 8, prompt, wait_seconds: 0 }, { context });
+
+    const lengths = upstream.requests
+      .filter((request) => targetOf(request.url).hostname === "queue.upstream")
+      .map(({ body }) =>
+        z
+          .object({ duration: z.string().optional(), music_length_ms: z.number().optional() })
+          .parse(JSON.parse(body)),
+      );
+
+    assert.deepStrictEqual(lengths, [{ music_length_ms: 12_500 }, { duration: "8" }]);
   });
 
   test("models a front and a back without a side on the model that takes any views", async () => {

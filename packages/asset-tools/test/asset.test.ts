@@ -7,8 +7,6 @@ import { test } from "node:test";
 
 import { getAll, getFlag, getString, parseArgs } from "../src/args.ts";
 import { must } from "./must.ts";
-import { isJsonObject } from "../src/asset/json.ts";
-import type { JsonValue } from "../src/asset/json.ts";
 import { checkManifest, MANIFEST_CANDIDATES } from "../src/asset/manifest.ts";
 import { parseFrame, prettyPath, toPythonJson, walkFiles } from "../src/asset/paths.ts";
 import { analyzeBaseline, probeSheet } from "../src/asset/sheet.ts";
@@ -18,22 +16,6 @@ import { frameGeometry, runQc } from "../src/sprite/qc.ts";
 import { roundHalfToEven } from "../src/pymath.ts";
 
 const workspace = () => mkdtempSync(path.join(tmpdir(), "vg-asset-"));
-
-const asTable = (value: JsonValue | undefined) => {
-  if (!isJsonObject(value)) {
-    throw new Error(`expected a table, got ${JSON.stringify(value)}`);
-  }
-
-  return value;
-};
-
-const asList = (value: JsonValue | undefined) => {
-  if (!Array.isArray(value)) {
-    throw new TypeError(`expected a list, got ${JSON.stringify(value)}`);
-  }
-
-  return value;
-};
 
 const buildSheet = (
   file: string,

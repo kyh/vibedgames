@@ -635,7 +635,6 @@ export const renderThreejsInput = z.object({
 
 const PLAIN_NAME = /^(?!\.{1,2}$)[\w.-]{1,128}$/u;
 
-/** The internal `tool` recipe's job: the `vg asset` tool to run, its arguments, and the files they name. */
 const toolInput = z
   .object({
     archive_url: mediaUrl("A .tar of files, unpacked at the root of the run folder").optional(),
@@ -654,7 +653,7 @@ const toolInput = z
     wait_seconds: waitSeconds,
   })
   .refine((input) => input.input_names.length === input.input_urls.length, {
-    message: "Give one input_names entry per input_urls entry.",
+    error: "Give one input_names entry per input_urls entry.",
     path: ["input_names"],
   });
 

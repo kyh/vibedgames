@@ -123,7 +123,7 @@ const chromaCleanInput = z
       .describe("`despill`: remove spill everywhere, not only at the edge"),
   })
   .refine((input) => input.mode !== "key" || input.image_urls.length === 1, {
-    message: "`key` takes one image.",
+    error: "`key` takes one image.",
     path: ["image_urls"],
   });
 
@@ -220,7 +220,7 @@ const pixelSnapperInput = z
     wait_seconds: waitSeconds,
   })
   .refine((input) => (input.cols === undefined) === (input.rows === undefined), {
-    message: "`cols` and `rows` go together.",
+    error: "`cols` and `rows` go together.",
     path: ["cols"],
   });
 
@@ -281,7 +281,7 @@ const sliceSpritesheetInput = z
     wait_seconds: waitSeconds,
   })
   .refine((input) => (input.patch_url === undefined) === (input.patch_frames === undefined), {
-    message: "`patch_url` and `patch_frames` go together.",
+    error: "`patch_url` and `patch_frames` go together.",
     path: ["patch_url"],
   });
 
@@ -320,7 +320,7 @@ const spritePresetsInput = z
     wait_seconds: waitSeconds,
   })
   .refine((input) => input.coerce_frames === undefined || input.action !== undefined, {
-    message: "`coerce_frames` needs `action`.",
+    error: "`coerce_frames` needs `action`.",
     path: ["coerce_frames"],
   });
 
@@ -388,11 +388,11 @@ const spritePromptInput = z
   .refine(
     (input) =>
       input.mode === "anchor" || (input.action !== undefined && input.frames !== undefined),
-    { message: "`pose-board` and `repair` need `action` and `frames`.", path: ["action"] },
+    { error: "`pose-board` and `repair` need `action` and `frames`.", path: ["action"] },
   )
   .refine(
     (input) => input.mode !== "repair" || (input.frame !== undefined && input.wrong !== undefined),
-    { message: "`repair` needs `frame` and `wrong`.", path: ["frame"] },
+    { error: "`repair` needs `frame` and `wrong`.", path: ["frame"] },
   );
 
 /** What each tool does and takes. Its fields are the command's flags; files come in as URLs. */
@@ -459,7 +459,7 @@ export const IMAGE_TOOLS = {
   },
   "slice-spritesheet": {
     description:
-      "Turns a generated pose board (generate image with a sprite-prompt `pose-board` prompt) into clean, aligned, keyed animation frames, pixel-snapped and quality-checked. Returns the frames, a packed sheet with its JSON, a review GIF, and character.json on a character's first action: give it to the next ones as `character_url`.",
+      "Turns a generated pose board (generate image with a sprite-prompt `pose-board` prompt) into clean, aligned, keyed animation frames, pixel-snapped and quality-checked. Returns the packed sheet with its JSON, the frames in `out__runtime__…`, a review GIF, and character.json on a character's first action: give it to the next ones as `character_url`.",
     input: sliceSpritesheetInput,
     title: "Cut a pose board into frames",
   },

@@ -394,6 +394,7 @@ export const recipeStatusCommand = defineCommand({
   },
   run: async ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, recipeStatusArgs);
+
     const job = await waitForJob(
       createClient(),
       args.job_id,

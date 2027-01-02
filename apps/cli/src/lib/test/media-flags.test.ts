@@ -32,12 +32,21 @@ test("offers one flag per typed field, not the model's catch-all or the wait", (
 test("coerces each flag to its field's type", async () => {
   const input = await readMediaInput(
     videoInput.shape,
-    ["--prompt", "42", "--duration", "5", "--generate-audio", "false", "--options", '{"seed":1}'],
+    [
+      "--prompt",
+      "42",
+      "--duration-seconds",
+      "5",
+      "--generate-audio",
+      "false",
+      "--options",
+      '{"seed":1}',
+    ],
     noUpload,
   );
 
   assert.deepEqual(input, {
-    duration: "5",
+    duration_seconds: 5,
     generate_audio: false,
     options: { seed: 1 },
     prompt: "42",

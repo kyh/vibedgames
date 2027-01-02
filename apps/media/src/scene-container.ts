@@ -61,7 +61,6 @@ export const INTERRUPTED =
 
 const callKey = (jobId: string) => `call:${jobId}`;
 
-/** Why a call has no outcome: its job was cancelled. */
 const CANCELLED = "Cancelled.";
 
 const SETTLE_WAIT_MS = 60_000;

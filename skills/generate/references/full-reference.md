@@ -134,7 +134,7 @@ vg job status fal-ai/veo3.1 <request_id> --download ./out/ # implies --result
 | ----------------------- | ----------------------------------------------------- |
 | `--result`              | Fetch the completed result                            |
 | `--logs`                | Show logs verbosely                                   |
-| `--cancel`              | Cancel the queued job                                 |
+| `--cancel`              | Cancel a queued or running job                        |
 | `--download [template]` | Same template syntax as on `run`. Implies `--result`. |
 
 ## upload: file to hosted CDN

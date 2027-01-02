@@ -17,7 +17,7 @@ An asset index (manifest) is the single source of truth for game art — central
 
 Conventions that worked:
 
-- Prefer a **native** manifest format (Lua table for Love2D) but keep it **JSON-shaped** for export.
+- Write the manifest as **JSON**, `assets_index.json`: any web game loads it. A Lua project (Love2D) can keep a Lua table of the same shape.
 - Categorize by **how the asset is used**, not by size.
 - Pick a **tile size** first for tilesets, then derive `columns/rows`.
 - Treat sprite sheets as **sparse**: store **non-empty** `{col,row}` frames (alpha-based), don't assume a full grid.
@@ -110,7 +110,7 @@ Sparse also means **padding cells inside a row**: a non-square pack lays clips o
 2. **Probe sheets** — `vg asset inspect-image <sheet> --frame WxH` for the cells with art and faulty frames.
 3. **Categorize** — background / tileset / static image / spritesheet.
 4. **Define animations** — frame sequences + fps for spritesheets.
-5. **Write manifest** — JSON (or Lua for Love2D).
+5. **Write manifest** — `assets_index.json`.
 6. **Validate** — `vg asset manifest-check` for manifest ↔ disk sync.
 
 ## Animation normalization
@@ -135,25 +135,17 @@ Verify every PNG on disk appears in the manifest and vice versa.
 
 `missing` is art on disk the manifest never declares (it will never load);
 `extra` is art the manifest promises that nobody shipped (it 404s at runtime).
-Relative paths resolve through `meta.root`, in both Lua and JSON manifests.
+Relative paths resolve through `meta.root`, in both JSON and Lua manifests.
 
 ```bash
 vg asset manifest-check
-vg asset manifest-check --manifest path/to/assets_index.lua --root assets
+vg asset manifest-check --manifest path/to/assets_index.json --root assets
 vg asset manifest-check --json tmp/coverage.json
 vg asset manifest-check --strict   # exit 1 on any mismatch
 ```
 
 Pass `--strict` from a script or CI: without it the command reports the
 mismatch and still exits 0, which reads as a pass.
-
-### Manifest export (`vg asset manifest-export-json`)
-
-Export `assets_index.lua` (Love2D-style) to a portable `assets_index.json`. By default it folds `meta.root` into every `path`, rewrites them relative to `--out`'s folder, and sets `meta.root` to `"."` — so the JSON works from wherever it lands. Write it next to the assets it describes if you want the result copyable/zippable; exporting to a `tmp/` sibling gives correct-but-`../`-prefixed paths. `--keep-paths` leaves the manifest's own paths and root untouched.
-
-```bash
-vg asset manifest-export-json --manifest path/to/assets_index.lua --out path/to/assets_index.json
-```
 
 ### Image and sheet report (`vg asset inspect-image`)
 

@@ -4,14 +4,19 @@
 
 - **Breaking:** every flag takes dashes, as commands do: `--model_url` is `--model-url`, `--image_urls` is `--image-urls`. The old spelling is refused with the new one named. MCP tools keep underscores (`model_url`)
 - **Breaking:** every JSON field takes underscores: `vg games browse --json` has `play_url` and `cover_url`, `vg fork --json` has `forked_from`, and `vg report issue --json` has `issue_url`. The API's fields changed too, so `vg deploy`, `vg credits` and local file uploads need this version
-- the API's Blender calls are under `blender`, named for their commands: `vg blender rig` is `blender.rig`. Cloud Blender and the cloud fallback of `vg blender` need this version
+- **Breaking:** `vg model` holds every one-step job on a model file. From `vg blender`: `rig`, `add-animations`, `bake`, `decimate`, `measure` and `project-texture`. From `vg asset`: `inspect-model` is `vg model inspect`, `optimize` is `vg model optimize` and `texture-compress` is `vg model compress-textures`. `vg blender render --model-url` is `vg model render`, and `vg blender export --model-url` is `vg model convert`. `vg blender` keeps live scenes, and `vg asset` keeps sprites, images, audio and video
+- **Breaking:** one name per idea: `vg model optimize` takes `--height-meters`, `--length-meters`, `--turn-degrees` and `--triangles` (were `--height`, `--size`, `--yaw-degrees` and `--target-triangles`), `vg generate 3d` takes `--triangles` (was `--target_polycount`), `vg generate music` and `video` take `--duration-seconds`, and a picture's pixels are always `--size`
+- **Breaking:** `vg asset render-model` is `vg asset render-threejs`, and `vg asset manifest-export-json` is gone. `manifest-check` looks for `assets_index.json` before a Lua manifest
+- `vg job status <job_id> --cancel` stops a Blender, model, asset or playtest job. It bills only the time the job ran
+- the sprite and image commands always run on this machine, where they need nothing installed: `--where cloud` is gone from them. Their MCP tools take a typed field for each setting in place of `args`
+- the API's calls are named for their commands: `vg model rig` is `model.rig` and `vg blender preview` is `blender.preview`. Cloud runs need this version
 - **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays
 - `vg playtest run --out shot.png` saves a picture of the game as play starts
 - `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's, and each decision waits for a slow page to draw before the next
 - `vg playtest run` stops without a verdict, exit 2, when a game draws under two frames a second: heavy 3D needs a computer with a graphics card
-- `vg blender project-texture` shades cloth on the model's own folds instead of painting a second set beside them, and keeps a side picture's marks off the cheeks
-- `vg blender project-texture` lets the front picture alone paint what it sees well, so a pocket or a stain no longer shows twice, and keeps curls and nostrils off a face with a moustache
-- `vg blender parts` adds flared hats, rimmed buttons and long locks of hair, and `vg blender measure --fit` moves a hat only as a whole
+- `vg model project-texture` shades cloth on the model's own folds instead of painting a second set beside them, and keeps a side picture's marks off the cheeks
+- `vg model project-texture` lets the front picture alone paint what it sees well, so a pocket or a stain no longer shows twice, and keeps curls and nostrils off a face with a moustache
+- `vg blender parts` adds flared hats, rimmed buttons and long locks of hair, and `vg model measure --fit` moves a hat only as a whole
 
 ## 0.18.0 — 2027-01-02
 

@@ -12,8 +12,7 @@ interface Flags {
   readonly [field: string]: FlagValue;
 }
 
-/** The fields that are on by default: the command has a `--no-…` flag for each. */
-const ON_BY_DEFAULT = new Set(["decontam", "pixel_snap", "upscale"]);
+const TURNED_OFF_BY_NO_FLAG = new Set(["decontam", "pixel_snap", "upscale"]);
 
 const flagOf = (field: string, value: FlagValue) => {
   const name = field.replaceAll("_", "-");
@@ -23,24 +22,22 @@ const flagOf = (field: string, value: FlagValue) => {
   }
 
   if (value === true) {
-    return ON_BY_DEFAULT.has(field) ? [] : [`--${name}`];
+    return TURNED_OFF_BY_NO_FLAG.has(field) ? [] : [`--${name}`];
   }
 
   if (value === false) {
-    return ON_BY_DEFAULT.has(field) ? [`--no-${name}`] : [];
+    return TURNED_OFF_BY_NO_FLAG.has(field) ? [`--no-${name}`] : [];
   }
 
   return [`--${name}=${String(value)}`];
 };
 
-/** A command's flags for these fields: the same names with dashes, a list joined with commas. */
 const flagsOf = (flags: Flags) =>
   Object.entries(flags).flatMap(([field, value]) => flagOf(field, value));
 
 interface ToolRun {
   archive_url?: string;
   args: readonly string[];
-  /** Each input file's URL, by the name the arguments give it. */
   files?: Readonly<Record<string, string | undefined>>;
   wait_seconds: number;
 }
@@ -60,7 +57,6 @@ const runTool = async (context: ORPCContext, tool: ImageToolName, run: ToolRun) 
   });
 };
 
-/** `frame-01.png`, `frame-02.png`… in the order given: the names the folder commands look for. */
 const asFrames = (urls: readonly string[]) =>
   Object.fromEntries(
     urls.map((url, index) => [`frame-${String(index + 1).padStart(2, "0")}.png`, url]),

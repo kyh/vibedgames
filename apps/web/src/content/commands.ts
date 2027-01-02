@@ -24,6 +24,30 @@ export const commandGroups: TableGroup[] = [
     ],
   },
   {
+    title: "3D models",
+    rows: [
+      ["`vg model inspect`", "Report a GLB's triangles, size, textures, skeleton and clips"],
+      [
+        "`vg model optimize`",
+        "Fix a GLB's scale, facing and pivot, cut its triangles and compress it",
+      ],
+      ["`vg model decimate`", "Make a much lighter copy that keeps the look"],
+      ["`vg model compress-textures`", "Resize and recompress a GLB's textures"],
+      ["`vg model convert`", "Convert an FBX or OBJ to GLB"],
+      ["`vg model render`", "Render a model file as an image or a turntable video"],
+      ["`vg model measure`", "Lay a grid in metres over pictures, or check a model against them"],
+      ["`vg model bake`", "Bake a detailed model's maps onto a game-ready one"],
+      ["`vg model project-texture`", "Paint pictures back onto a model"],
+      ["`vg model rig`", "Give a character a skeleton and animate it"],
+      ["`vg model add-animations`", "Add animations to a rigged character"],
+      ["`vg asset render-threejs`", "Take review pictures of a three.js model written as code"],
+      [
+        "`vg asset rebuild-object`",
+        "Rebuild an object from a picture as three.js code, one step at a time",
+      ],
+    ],
+  },
+  {
     title: "Blender",
     rows: [
       ["`vg blender session`", "Create, list, resume, fork, restore or delete a scene"],
@@ -32,31 +56,9 @@ export const commandGroups: TableGroup[] = [
       ["`vg blender preview`", "Take pictures of the scene from several angles"],
       ["`vg blender search-assets`", "Search Poly Haven for models, textures and HDRIs"],
       ["`vg blender import-asset`", "Bring in a model, an image or a Poly Haven asset"],
-      ["`vg blender render`", "Render a scene or a model file as an image or a turntable video"],
-      ["`vg blender export`", "Export the scene, or convert an FBX or OBJ to GLB"],
-      ["`vg model measure`", "Lay a grid in metres over pictures, or check a model against them"],
+      ["`vg blender render`", "Render the scene through its camera as an image or a video"],
+      ["`vg blender export`", "Export the scene or chosen objects as a model file"],
       ["`vg blender parts`", "Write the helpers that build a model from measured parts"],
-      ["`vg model decimate`", "Make a lighter copy that keeps the look"],
-      ["`vg model bake`", "Bake a detailed model's maps onto a game-ready one"],
-      ["`vg model project-texture`", "Paint pictures back onto a model"],
-      ["`vg model rig`", "Give a character a skeleton and animate it"],
-      ["`vg model add-animations`", "Add animations to a rigged character"],
-    ],
-  },
-  {
-    title: "3D models",
-    rows: [
-      ["`vg model inspect`", "Report a GLB's triangles, size, textures, skeleton and clips"],
-      [
-        "`vg model optimize`",
-        "Fix a GLB's scale, facing and pivot, cut its triangles and compress it",
-      ],
-      ["`vg model compress-textures`", "Resize and recompress a GLB's textures"],
-      ["`vg asset render-threejs`", "Take review pictures of a three.js model written as code"],
-      [
-        "`vg asset rebuild-object`",
-        "Rebuild an object from a picture as three.js code, one step at a time",
-      ],
     ],
   },
   {
@@ -94,7 +96,6 @@ export const commandGroups: TableGroup[] = [
       ["`vg asset compare-reference`", "Put a reference and a capture side by side"],
       ["`vg asset inspect-aseprite`", "Read an Aseprite file as JSON"],
       ["`vg asset manifest-check`", "Check an asset manifest against the files on disk"],
-      ["`vg asset manifest-export-json`", "Convert a Lua asset manifest to JSON"],
       ["`vg asset tilemap-editor`", "Edit a tilemap in the browser"],
     ],
   },

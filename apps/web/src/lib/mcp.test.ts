@@ -564,19 +564,22 @@ describe("mcp endpoint", () => {
 
     for (const name of ["blender_render", "blender_export"]) {
       const input = fields(name);
-      assert.ok("session_id" in input && "model_url" in input);
+      assert.ok("session_id" in input && !("model_url" in input));
+    }
+
+    for (const name of ["model_render", "model_convert"]) {
+      const input = fields(name);
+      assert.ok("model_url" in input && !("session_id" in input));
     }
 
     const status = fields("job_status");
     assert.ok("job_id" in status && "endpoint_id" in status && "request_id" in status);
   });
 
-  test("rejects mixed sources and conflicting job ids before submitting work", async () => {
-    const mixed = { session_id: crypto.randomUUID(), model_url: "https://example.com/mesh.glb" };
-
+  test("rejects settings that don't go together and conflicting job ids before submitting work", async () => {
     const cases = [
-      ["blender_render", mixed],
-      ["blender_export", mixed],
+      ["asset_scale_image", { image_url: "https://example.com/a.png", factor: 2, size: "8x8" }],
+      ["asset_sprite_prompt", { direction: "e", mode: "repair" }],
       [
         "job_status",
         { job_id: "rcp_blender_12345678", request_id: "request", endpoint_id: "fal-ai/test" },
