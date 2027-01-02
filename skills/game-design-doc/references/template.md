@@ -251,7 +251,8 @@ A good default order:
    `playtest`. If it has to be judged on a phone, say how it gets there: the local
    network, or a test address, which is public and needs the person's yes.
    Its Proof has three passes that weigh the same:
-   - dull play that ignores the board or the threat doesn't win as well as good play;
+   - dull play doesn't win as well as good play, neither when it ignores the board or the
+     threat, nor when it makes the good choices and only holds the key and waits;
    - a fresh agent who has read nothing plays it, as the cold player of `game-review`,
      and knows within 30 seconds what the goal is and what the main action does;
    - that agent would go again, because the action itself feels good.
