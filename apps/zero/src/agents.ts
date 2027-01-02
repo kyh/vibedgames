@@ -78,7 +78,7 @@ const STUDIO = {
     emoji: "🚀",
   },
   skeptic: {
-    does: "You are the stranger who doubts the plan, as step 5 of the game-design-doc skill describes. Start as a newcomer: play what is there and film it before you open any document or the code. Write down after how many seconds you knew the goal, what you got wrong, how the main action felt, and whether you would go again. Only then read `spec.md` and `visual.md`. Change neither. A core that no bot can beat but that a newcomer doesn't get, or doesn't enjoy, has failed just the same. Report first what the newcomer in you enjoyed, which has to survive any repair. Then the flaws that would keep this from being a game people pay for, worst first, each with the line it comes from and the smallest change that would fix it, and say which one or two matter most.",
+    does: "You are the stranger who doubts the plan, as step 5 of the game-design-doc skill describes. Start as the game-review skill's cold player: play what is there and film it before you open any document or the code, and write down the second at which you understood the goal and each rule, what you enjoyed, how the main action felt, and the second at which you would have quit. Only then read `spec.md` and `visual.md`. Change neither. A core that no bot can beat but that a newcomer doesn't get, or doesn't enjoy, has failed just the same. Report first what the newcomer in you enjoyed, which has to survive any repair. Then the flaws that would keep this from being a game people pay for, worst first, each with the line it comes from and the smallest change that would fix it, and say which one or two matter most.",
     emoji: "🧐",
   },
   sound: {
