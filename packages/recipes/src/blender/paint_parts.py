@@ -64,6 +64,7 @@ CREASE = 0.15  # how dark a modelled crease is painted
 BARE = 0.2  # how far skin in light and shade lies from its usual colour
 HALO = 5  # how far around a drawn button its shadow darkens the cloth, in picture pixels
 CLEARLY = 0.006  # how much better the outlines must agree for a picture to be laid anew
+WOVEN = 0.1  # how well a picture has to see cloth to give its weave
 FACE_OFF = 20  # how far a face may lie above or below the drawn one, in picture pixels
 
 
@@ -389,6 +390,39 @@ class Tone:
             rest = left[:, 0] > 0
             left, bare = left[rest], bare[rest]
         return out
+
+
+def weave(shown, colour, bare, tall):
+    """The fine detail of painted spots for the bare ones: each takes what lies as far beyond the
+    nearest edge of its bare patch as it lies within."""
+    fine = colour - Tone(shown, colour, np.ones(len(shown)), 0.004 * tall)(shown)
+    usual = 1.5 * np.sqrt(np.median((fine**2).sum(1))) + 1e-6  # a stain is not lent
+    fine *= np.minimum(1, usual / np.maximum(np.linalg.norm(fine, axis=1), 1e-9))[:, None]
+    cells = np.floor(bare / (0.003 * tall)).astype(int)
+    _, one, cell = np.unique(cells, axis=0, return_index=True, return_inverse=True)
+    some = shown[:: 1 + len(shown) // 60000]
+    tree = KDTree(len(some))
+    for i, at in enumerate(some):
+        tree.insert(at, i)
+    tree.balance()
+    there = 2 * np.array([tree.find(at)[0] for at in bare[one]]) - bare[one]
+    there = np.array([tree.find(at)[0] for at in there])  # back onto the surface, which curves
+    cell = cell.ravel()
+    there = there[cell] - (bare - bare[one][cell])
+    size = 0.0008 * tall
+    low = np.minimum(shown.min(0), there.min(0)) - size
+    wide = ((np.maximum(shown.max(0), there.max(0)) - low) / size).astype(int) + 3
+    keys = np.ravel_multi_index(((shown - low) / size).astype(int).T, wide)
+    order = np.argsort(keys)
+    keys, left, lent = keys[order], np.arange(len(bare)), np.zeros((len(bare), 3))
+    for near in sorted(np.ndindex(3, 3, 3), key=lambda n: np.abs(np.subtract(n, 1)).sum()):
+        spot = ((there[left] - low) / size).astype(int) + near - 1
+        ask = np.ravel_multi_index(np.clip(spot, 0, wide - 1).T, wide)
+        hit = np.minimum(np.searchsorted(keys, ask), len(keys) - 1)
+        found = keys[hit] == ask
+        lent[left[found]] = fine[order[hit[found]]]
+        left = left[~found]
+    return lent
 
 
 def face_of(objects):
@@ -759,6 +793,12 @@ for name, closer in rounds:
             here = part[box] == p
             near = spread(np.where(here, depth[box], -1e9), 10, np.maximum) - 0.03 * view.tall
             good[box] &= ~here | (depth[box] > near)
+    # What lies well in front may be drawn a little wider: right beside it the paint is its edge.
+    before = spread(np.where(have, depth, -1e9), 2 * margin, np.maximum)
+    edge = good & (depth < before - 0.03 * view.tall)
+    lost, whole_of = (np.bincount(part[at], minlength=len(parts)) for at in (edge, good))
+    edge &= (lost < 0.3 * whole_of)[part]  # a thin lock beside a face is all edge
+    good &= ~edge
     cell = (
         np.clip(up.round().astype(int), 0, mask.shape[0] - 1),
         np.clip(across.round().astype(int), 0, mask.shape[1] - 1),
@@ -889,6 +929,15 @@ for p in range(len(parts)):
     faint = tiny[mine] & (at_head[mine] | ~at_head.any())
     sure = sure * np.where(faint, 0.35, 1)[:, None]
     done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
+tall = np.ptp(place[:, 2])
+for p in range(len(parts)):
+    # Cloth that an arm hides in every picture would show as a smooth patch in the shape of that
+    # arm as soon as it lifts.
+    mine = np.nonzero((belongs == p) & ~on_face & ~tiny)[0]
+    bare, shown = mine[weight[mine] < WOVEN], mine[weight[mine] >= WOVEN]
+    if p not in checked and p != skin and min(len(bare), len(shown)) >= SMALL:
+        lent = weave(place[shown], done[shown], place[bare], tall)
+        done[bare] += lent * (1 - weight[bare] / WOVEN)[:, None]
 for p in checked:
     # The inside of a checked trouser leg would stay plain: it takes the check of its outside. What
     # an apron hides further up takes the check that shows below it, to and fro.
