@@ -184,19 +184,19 @@ style itself, use `art-style`.
    **present**, **partial**, **missing** or **not suitable**, and only then find the
    file and line that causes it.
 
-   | Area     | Ask of the frame                                                                                                   |
-   | -------- | ------------------------------------------------------------------------------------------------------------------ |
-   | Read     | Squint: is the hero the first thing you find, and the threat the second?                                           |
-   | Value    | Is there a real dark, a middle and a light, or does everything sit in one band?                                    |
-   | Light    | Can you point at where it comes from? Do lit and shaded sides differ in colour, not only brightness?               |
-   | Colour   | Is most of the frame one hue? Then walls hide walls, and anything in that hue with them. Keep it for accents.      |
-   | Contact  | Does everything that stands on the ground darken it?                                                               |
-   | Surfaces | Could you name each material with the colours removed? Is any large area one flat colour the style didn't ask for? |
-   | Depth    | Do near, middle and far separate?                                                                                  |
-   | Edges    | Does the outline of the hero and the big shapes hold at play distance, or show as boxes and facets?                |
-   | Motion   | In the recording, does anything live without the player? Does anything crawl, flicker or pop?                      |
-   | Effects  | Does each hit, pickup and landing answer, and differently by what was hit (`vfx`)?                                 |
-   | HUD      | Does it look like part of this game (`game-ui`)?                                                                   |
+   | Area     | Ask of the frame                                                                                                                             |
+   | -------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Read     | Squint: is the hero the first thing you find, and the threat the second?                                                                     |
+   | Value    | Is there a real dark, a middle and a light, or does everything sit in one band?                                                              |
+   | Light    | Can you point at where it comes from? Do lit and shaded sides differ in colour, not only brightness?                                         |
+   | Colour   | Do the walls, the floor and the background each have their own hue? Don't split one kind of thing into several: a colour reads as a meaning. |
+   | Contact  | Does everything that stands on the ground darken it?                                                                                         |
+   | Surfaces | Could you name each material with the colours removed? Is any large area one flat colour the style didn't ask for?                           |
+   | Depth    | Do near, middle and far separate?                                                                                                            |
+   | Edges    | Does the outline of the hero and the big shapes hold at play distance, or show as boxes and facets?                                          |
+   | Motion   | In the recording, does anything live without the player? Does anything crawl, flicker or pop?                                                |
+   | Effects  | Does each hit, pickup and landing answer, and differently by what was hit (`vfx`)?                                                           |
+   | HUD      | Does it look like part of this game (`game-ui`)?                                                                                             |
 
 4. **Pick at most five changes.** Put first what fills most of the screen for most of
    the play, and order the rest like this: what is broken, light and exposure, contact,
