@@ -74,10 +74,10 @@ const listCommand = defineCommand({
     const games = await listGames();
 
     const rows = games.map((g) => ({
-      bytes: g.deployment?.totalBytes ?? null,
-      cover_url: g.coverUrl,
-      deployed_at: g.deployment?.createdAt.toISOString() ?? null,
-      files: g.deployment?.fileCount ?? null,
+      bytes: g.deployment?.total_bytes ?? null,
+      cover_url: g.cover_url,
+      deployed_at: g.deployment?.created_at.toISOString() ?? null,
+      files: g.deployment?.file_count ?? null,
       id: g.id,
       name: g.name,
       slug: g.slug,
@@ -220,14 +220,14 @@ const browseCommand = defineCommand({
     }
 
     if (result.games.length === 0) {
-      consola.log(`No games match. See them all at ${result.galleryUrl}`);
+      consola.log(`No games match. See them all at ${result.gallery_url}`);
 
       return;
     }
 
     for (const game of result.games) {
       const labels = [...game.categories, ...game.tags].join(", ");
-      consola.log(`${game.slug} [${labels}]  ${game.playUrl}\n  ${game.description}`);
+      consola.log(`${game.slug} [${labels}]  ${game.play_url}\n  ${game.description}`);
     }
   },
 });

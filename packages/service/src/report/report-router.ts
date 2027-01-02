@@ -102,7 +102,7 @@ export const fileIssue = async (
   const same = open.find((known) => known.title.toLowerCase() === title.toLowerCase());
 
   if (same !== undefined) {
-    return { created: false, guidance: REPORTED, issueUrl: same.html_url, number: same.number };
+    return { created: false, guidance: REPORTED, issue_url: same.html_url, number: same.number };
   }
 
   const filed = issue.parse(
@@ -112,7 +112,7 @@ export const fileIssue = async (
     }),
   );
 
-  return { created: true, guidance: REPORTED, issueUrl: filed.html_url, number: filed.number };
+  return { created: true, guidance: REPORTED, issue_url: filed.html_url, number: filed.number };
 };
 
 export const reportRouter = {

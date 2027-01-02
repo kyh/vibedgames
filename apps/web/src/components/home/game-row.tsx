@@ -38,7 +38,7 @@ export const GameRow = ({ eager, game, onDelete, resting }: GameRowProps) => {
   const [missingCover, setMissingCover] = useState<string | null>(null);
   const { held, holdProps } = useHeld();
   const { copy } = useCopyToClipboard({ successToast: "Link copied" });
-  const updated = formatDateCompact(game.updatedAt);
+  const updated = formatDateCompact(game.updated_at);
 
   return (
     <div

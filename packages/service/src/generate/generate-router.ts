@@ -663,13 +663,13 @@ export const generateRouter = {
       });
     }
 
-    const { key, url } = newStoredFile(context, input.fileName);
+    const { key, url } = newStoredFile(context, input.file_name);
 
     return {
-      fileUrl: url,
-      headers: { "content-type": input.contentType },
-      uploadUrl: await signUploadUrl({
-        contentType: input.contentType,
+      file_url: url,
+      headers: { "content-type": input.content_type },
+      upload_url: await signUploadUrl({
+        contentType: input.content_type,
         key,
         signing: context.signing,
       }),

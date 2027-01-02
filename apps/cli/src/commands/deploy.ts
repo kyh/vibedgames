@@ -174,7 +174,11 @@ const publishDeployment: (
   { deploymentId, slug }: { deploymentId: string; slug: string },
 ) => Promise<{ url: string }> = async (client, { deploymentId, slug }) => {
   try {
-    const published = await client.games.deploy({ deploymentId, publish: true, slug });
+    const published = await client.games.deploy({
+      deployment_id: deploymentId,
+      publish: true,
+      slug,
+    });
 
     if (published.url === null) {
       throw new Error("The deployment did not publish.");
@@ -270,7 +274,7 @@ export const deployCommand = defineCommand({
               size: f.size,
             })),
         slug: config.slug,
-        sourceArchive: sourceArchive
+        source_archive: sourceArchive
           ? { bytes: sourceArchive.bytes, sha256: sourceArchive.sha256 }
           : undefined,
       });
@@ -284,11 +288,11 @@ export const deployCommand = defineCommand({
       }
 
       if (asBundle) {
-        if (!created.bundleUpload) {
+        if (!created.bundle_upload) {
           throw new Error("The server returned no bundle upload URL.");
         }
 
-        await putArchive(bundle.path, created.bundleUpload, "bundle");
+        await putArchive(bundle.path, created.bundle_upload, "bundle");
       } else {
         await uploadAll({
           files: manifest,
@@ -301,8 +305,8 @@ export const deployCommand = defineCommand({
         });
       }
 
-      if (sourceArchive && created.sourceUpload) {
-        await putArchive(sourceArchive.path, created.sourceUpload, "source");
+      if (sourceArchive && created.source_upload) {
+        await putArchive(sourceArchive.path, created.source_upload, "source");
       }
     } catch (error) {
       cleanUp();
@@ -313,7 +317,7 @@ export const deployCommand = defineCommand({
     cleanUp();
 
     const published = await publishDeployment(client, {
-      deploymentId: created.deploymentId,
+      deploymentId: created.deployment_id,
       slug: config.slug,
     });
 
@@ -323,7 +327,7 @@ export const deployCommand = defineCommand({
       writeStructured(
         {
           bytes: totalBytes,
-          deployment_id: created.deploymentId,
+          deployment_id: created.deployment_id,
           elapsed_ms: elapsedMs,
           files: manifest.length,
           slug: config.slug,

@@ -90,7 +90,7 @@ export const decodeInlineFiles = async (context: FileContext, files: InlineFile[
 
     return {
       bytes,
-      contentType: file.contentType ?? contentTypeForPath(file.path),
+      contentType: file.content_type ?? contentTypeForPath(file.path),
       path: file.path,
     } satisfies DecodedFile;
   });

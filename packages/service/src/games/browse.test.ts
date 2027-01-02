@@ -68,7 +68,7 @@ test("browseGames returns what its output schema promises, on absolute URLs", ()
   const result = browseOutput.parse(browseGames({}));
   const pong = result.games.find((game) => game.slug === "pong");
 
-  assert.strictEqual(pong?.coverUrl, "https://www.vibedgames.com/covers/pong.webp");
-  assert.strictEqual(pong.playUrl, "https://pong.vibedgames.com");
-  assert.strictEqual(result.galleryUrl, "https://www.vibedgames.com/discover");
+  assert.strictEqual(pong?.cover_url, "https://www.vibedgames.com/covers/pong.webp");
+  assert.strictEqual(pong.play_url, "https://pong.vibedgames.com");
+  assert.strictEqual(result.gallery_url, "https://www.vibedgames.com/discover");
 });

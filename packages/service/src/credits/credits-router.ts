@@ -35,7 +35,7 @@ export const creditsRouter = {
 
     try {
       const url = await createCheckoutSession(billing, {
-        amountUsd: input.amountUsd,
+        amountUsd: input.amount_usd,
         cancelUrl: settings.href,
         email: context.session.user.email,
         successUrl: success.href,
@@ -58,10 +58,10 @@ export const creditsRouter = {
     const entries = await listEntries(context.db, userId, 100);
 
     return {
-      balanceMicro,
+      balance_micro: balanceMicro,
       entries,
-      mustVerifyEmail: mustVerifyEmail(context),
-      purchasesEnabled: purchasesEnabled(context.billing),
+      must_verify_email: mustVerifyEmail(context),
+      purchases_enabled: purchasesEnabled(context.billing),
     };
   }),
 
@@ -82,6 +82,6 @@ export const creditsRouter = {
       throw new ORPCError("FORBIDDEN", { message: "Invalid or expired code." });
     }
 
-    return { balanceMicro: result.balanceMicro, creditedMicro: result.creditedMicro };
+    return { balance_micro: result.balanceMicro, credited_micro: result.creditedMicro };
   }),
 };

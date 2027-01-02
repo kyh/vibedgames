@@ -90,12 +90,12 @@ const deployOverrides = (args: JsonObject, base: string) => {
   const publish = args.publish === true || Array.isArray(args.files);
 
   const overrides: JsonObject = {
-    bundleUpload:
+    bundle_upload:
       args.bundle === true
         ? { headers: { "content-type": "application/gzip" }, url: `${base}/upload/bundle` }
         : null,
-    deploymentId: "dep_eval",
-    gameId: "game_eval",
+    deployment_id: "dep_eval",
+    game_id: "game_eval",
     published: publish,
     url: publish ? EVAL_GAME_URL : null,
   };
@@ -105,9 +105,9 @@ const deployOverrides = (args: JsonObject, base: string) => {
 
 const uploadOverrides = (base: string) => {
   const upload: JsonObject = {
-    fileUrl: `${base}/files/eval.png`,
+    file_url: `${base}/files/eval.png`,
     headers: { "content-type": "application/octet-stream" },
-    uploadUrl: `${base}/upload/input`,
+    upload_url: `${base}/upload/input`,
   };
 
   return upload;

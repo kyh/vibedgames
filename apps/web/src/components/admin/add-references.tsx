@@ -94,11 +94,11 @@ export const AddReferences = () => {
         const { contentType, field } = sortOf(file);
 
         const slot = await orpc.generate.upload.call({
-          contentType: contentType(file),
-          fileName: file.name,
+          content_type: contentType(file),
+          file_name: file.name,
         });
 
-        const sent = await fetch(slot.uploadUrl, {
+        const sent = await fetch(slot.upload_url, {
           body: file,
           headers: slot.headers,
           method: "PUT",
@@ -108,7 +108,7 @@ export const AddReferences = () => {
           throw new Error(`${file.name} did not upload (${sent.status}). Try it again.`);
         }
 
-        await orpc.references.add.call({ [field]: slot.fileUrl });
+        await orpc.references.add.call({ [field]: slot.file_url });
       });
     },
     onSettled: refresh,

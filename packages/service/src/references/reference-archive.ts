@@ -26,7 +26,7 @@ const isKept = (path: string) => path.endsWith(".ts") || KNOWN.has(path.split("/
 
 const unpack = async (context: ORPCContext, url: string) => {
   if (keyOfStoredUrl(context, url) === null) {
-    throw invalid("Upload the archive first, and pass the `fileUrl` generate upload returned.");
+    throw invalid("Upload the archive first, and pass the `file_url` generate upload returned.");
   }
 
   const { body, ok, status } = await openFile(context, url);

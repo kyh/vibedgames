@@ -127,7 +127,7 @@ const generateTools = {
   generate_upload: asTool(appRouter.generate.upload, {
     annotations: external,
     description:
-      "Upload a game asset, model input or built game archive. PUT the bytes to `uploadUrl` within 15 minutes with the returned `headers`. Pass `fileUrl` to the next tool, for example as `archive_url` for playtest_run. Publishing uses deploy's own upload slot.",
+      "Upload a game asset, model input or built game archive. PUT the bytes to `upload_url` within 15 minutes with the returned `headers`. Pass `file_url` to the next tool, for example as `archive_url` for playtest_run. Publishing uses deploy's own upload slot.",
     name: "generate_upload",
     title: "Upload a game file",
   }),
@@ -136,7 +136,7 @@ const generateTools = {
 type Deployed = z.infer<typeof deployOutput>;
 
 const publishCall = (slug: string, deploymentId: string) =>
-  `call deploy with slug "${slug}", deploymentId "${deploymentId}" and publish: true`;
+  `call deploy with slug "${slug}", deployment_id "${deploymentId}" and publish: true`;
 
 /** What to tell the agent after a `deploy` call, from the slug and what the call staged or published. */
 export const deployGuidance = (slug: string, deployed: Deployed) => {
@@ -146,9 +146,9 @@ export const deployGuidance = (slug: string, deployed: Deployed) => {
 
   const steps = [];
 
-  if (deployed.bundleUpload) {
+  if (deployed.bundle_upload) {
     steps.push(
-      "PUT the built game as a gzipped tar with index.html at its root to bundleUpload.url using bundleUpload.headers.",
+      "PUT the built game as a gzipped tar with index.html at its root to bundle_upload.url using bundle_upload.headers.",
     );
   }
 
@@ -156,15 +156,15 @@ export const deployGuidance = (slug: string, deployed: Deployed) => {
     steps.push("PUT each file in uploads to its url with its headers.");
   }
 
-  if (deployed.sourceUpload) {
-    steps.push("PUT the source archive to sourceUpload.url using sourceUpload.headers.");
+  if (deployed.source_upload) {
+    steps.push("PUT the source archive to source_upload.url using source_upload.headers.");
   }
 
   if (steps.length > 0) {
-    return `${steps.join(" ")} Complete all uploads within 15 minutes, then ${publishCall(slug, deployed.deploymentId)}.`;
+    return `${steps.join(" ")} Complete all uploads within 15 minutes, then ${publishCall(slug, deployed.deployment_id)}.`;
   }
 
-  return `Staged ${deployed.fileCount} files. Add more with deploymentId "${deployed.deploymentId}", or ${publishCall(slug, deployed.deploymentId)} to go live.`;
+  return `Staged ${deployed.file_count} files. Add more with deployment_id "${deployed.deployment_id}", or ${publishCall(slug, deployed.deployment_id)} to go live.`;
 };
 
 const generationGuidance = (
@@ -369,11 +369,13 @@ export const tools = {
         title: "Credit balance",
       }),
     )
-    .output(z.object({ balanceMicro: z.number().int(), entries: z.array(creditEntry) }))
+    .output(z.object({ balance_micro: z.number().int(), entries: z.array(creditEntry) }))
     .handler(async ({ context }) => {
-      const { balanceMicro, entries } = await call(appRouter.credits.me, undefined, { context });
+      const { balance_micro: balanceMicro, entries } = await call(appRouter.credits.me, undefined, {
+        context,
+      });
 
-      return { balanceMicro, entries: entries.slice(0, LEDGER_ENTRIES) };
+      return { balance_micro: balanceMicro, entries: entries.slice(0, LEDGER_ENTRIES) };
     }),
   deploy: tool
     .meta(requiresScope("games:write"))

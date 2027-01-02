@@ -5,9 +5,9 @@ description: "Deploy a static browser game (Vite, Phaser, Three.js, plain HTML) 
 
 # Deploy a game
 
-For a connected `deploy` tool, build and preview the game first. When the user wants it live, call `deploy` with the chosen `slug` and `bundle: true`. PUT the bytes of `tar -czf game.tgz -C dist .` to `bundleUpload.url` with `bundleUpload.headers`. Call `deploy` again with the same `slug`, returned `deploymentId` and `publish: true`. Check `published` and verify the returned URL. For a small text-only game, pass `files` with each file's `path` and `content`, including `index.html`, in one publish call.
+For a connected `deploy` tool, build and preview the game first. When the user wants it live, call `deploy` with the chosen `slug` and `bundle: true`. PUT the bytes of `tar -czf game.tgz -C dist .` to `bundle_upload.url` with `bundle_upload.headers`. Call `deploy` again with the same `slug`, returned `deployment_id` and `publish: true`. Check `published` and verify the returned URL. For a small text-only game, pass `files` with each file's `path` and `content`, including `index.html`, in one publish call.
 
-When including a separate forkable source archive, pass `sourceArchive` when staging and PUT it to `sourceUpload.url` with `sourceUpload.headers`. Complete all requested uploads, including any individual files in `uploads`, before publishing. Only include source the user intends to share.
+When including a separate forkable source archive, pass `source_archive` when staging and PUT it to `source_upload.url` with `source_upload.headers`. Complete all requested uploads, including any individual files in `uploads`, before publishing. Only include source the user intends to share.
 
 The CLI below handles staging, upload and publication in one command.
 

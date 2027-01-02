@@ -61,7 +61,7 @@ const context: ORPCContext = {
 };
 
 const stage = async (content: string) => {
-  const { deploymentId } = await call(
+  const { deployment_id: deploymentId } = await call(
     gamesRouter.deploy,
     { files: [{ content, path: "index.html" }], slug: "race" },
     { context },
@@ -73,7 +73,7 @@ const stage = async (content: string) => {
 const publish = async (deploymentId: string, source: boolean) =>
   await call(
     gamesRouter.deploy,
-    { deploymentId, publish: true, slug: "race", source },
+    { deployment_id: deploymentId, publish: true, slug: "race", source },
     { context },
   );
 
@@ -98,7 +98,7 @@ const liveIndex = async () => {
 
 describe("games.cover", () => {
   const video = {
-    contentType: "video/mp4" as const,
+    content_type: "video/mp4" as const,
     sha256: "ab".repeat(32),
     size: 1024,
     slug: "covered",
@@ -125,7 +125,9 @@ describe("games.cover", () => {
     await db.insert(user).values({ email: "other@vibedgames.com", id: "user-2", name: "Other" });
     await db.insert(game).values({ id: "game-2", slug: "covered", userId: "user-2" });
 
-    const { coverUrl, upload } = await call(gamesRouter.cover, video, { context: asAdmin });
+    const { cover_url: coverUrl, upload } = await call(gamesRouter.cover, video, {
+      context: asAdmin,
+    });
 
     assert.equal(coverUrl, `https://covered.vibedgames.com/__vg/cover/${file}`);
     assert.equal(new URL(upload.url).searchParams.get("key"), `games/game-2/cover/${file}`);
@@ -185,7 +187,7 @@ describe("games.list", () => {
     await deployed("without-cover", ["art/og.jpg"]);
 
     const { games } = await call(gamesRouter.list, undefined, { context });
-    const coverOf = (slug: string) => games.find((item) => item.slug === slug)?.coverUrl;
+    const coverOf = (slug: string) => games.find((item) => item.slug === slug)?.cover_url;
 
     assert.equal(coverOf("with-cover"), "https://with-cover.vibedgames.com/og.png");
     assert.equal(coverOf("without-cover"), null);

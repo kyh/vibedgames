@@ -6,7 +6,7 @@ import { purchaseWatch } from "./purchase-watch.ts";
 const SINCE = Date.parse("2027-01-01T12:00:00Z");
 
 const entry = (kind: string, secondsLater: number) => ({
-  createdAt: new Date(SINCE + secondsLater * 1000),
+  created_at: new Date(SINCE + secondsLater * 1000),
   kind,
 });
 

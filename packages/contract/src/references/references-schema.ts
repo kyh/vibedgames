@@ -268,19 +268,19 @@ const addFields = captureDetails.extend({
     .url()
     .optional()
     .describe(
-      "A prefab or a model, as a .tar.gz of its folder: the `fileUrl` generate upload returned. The folder is named after its id and holds `preview.mp4`, `sheet.jpg` and either `prefab.json` and `<id>.ts`, or `model.json` and `model.glb`. Shared code its files import, such as `warm.ts`, sits beside the folder: `tar -czf ring.tgz ring warm.ts`. The folder's JSON describes it, so leave out every other field",
+      "A prefab or a model, as a .tar.gz of its folder: the `file_url` generate upload returned. The folder is named after its id and holds `preview.mp4`, `sheet.jpg` and either `prefab.json` and `<id>.ts`, or `model.json` and `model.glb`. Shared code its files import, such as `warm.ts`, sits beside the folder: `tar -czf ring.tgz ring warm.ts`. The folder's JSON describes it, so leave out every other field",
     ),
   image_url: z
     .url()
     .optional()
     .describe(
-      "A screenshot, as PNG, JPEG or WebP and at most 5 MB: the `fileUrl` generate upload returned",
+      "A screenshot, as PNG, JPEG or WebP and at most 5 MB: the `file_url` generate upload returned",
     ),
   video_url: z
     .url({ protocol: /^https$/u })
     .optional()
     .describe(
-      `A recording of one moment, at most ${MAX_REFERENCE_SECONDS} seconds: the \`fileUrl\` generate upload returned`,
+      `A recording of one moment, at most ${MAX_REFERENCE_SECONDS} seconds: the \`file_url\` generate upload returned`,
     ),
 });
 

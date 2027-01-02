@@ -585,7 +585,7 @@ describe("generate.upload", () => {
 
     const slot = await call(
       generateRouter.upload,
-      { contentType: "image/png", fileName: "my ref.png" },
+      { content_type: "image/png", file_name: "my ref.png" },
       {
         context: {
           ...contextAs("user"),
@@ -597,13 +597,13 @@ describe("generate.upload", () => {
     );
 
     assert.match(
-      slot.fileUrl,
+      slot.file_url,
       /^https:\/\/www\.vibedgames\.com\/files\/[0-9a-f-]{36}\/my_ref\.png$/u,
     );
     assert.deepStrictEqual(slot.headers, { "content-type": "image/png" });
-    const upload = new URL(slot.uploadUrl);
+    const upload = new URL(slot.upload_url);
     assert.strictEqual(upload.origin + upload.pathname, "https://vibedgames.com/api/upload");
-    assert.strictEqual(`/${upload.searchParams.get("key")}`, new URL(slot.fileUrl).pathname);
+    assert.strictEqual(`/${upload.searchParams.get("key")}`, new URL(slot.file_url).pathname);
     assert.deepStrictEqual(upstream.requests, []);
   });
 });

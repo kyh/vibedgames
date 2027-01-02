@@ -78,7 +78,7 @@ When a tool or command is broken in a way only a code change can fix (it keeps f
 vg report issue --title "asset optimize drops the second UV set" \
   --tool-name "asset optimize" \
   --problem "The output GLB has no TEXCOORD_1, so its lightmap is lost." \
-  --call "vg asset optimize room.glb --out room.min.glb" --field issueUrl
+  --call "vg asset optimize room.glb --out room.min.glb" --field issue_url
 ```
 
 It opens a **public** GitHub issue: leave out names, emails, keys, private URLs and the user's own content. It needs no login, so a broken sign-in can be reported too, and takes five an hour. Don't report bugs in the user's game, bad arguments, a declined sign-in or missing credit. Then tell the user what broke, give them the issue's URL and carry on.

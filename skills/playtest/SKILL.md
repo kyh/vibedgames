@@ -103,7 +103,7 @@ vg playtest run --where cloud --build dist --out shot.png   # no browser here: V
 
 It looks before it plays: an uncaught error or a screen that stays blank fails the run there, before the model is asked anything. `--out shot.png` keeps the picture it looked at. A game that draws under two frames a second can't be judged: the run stops with exit `2` and says so. Heavy 3D does that on any machine with no graphics card, Vibedgames' servers included, so play those games on a computer that has one.
 
-With no shell, use the hosted tool. Pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `playtest_run` (`args: ["--out", "shot.png", "--json"]`). Follow the returned `job_id` with `job_status`.
+With no shell, use the hosted tool. Pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root, call `generate_upload`, PUT the archive to `upload_url` with the returned headers and pass `file_url` as `archive_url` to `playtest_run` (`args: ["--out", "shot.png", "--json"]`). Follow the returned `job_id` with `job_status`.
 
 `--where cloud` packs the built folder and any file the arguments name, plays it in a Vibedgames container billed by the second, prints the same report and writes the files the run wrote back here.
 

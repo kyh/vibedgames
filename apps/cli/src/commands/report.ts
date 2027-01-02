@@ -51,9 +51,13 @@ const issueCommand = defineCommand({
     }
 
     try {
-      const { created, issueUrl, number } = await createPublicClient().report.issue(input.data);
+      const {
+        created,
+        issue_url: issueUrl,
+        number,
+      } = await createPublicClient().report.issue(input.data);
 
-      if (writeStructured({ created, issueUrl, number }, args)) {
+      if (writeStructured({ created, issue_url: issueUrl, number }, args)) {
         return;
       }
 

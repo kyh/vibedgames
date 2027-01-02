@@ -201,4 +201,4 @@ Stay in this step until the shape is right. Every round is the script, an export
 
 When a long robe or coat wraps or stiffly follows the legs in `preview.png`, [`clothes.md`](../modules/clothes.md) gives the cloth its own bones.
 
-The `uploadUrl` from `generate_upload` takes a file for 15 minutes. Check that the PUT succeeded before you use the `fileUrl`, and ask for a new pair for every new version of a script.
+The `upload_url` from `generate_upload` takes a file for 15 minutes. Check that the PUT succeeded before you use the `file_url`, and ask for a new pair for every new version of a script.

@@ -176,7 +176,7 @@ export const generateContract = {
     .meta(requiresScope("generate"))
     .meta(
       documented({
-        description: `Opens an upload slot for a model input or a built game archive for hosted checks. PUT the bytes to \`uploadUrl\`, a 15-minute signed URL on this server, with the \`headers\` given. Files are kept for ${KEEP_DAYS} days. Then pass \`fileUrl\` to the model or hosted check. Backs \`vg generate upload\`.`,
+        description: `Opens an upload slot for a model input or a built game archive for hosted checks. PUT the bytes to \`upload_url\`, a 15-minute signed URL on this server, with the \`headers\` given. Files are kept for ${KEEP_DAYS} days. Then pass \`file_url\` to the model or hosted check. Backs \`vg generate upload\`.`,
         errors: [412, 502],
         summary: "Upload a model input or test archive",
       }),
@@ -184,9 +184,9 @@ export const generateContract = {
     .input(uploadInput)
     .output(
       z.object({
-        fileUrl: z.string(),
+        file_url: z.string(),
         headers: z.object({ "content-type": z.string() }),
-        uploadUrl: z.string(),
+        upload_url: z.string(),
       }),
     ),
 };

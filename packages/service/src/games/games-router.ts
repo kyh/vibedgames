@@ -111,7 +111,7 @@ const stageDeployment = async (db: Db, gameId: string, deploymentId: string | un
 
   if (!staged) {
     throw new ORPCError("NOT_FOUND", {
-      message: "Deployment not found: start a new upload without a deploymentId.",
+      message: "Deployment not found: start a new upload without a deployment_id.",
     });
   }
 
@@ -218,7 +218,7 @@ const presignUploads = async (
   { deploymentId, files, gameId }: { deploymentId: string; files: PresignedFile[]; gameId: string },
 ) => {
   const rows = files.map((f) => ({
-    contentType: f.contentType ?? contentTypeForPath(f.path),
+    contentType: f.content_type ?? contentTypeForPath(f.path),
     deploymentId,
     path: f.path,
     r2Key: `games/${gameId}/${deploymentId}/${f.path}`,
@@ -368,7 +368,7 @@ const assertSourceStored = async (db: Db, r2: R2Config, deploymentId: string) =>
   if (object?.size !== staged.sourceBytes) {
     throw new ORPCError("BAD_REQUEST", {
       message:
-        "The source archive is not uploaded at its declared size. PUT it to `sourceUpload`; an expired URL is renewed by calling again with `sourceArchive`.",
+        "The source archive is not uploaded at its declared size. PUT it to `source_upload`; an expired URL is renewed by calling again with `source_archive`.",
     });
   }
 };
@@ -488,27 +488,29 @@ export const gamesRouter = {
    * Signs the upload of a cover video, named by its contents and kept beside the game's deployments.
    * It goes straight to R2 where the Worker holds a storage key, else through `/api/upload`.
    */
-  cover: admin.cover.handler(async ({ context, input: { contentType, sha256, size, slug } }) => {
-    const { s3 } = requireR2(context.r2);
-    const row = await context.db.query.game.findFirst({ where: { slug } });
+  cover: admin.cover.handler(
+    async ({ context, input: { content_type: contentType, sha256, size, slug } }) => {
+      const { s3 } = requireR2(context.r2);
+      const row = await context.db.query.game.findFirst({ where: { slug } });
 
-    if (!row) {
-      throw new ORPCError("NOT_FOUND", { message: `No game "${slug}" yet: deploy it first.` });
-    }
+      if (!row) {
+        throw new ORPCError("NOT_FOUND", { message: `No game "${slug}" yet: deploy it first.` });
+      }
 
-    const file = `${sha256.slice(0, 16)}.${COVER_EXTENSIONS[contentType]}`;
-    const key = coverKey(row.id, file);
+      const file = `${sha256.slice(0, 16)}.${COVER_EXTENSIONS[contentType]}`;
+      const key = coverKey(row.id, file);
 
-    const url =
-      s3 === undefined
-        ? await signUploadUrl({ contentType, key, signing: requireSigning(context.signing) })
-        : await signDirectUploadUrl({ contentType, key, s3, size });
+      const url =
+        s3 === undefined
+          ? await signUploadUrl({ contentType, key, signing: requireSigning(context.signing) })
+          : await signDirectUploadUrl({ contentType, key, s3, size });
 
-    return {
-      coverUrl: `${publicGameUrl(context.productionURL, slug)}${COVER_PATH}${file}`,
-      upload: { headers: { "content-type": contentType }, url },
-    };
-  }),
+      return {
+        cover_url: `${publicGameUrl(context.productionURL, slug)}${COVER_PATH}${file}`,
+        upload: { headers: { "content-type": contentType }, url },
+      };
+    },
+  ),
 
   /**
    * Hard-delete a game: drop the game row (cascades to deployment +
@@ -598,11 +600,11 @@ export const gamesRouter = {
       currentIds.length > 0
         ? await context.db
             .select({
-              createdAt: deployment.createdAt,
-              fileCount: deployment.fileCount,
+              created_at: deployment.createdAt,
+              file_count: deployment.fileCount,
               id: deployment.id,
               status: deployment.status,
-              totalBytes: deployment.totalBytes,
+              total_bytes: deployment.totalBytes,
             })
             .from(deployment)
             .where(inArray(deployment.id, currentIds))
@@ -630,13 +632,18 @@ export const gamesRouter = {
     };
 
     return {
-      games: games.map((g) =>
-        Object.assign(g, {
-          coverUrl: coverUrl(g),
-          deployment:
-            g.currentDeploymentId === null ? null : (byId.get(g.currentDeploymentId) ?? null),
-        }),
-      ),
+      games: games.map((g) => ({
+        cover_url: coverUrl(g),
+        created_at: g.createdAt,
+        current_deployment_id: g.currentDeploymentId,
+        deployment:
+          g.currentDeploymentId === null ? null : (byId.get(g.currentDeploymentId) ?? null),
+        id: g.id,
+        name: g.name,
+        slug: g.slug,
+        updated_at: g.updatedAt,
+        user_id: g.userId,
+      })),
     };
   }),
 
@@ -653,9 +660,9 @@ export const gamesRouter = {
       throw new ORPCError("BAD_REQUEST", { message: `Slug "${input.slug}" is reserved.` });
     }
 
-    if (input.source && input.sourceArchive) {
+    if (input.source && input.source_archive) {
       throw new ORPCError("BAD_REQUEST", {
-        message: "Give `source: true` or a `sourceArchive`, not both.",
+        message: "Give `source: true` or a `source_archive`, not both.",
       });
     }
 
@@ -663,12 +670,12 @@ export const gamesRouter = {
     assertDistinctPaths(files, input.presign);
 
     const { id: gameId } = await claimGame(context.db, context.session.user.id, {
-      create: input.deploymentId === undefined,
+      create: input.deployment_id === undefined,
       name: input.name,
       slug: input.slug,
     });
 
-    const deploymentId = await stageDeployment(context.db, gameId, input.deploymentId);
+    const deploymentId = await stageDeployment(context.db, gameId, input.deployment_id);
     assertUploadBudget(await deploymentTotals(context.db, deploymentId), files, input.presign);
     await writeUploadedFiles(context.db, r2, { deploymentId, files, gameId });
 
@@ -678,9 +685,9 @@ export const gamesRouter = {
       gameId,
     });
 
-    const sourceUpload = input.sourceArchive
+    const sourceUpload = input.source_archive
       ? await presignSourceArchive(context.db, signing, {
-          bytes: input.sourceArchive.bytes,
+          bytes: input.source_archive.bytes,
           deploymentId,
           gameId,
         })
@@ -708,12 +715,12 @@ export const gamesRouter = {
       .where(eq(deployment.id, deploymentId));
 
     const summary = {
-      bundleUpload,
-      deploymentId,
-      fileCount: totals.files,
-      gameId,
-      sourceUpload,
-      totalBytes: totals.bytes,
+      bundle_upload: bundleUpload,
+      deployment_id: deploymentId,
+      file_count: totals.files,
+      game_id: gameId,
+      source_upload: sourceUpload,
+      total_bytes: totals.bytes,
       uploads,
     };
 

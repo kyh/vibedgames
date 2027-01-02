@@ -99,11 +99,11 @@ export const docsDoc: Doc = {
         mcpToolsTable,
         {
           kind: "p",
-          text: "For a hosted test, pack the build as a gzipped tar with `index.html` at the root. Call `generate_upload` with `fileName` and `contentType`, then PUT the archive to `uploadUrl` with the returned `headers`. Pass `fileUrl` as `archive_url` to `playtest_run`. It fails a blank screen or an error at once, then has a model play the build. It needs `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` when opened with `?test=1`. Follow a returned `job_id` with `job_status`.",
+          text: "For a hosted test, pack the build as a gzipped tar with `index.html` at the root. Call `generate_upload` with `file_name` and `content_type`, then PUT the archive to `upload_url` with the returned `headers`. Pass `file_url` as `archive_url` to `playtest_run`. It fails a blank screen or an error at once, then has a model play the build. It needs `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` when opened with `?test=1`. Follow a returned `job_id` with `job_status`.",
         },
         {
           kind: "p",
-          text: "To publish, call `deploy` with a `slug` and `bundle: true`. PUT the gzipped tar to `bundleUpload.url` with `bundleUpload.headers`, then call `deploy` with the same `slug`, the returned `deploymentId` and `publish: true`. Add `source: true` on the publish call to make the built files forkable. For small games, you can send text files and generated asset URLs directly in `files` with the slug and `publish: true`.",
+          text: "To publish, call `deploy` with a `slug` and `bundle: true`. PUT the gzipped tar to `bundle_upload.url` with `bundle_upload.headers`, then call `deploy` with the same `slug`, the returned `deployment_id` and `publish: true`. Add `source: true` on the publish call to make the built files forkable. For small games, you can send text files and generated asset URLs directly in `files` with the slug and `publish: true`.",
         },
       ],
     },

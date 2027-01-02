@@ -135,7 +135,7 @@ export const forkCommand = defineCommand({
     );
     rewritePackageName(dir, target);
 
-    if (writeStructured({ dir, forkedFrom: source, slug: target }, args)) {
+    if (writeStructured({ dir, forked_from: source, slug: target }, args)) {
       return;
     }
 

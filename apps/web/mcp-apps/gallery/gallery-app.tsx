@@ -52,7 +52,7 @@ const GameCard = ({ game, onOpen }: { game: GalleryGame; onOpen: (game: GalleryG
         onOpen(game);
       }}
     >
-      <img src={game.coverUrl} alt="" loading="lazy" className="cover" />
+      <img src={game.cover_url} alt="" loading="lazy" className="cover" />
       <span className="card-body">
         <span className="card-name">{game.name}</span>
         <CategoryList categories={game.categories} />
@@ -73,18 +73,18 @@ const GameDetail = ({ app, canMessage, game, onBack }: DetailProps) => (
     <button type="button" className="back" onClick={onBack}>
       ← All games
     </button>
-    <img src={game.coverUrl} alt={`${game.name} cover`} className="detail-cover" />
+    <img src={game.cover_url} alt={`${game.name} cover`} className="detail-cover" />
     <div className="detail-body">
       <h2>{game.name}</h2>
       <CategoryList categories={game.categories} />
       <p>{game.description}</p>
-      <p className="host">{new URL(game.playUrl).host}</p>
+      <p className="host">{new URL(game.play_url).host}</p>
       <div className="actions">
         <button
           type="button"
           className="primary"
           onClick={() => {
-            void app.openLink({ url: game.playUrl });
+            void app.openLink({ url: game.play_url });
           }}
         >
           Play
@@ -97,7 +97,7 @@ const GameDetail = ({ app, canMessage, game, onBack }: DetailProps) => (
               void app.sendMessage({
                 content: [
                   {
-                    text: `Help me build a game like ${game.name} (${game.playUrl}) with Vibedgames.`,
+                    text: `Help me build a game like ${game.name} (${game.play_url}) with Vibedgames.`,
                     type: "text",
                   },
                 ],
@@ -231,7 +231,7 @@ export const GalleryApp = () => {
   const openGame = (game: GalleryGame) => {
     dispatch({ game, type: "open" });
     void app?.updateModelContext({
-      content: [{ text: `The user is looking at ${game.name} (${game.playUrl}).`, type: "text" }],
+      content: [{ text: `The user is looking at ${game.name} (${game.play_url}).`, type: "text" }],
     });
   };
 

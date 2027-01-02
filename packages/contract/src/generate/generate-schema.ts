@@ -2,12 +2,12 @@ import { z } from "zod";
 
 /** A model input to upload: what its upload URL is signed for. */
 export const uploadInput = z.object({
-  contentType: z
+  content_type: z
     .string()
     .min(1)
     .max(127)
     .describe("The file's MIME type, e.g. `image/png`; PUT the bytes with this Content-Type"),
-  fileName: z
+  file_name: z
     .string()
     .min(1)
     .max(255)

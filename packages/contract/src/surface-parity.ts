@@ -137,15 +137,15 @@ export const CAPABILITIES: Capabilities = {
 
   credits: { procedures: [contract.credits.me] },
   "credits buy": {
-    noFlag: { names: ["amountUsd"], why: "the amount is the command's one positional" },
+    noFlag: { names: ["amount_usd"], why: "the amount is the command's one positional" },
     noTool: NO_CREDIT_SALES,
-    ownFlags: { names: ["amount"], why: "the positional for amountUsd" },
+    ownFlags: { names: ["amount"], why: "the positional for amount_usd" },
     procedures: [contract.credits.checkout],
   },
   "credits redeem": { noTool: NO_CREDIT_SALES, procedures: [contract.credits.redeem] },
   deploy: {
     noFlag: {
-      names: ["bundle", "deploymentId", "files", "name", "presign", "publish", "sourceArchive"],
+      names: ["bundle", "deployment_id", "files", "name", "presign", "publish", "source_archive"],
       why: "the command packs, uploads and publishes the folder in one go, and reads the name from vibedgames.json",
     },
     ownFlags: { names: ["dir"], why: "the folder on this machine to pack" },
@@ -182,7 +182,7 @@ export const CAPABILITIES: Capabilities = {
   "generate sound": { procedures: [contract.generate.sound] },
   "generate speech": { procedures: [contract.generate.speech] },
   "generate upload": {
-    noFlag: { names: ["contentType", "fileName"], why: "the command reads both off the file" },
+    noFlag: { names: ["content_type", "file_name"], why: "the command reads both off the file" },
     ownFlags: { names: ["path"], why: "the file on this machine, which the command also PUTs" },
     procedures: [contract.generate.upload],
   },

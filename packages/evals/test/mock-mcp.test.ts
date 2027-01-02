@@ -12,13 +12,13 @@ import type { MockMcp } from "../src/mock-mcp.ts";
 
 const deploySchema = {
   properties: {
-    bundleUpload: { anyOf: [{ type: "object" }, { type: "null" }] },
-    deploymentId: { type: "string" },
-    fileCount: { minimum: -9_007_199_254_740_991, type: "integer" },
+    bundle_upload: { anyOf: [{ type: "object" }, { type: "null" }] },
+    deployment_id: { type: "string" },
+    file_count: { minimum: -9_007_199_254_740_991, type: "integer" },
     published: { type: "boolean" },
     url: { type: ["string", "null"] },
   },
-  required: ["bundleUpload", "deploymentId", "fileCount", "published", "url"],
+  required: ["bundle_upload", "deployment_id", "file_count", "published", "url"],
   type: "object",
 };
 
@@ -109,8 +109,8 @@ describe("mock MCP", () => {
     const structured = toolResult.parse(raw).structuredContent ?? {};
 
     assert.deepEqual(Object.keys(structured).toSorted(), deploySchema.required.toSorted());
-    assert.equal(structured.fileCount, 0);
-    assert.ok(jsonObject.safeParse(structured.bundleUpload).success);
+    assert.equal(structured.file_count, 0);
+    assert.ok(jsonObject.safeParse(structured.bundle_upload).success);
     assert.equal(upstreamMethods.length, forwarded);
     assert.deepEqual(mock.calls.at(-1), { arguments: { bundle: true, slug: "x" }, name: "deploy" });
   });
@@ -142,9 +142,9 @@ describe("mock MCP", () => {
 describe("exampleOf", () => {
   test("fills required fields, nulls nullable ones and keeps integers non-negative", () => {
     assert.deepEqual(exampleOf(deploySchema), {
-      bundleUpload: null,
-      deploymentId: "eval",
-      fileCount: 0,
+      bundle_upload: null,
+      deployment_id: "eval",
+      file_count: 0,
       published: false,
       url: null,
     });

@@ -476,13 +476,13 @@ export const creditPurchase = async (db: Db, input: PurchaseInput) => {
 export const listEntries = (db: Db, userId: string, limit: number) =>
   db
     .select({
-      createdAt: creditEntry.createdAt,
-      deltaMicro: creditEntry.deltaMicro,
-      endpointId: creditEntry.endpointId,
+      created_at: creditEntry.createdAt,
+      delta_micro: creditEntry.deltaMicro,
+      endpoint_id: creditEntry.endpointId,
       id: creditEntry.id,
       kind: creditEntry.kind,
       note: creditEntry.note,
-      requestId: creditEntry.requestId,
+      request_id: creditEntry.requestId,
     })
     .from(creditEntry)
     .where(eq(creditEntry.userId, userId))

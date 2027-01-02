@@ -376,14 +376,14 @@ describe("mcp endpoint", () => {
     assert.notStrictEqual(result.isError, true);
 
     const { games } = z
-      .object({ games: z.array(z.object({ playUrl: z.string(), slug: z.string() })) })
+      .object({ games: z.array(z.object({ play_url: z.string(), slug: z.string() })) })
       .parse(result.structuredContent);
 
     assert.deepStrictEqual(
       games.map((game) => game.slug),
       ["flappy-dragons", "pacman", "pong"],
     );
-    assert.strictEqual(games[0]?.playUrl, "https://flappy-dragons.vibedgames.com");
+    assert.strictEqual(games[0]?.play_url, "https://flappy-dragons.vibedgames.com");
     assert.match(result.content[0]?.text ?? "", /flappy-dragons/u);
   });
 
@@ -856,13 +856,13 @@ describe("mcp endpoint", () => {
 
 describe("deployGuidance", () => {
   const staged = {
-    bundleUpload: null,
-    deploymentId: "dep_1",
-    fileCount: 2,
-    gameId: "game_1",
+    bundle_upload: null,
+    deployment_id: "dep_1",
+    file_count: 2,
+    game_id: "game_1",
     published: false,
-    sourceUpload: null,
-    totalBytes: 10,
+    source_upload: null,
+    total_bytes: 10,
     uploads: [],
     url: null,
   };
@@ -871,8 +871,8 @@ describe("deployGuidance", () => {
 
   test("after a bundle slot, says to PUT the tar and publish with the deployment's id", () => {
     assert.match(
-      deployGuidance("pong", { ...staged, bundleUpload: upload }),
-      /PUT the built game.*call deploy with slug "pong", deploymentId "dep_1" and publish: true\./u,
+      deployGuidance("pong", { ...staged, bundle_upload: upload }),
+      /PUT the built game.*call deploy with slug "pong", deployment_id "dep_1" and publish: true\./u,
     );
   });
 
@@ -886,14 +886,14 @@ describe("deployGuidance", () => {
   test("uploads every staged file and the source archive before publishing", () => {
     const advice = deployGuidance("pong", {
       ...staged,
-      bundleUpload: upload,
-      sourceUpload: upload,
+      bundle_upload: upload,
+      source_upload: upload,
       uploads: [{ ...upload, path: "cover.png" }],
     });
 
     assert.match(
       advice,
-      /bundleUpload\.url.*each file in uploads.*sourceUpload\.url.*publish: true/u,
+      /bundle_upload\.url.*each file in uploads.*source_upload\.url.*publish: true/u,
     );
   });
 

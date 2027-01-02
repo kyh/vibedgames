@@ -44,7 +44,7 @@ export const spriteOf = (slug: string) => {
 };
 
 /** What goes on the cartridge of a person's own game: the art the site made for it if it is featured, else the cover it ships. */
-export const cartridgeOf = ({ coverUrl, deployment, name, slug }: OwnedGame) => {
+export const cartridgeOf = ({ cover_url: coverUrl, deployment, name, slug }: OwnedGame) => {
   const featured = featuredGames.find((game) => game.slug === slug);
 
   return {
