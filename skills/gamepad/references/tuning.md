@@ -8,7 +8,6 @@ attachVirtualGamepad(this, {
     radius: 64, // drag distance (px) that maps to full magnitude
     deadZone: 8, // no thrust / no re-aim within this drag (parked thumb)
     knobRadius: 26, // visual puck size
-    // locked: true, // keep the base where the thumb landed instead of sliding it along
     // hint: ({ width, height }) => ({ x: width * 0.2, y: height * 0.6 }), // where the first-use hint sits; false for none
     // region: ({ x }, { width }) => x < width * 0.5, // where a touch may anchor the stick (SKILL.md → Touch routing)
   },

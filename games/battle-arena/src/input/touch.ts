@@ -341,12 +341,6 @@ export class TouchControls {
     const dy = e.clientY - s.baseY;
     const len = Math.hypot(dx, dy) || 1;
     const clamp = Math.min(len, STICK_R) / STICK_R;
-
-    if (s === this.move && len > STICK_R) {
-      s.baseX += dx * (1 - STICK_R / len);
-      s.baseY += dy * (1 - STICK_R / len);
-    }
-
     s.dx = (dx / len) * clamp;
     s.dy = (dy / len) * clamp;
 

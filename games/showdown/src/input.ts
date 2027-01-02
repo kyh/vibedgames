@@ -10,8 +10,7 @@ export interface Stick {
   moved: boolean;
   /** Dragged at least once this session, so its hint is no longer needed. */
   used: boolean;
-  /** The stick's centre: where the touch started. The move stick's slides along
-   *  with a thumb past its edge; the aim sticks' stay put. */
+  /** The stick's centre: where the touch started. */
   ox: number;
   oy: number;
   /** Deflection, each axis -1..1 in screen space (y grows downward). */
@@ -354,11 +353,6 @@ export class Input {
     const len = Math.hypot(dx, dy);
 
     if (len > 1) {
-      if (stick === this.sticks.move) {
-        stick.ox += dx * STICK_RADIUS_PX * (1 - 1 / len);
-        stick.oy += dy * STICK_RADIUS_PX * (1 - 1 / len);
-      }
-
       dx /= len;
       dy /= len;
     }
