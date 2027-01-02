@@ -642,6 +642,11 @@ for name, closer in rounds:
                 checked.add(p)
             if p in checked:
                 alien[box] |= bare
+    # Where a checked neighbour runs on over a part, its dark checks may look like that part.
+    for q in checked:
+        over = alien & (part >= 0) & ~np.isin(part, [*checked]) & (likely.argmax(0) == q)
+        over = ~spread(~spread(over, CHECK, np.logical_or), CHECK, np.logical_or)
+        alien |= over & (part >= 0) & ~np.isin(part, [*checked])
     good = (part >= 0) & ~alien
     # The rim of a picture is tinged by what is behind.
     good &= ~spread(~inside, margin, np.logical_or)
@@ -753,9 +758,11 @@ for p in range(len(parts)):
         detail = colour - Tone(place[spots], colour, k, cell)(place[spots])
         if not front:
             # A dark mark the front doesn't show is the eye or the brow of a side picture that
-            # has the face a little further back.
-            dark = detail @ (0.3, 0.59, 0.11)
-            fade = np.where(in_front[spots], MARK / np.maximum(-dark, MARK), 1)
+            # has the face a little further back, and on a face a pale one is the shine beside it.
+            light = detail @ (0.3, 0.59, 0.11)
+            mark = np.where(on_face[spots], np.abs(light), -light)
+            marked = in_front[spots] & (p not in checked)
+            fade = np.where(marked, MARK / np.maximum(mark, MARK), 1)
             detail *= np.where(fade < 1, fade**3, 1)[:, None]
         done[spots] += detail * keep[:, None]
         weight[spots] += keep

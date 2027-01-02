@@ -137,15 +137,35 @@ def _lengths(points):
     return np.r_[0, np.cumsum(np.maximum(steps, 1e-4))]
 
 
-def pleats(count, depth=0.2, grow=0.7):
+def pleats(count, depth=0.2, grow=0.7, at=None):
     """A `wave` of round, full folds with a sharp crease between them: gathered or pleated cloth, a
     puffed hat, a cushion, a pumpkin. depth: how far a crease cuts in, as a share of the radius;
     a fold is a half round at about 3 / count. grow: how much of that is missing at the first cut;
-    it comes in over the first half of the part, as cloth opens out from a band."""
+    it comes in over the first half of the part, as cloth opens out from a band.
+    at: where the pictures show creases, {"front": (-.6, -.2, .3), "left": (...), "back": (...)},
+    from -1 at the picture's left edge of the part to 1 at its right edge. The pictures are painted
+    on, so a crease anywhere else shows twice. What they leave open is shared out evenly."""
+    usual, creases = 360 / count, []
+    middle = {"front": 90, "left": 0, "back": 270, "right": 180}
+    drawn = [
+        (abs(x), middle[view] - math.degrees(math.asin(x))) for view in at or () for x in at[view]
+    ]
+    for _, angle in sorted(drawn):  # the picture that sees a crease most squarely places it
+        if all(abs((angle - other + 180) % 360 - 180) > usual / 2 for other in creases):
+            creases.append(angle % 360)
+    creases = sorted(creases) or [0.0]
+    for start, end in zip(creases[:], [*creases[1:], creases[0] + 360], strict=True):
+        more = round((end - start) / usual)
+        creases += [start + (end - start) * k / more for k in range(1, more)]
+    creases = np.array(sorted(creases))
+    creases = np.r_[creases, creases[0] + 360]
 
     def wave(degrees, along):
-        across = 2 * (degrees * count / 360 % 1) - 1
-        deep = depth * (1 - grow + grow * min(1, 2 * along))
+        place = (degrees - creases[0]) % 360 + creases[0]
+        k = min(np.searchsorted(creases, place, "right"), len(creases) - 1)
+        wide = creases[k] - creases[k - 1]
+        across = 2 * (place - creases[k - 1]) / wide - 1
+        deep = depth * min(1.5, wide / usual) * (1 - grow + grow * min(1, 2 * along))
         return 1 - deep * (1 - math.sqrt(1 - min(1, abs(across)) ** 2 * 0.99))
 
     return wave
@@ -206,6 +226,7 @@ def loft(
         angles = np.linspace(0, 2 * np.pi, around, endpoint=False)
     cos, sin = np.cos(angles), -np.sin(angles)
 
+    gone = _lengths(np.c_[rows[:, :3], size * np.linalg.norm(rows[:, 3:6], axis=1)])
     folds = np.ones((len(rows), len(angles)))
     if wave:
         share = np.linspace(0, 1, len(rows))
@@ -229,7 +250,15 @@ def loft(
             into = np.cross(ahead, round_it)
             into /= np.maximum(np.linalg.norm(into, axis=2, keepdims=True), 1e-12)
             into *= -np.sign((into * out).sum(2).mean())
-            points += into * ((1 - folds) * np.linalg.norm(out, axis=2))[..., None]
+            far = np.linalg.norm(out, axis=2)
+            # Folds run out before the middle of a closed crown, or they meet there in a star.
+            sink = (1 - folds) * far * np.clip(2 * far / far.max(), 0, 1)
+            # It turns slowly: round a tight bend, rows that sink straight in run into each other.
+            reach = 2 * sink.max()
+            near = np.maximum(0, 1 - np.abs(gone[:, None] - gone) / max(reach, 1e-6))
+            into = np.einsum("ij,jkl->ikl", near, into)
+            into /= np.maximum(np.linalg.norm(into, axis=2, keepdims=True), 1e-12)
+            points += into * sink[..., None]
         return points.reshape(-1, 3)
 
     n, count = len(angles), len(rows)
@@ -337,6 +366,47 @@ def ball(name, at, radii, material=None, turn=(0, 0, 0)):
     if material:
         o.data.materials.append(material)
     return o
+
+
+def ear(name, at, height, material=None, out=30, back=10, point=0.0):
+    """A whole ear, with its rolled rim, hollow and lobe: `fuse` it with the skull.
+
+    at: where its front edge meets the head, half way up; x above 0 is their left ear.
+    height: from its top to its lobe. out: degrees it stands off the head. back: degrees its top
+    leans back. point: how far its top runs out into a tip, as a share of the height, for an elf.
+    """
+    turn = np.linspace(0, 2 * np.pi, 64, endpoint=False)  # 0 is the top, a quarter the back edge
+    up, behind = np.cos(turn), np.sin(turn)
+    lobe, cheek = np.clip(-2.5 * up - 1.5, 0, 1), np.clip(-behind, 0, 1)
+    outline = np.c_[
+        behind * (0.29 + 0.05 * (behind > 0) * behind - 0.08 * lobe) - 0.04 * lobe,
+        up * (0.5 + point * np.clip(up, 0, 1) ** 12),
+    ]
+
+    def ridge(r, middle, wide):
+        return math.exp(-(((r - middle) / wide) ** 2))
+
+    rings = []
+    for r in np.linspace(0.05, 1, 22):
+        rim = 0.09 * ridge(r, 0.86, 0.1) * (1 - 0.7 * cheek) * (1 - 0.6 * lobe)
+        fold = 0.06 * ridge(r, 0.56, 0.1) * np.clip(behind + 0.2, 0, 1) * (1 - lobe)
+        flap = 0.1 * ridge(r, 0.66, 0.14) * np.clip(-behind, 0, 1) ** 8
+        lift = 0.1 + rim + fold + flap + 0.05 * lobe * r - 0.1 * ridge(r, 0, 0.42)
+        rings.append(np.c_[outline * r, lift * (1 - 5 * max(0, r - 0.9))])
+    for r, lift in ((0.97, -0.01), (0.8, -0.06), (0.6, -0.18), (0.5, -0.35)):  # its back
+        rings.append(np.c_[outline * r - [0.1 * (1 - r), 0], np.full(len(turn), lift)])
+    n, last = len(turn), (len(rings) - 1) * len(turn)
+    faces = [tuple(range(n)), tuple(last + j for j in range(n))]
+    for i in range(0, last, n):
+        faces += [(i + j, i + (j + 1) % n, i + n + (j + 1) % n, i + n + j) for j in range(n)]
+
+    side, lean, off = 1 if at[0] >= 0 else -1, math.radians(back), math.radians(out)
+    along = np.array([side * math.sin(off), math.cos(off), 0])
+    outward = np.array([side * math.cos(off), -math.sin(off), 0])
+    rise = along * math.sin(lean) + np.array([0, 0, math.cos(lean)])
+    along = along * math.cos(lean) - np.array([0, 0, math.sin(lean)])
+    spots = np.concatenate(rings) + [0.27, 0, -0.1]
+    return _add(name, at + height * spots @ np.array([along, rise, outward]), faces, material)
 
 
 def _crisp(o, degrees):
