@@ -258,6 +258,6 @@ The file is excluded from lint and typecheck. Its only hand edits are the
 match hooks, each marked `[net]` and called through `G.net` (`NetHooks` in
 `src/core/types.ts`); the soldier hooks, marked `[soldiers]` (the boot
 takes `CoreModules`; its audio and kill feed treat an enemy with `soldier`
-set as a person); the touch stick's sliding base, marked `[stick]`; and the
+set as a person); the touch stick's first-use hint, marked `[stick]`; and the
 title and mission copy. Keep new behaviour in TypeScript
 behind those hooks rather than in the core.

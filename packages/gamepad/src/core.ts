@@ -17,9 +17,8 @@ const ZERO_INSET: Inset = { bottom: 0, left: 0, right: 0, top: 0 };
 type ResolvedStick = Required<Omit<StickOptions, "region" | "hint">> &
   Pick<StickOptions, "region" | "hint">;
 
-const DEFAULT_STICK: ResolvedStick = { deadZone: 8, knobRadius: 26, locked: false, radius: 64 };
+const DEFAULT_STICK: ResolvedStick = { deadZone: 8, knobRadius: 26, radius: 64 };
 const HINT_MARGIN = 0.6;
-const PAST_EDGE = 1e-6;
 const DEFAULT_BUTTON_RADIUS = 44;
 const DEFAULT_AIM = { deadZone: 14, radius: 72 };
 
@@ -476,12 +475,6 @@ export class VirtualGamepad {
     s.curX = x;
     s.curY = y;
     const distance = Math.hypot(x - s.anchorX, y - s.anchorY);
-
-    if (!o.locked && distance > o.radius) {
-      const pull = 1 - (o.radius + PAST_EDGE) / distance;
-      s.anchorX += (x - s.anchorX) * pull;
-      s.anchorY += (y - s.anchorY) * pull;
-    }
 
     if (distance > o.deadZone) {
       this.stickUsed = true;

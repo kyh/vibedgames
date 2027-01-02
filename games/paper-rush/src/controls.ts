@@ -78,7 +78,6 @@ export class Controller {
   private shooting: number | null = null;
   private aiming: Finger | null = null;
   private moving: Finger | null = null;
-  private home = { x: 0, y: 0 };
   private forward = 0;
   private right = 0;
 
@@ -218,14 +217,11 @@ export class Controller {
 
   private beginMove(finger: Finger) {
     const rect = this.stick.getBoundingClientRect();
-    this.home = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    const x = finger.x - rect.x - rect.width / 2;
+    const y = finger.y - rect.y - rect.height / 2;
     this.moving = finger;
     this.stick.classList.add("held");
-    this.placeStick(finger);
-  }
-
-  private placeStick({ x, y }: { x: number; y: number }) {
-    this.stick.style.transform = `translate(${x - this.home.x}px,${y - this.home.y}px)`;
+    this.stick.style.transform = `translate(${x}px,${y}px)`;
   }
 
   private stickRadius() {
@@ -233,16 +229,7 @@ export class Controller {
   }
 
   private dragStick(base: Finger, x: number, y: number) {
-    const radius = this.stickRadius();
-    const distance = Math.hypot(x - base.x, y - base.y);
-
-    if (distance > radius) {
-      base.x += (x - base.x) * (1 - radius / distance);
-      base.y += (y - base.y) * (1 - radius / distance);
-      this.placeStick(base);
-    }
-
-    if (distance > radius * STICK_HINT_DRAG) {
+    if (Math.hypot(x - base.x, y - base.y) > this.stickRadius() * STICK_HINT_DRAG) {
       this.stick.classList.add("used");
     }
 

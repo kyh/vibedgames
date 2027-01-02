@@ -25,9 +25,8 @@ export interface Viewport {
  *  and buttons are discoverable (default), after the first touch, or always. */
 export type VisibilityPolicy = "touch" | "coarse" | "always";
 
-/** Tuning for the floating analog stick. It appears where the thumb lands, and
- *  past its edge the base slides along with the thumb, so turning back is always
- *  a short move. All distances are screen-space px. */
+/** Tuning for the floating analog stick. Its base appears where the thumb lands
+ *  and stays there until the thumb lifts. All distances are screen-space px. */
 export interface StickOptions {
   /** Drag distance from the anchor that maps to full magnitude (1.0). */
   radius?: number;
@@ -43,9 +42,6 @@ export interface StickOptions {
    * movement input. Default: anywhere.
    */
   region?: (point: Vec2, viewport: Viewport) => boolean;
-  /** Keep the base where the thumb landed instead of sliding it along.
-   *  Default false. */
-  locked?: boolean;
   /** Where a faint stick is drawn until the player first drags it, so they can
    *  see it exists; after that it shows only under a thumb. Default: the
    *  bottom-left corner, clear of the safe area. `false` draws no hint. */
@@ -117,8 +113,7 @@ export interface VirtualGamepadOptions {
 export interface StickState {
   /** A finger is on the stick. */
   active: boolean;
-  /** Centre of the stick's base: where the finger landed, moved along when the
-   *  thumb went past the edge (see `StickOptions.locked`). */
+  /** Centre of the stick's base: where the finger landed. */
   anchorX: number;
   anchorY: number;
   /** Current finger position. */
@@ -127,7 +122,7 @@ export interface StickState {
   /** Current minus anchor. */
   dx: number;
   dy: number;
-  /** Drag distance from the anchor: `radius` at most, unless `locked`. */
+  /** Drag distance from the anchor, which can go past `radius`. */
   distance: number;
   /** Drag heading in radians (`atan2(dy, dx)`, screen-space y-down); 0 idle. */
   angle: number;

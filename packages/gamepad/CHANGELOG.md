@@ -2,9 +2,6 @@
 
 ## 0.2.0 — 2027-01-02
 
-- Changed: the stick's base slides along with a thumb that runs past its edge,
-  so turning back after a long drag is a short move. `stick: { locked: true }`
-  keeps the old fixed base.
 - Added: a faint stick shows until the first use, then nothing is drawn unless a
   thumb is down. `stick.hint` places it, or `false` turns it off. Hide the
   overlay on menus with `setVisible(false)`, or the hint shows there.

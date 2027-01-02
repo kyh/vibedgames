@@ -36,16 +36,12 @@ if (this.gamepad.isButtonDown("fire")) this.shoot();
 
 ### How the stick behaves
 
-It works like the one in Brawl Stars:
-
-- It appears where the thumb lands. Past its edge the base slides along with the
-  thumb, so turning back is always a short move. `stick: { locked: true }` keeps
-  the base where the thumb landed.
+- Its base appears where the thumb lands and stays there until the thumb lifts,
+  even when the thumb runs past its edge.
 - It is invisible unless a thumb is on it, so it never covers the game. Until the
   player first drags it, a faint hint sits in the bottom-left corner. Move the
   hint off your HUD with `stick: { hint: (viewport) => ({ x, y }) }`, or turn it
   off with `hint: false`.
-- Aim buttons stay put while the player aims.
 
 The mouse is ignored on purpose, so a desktop build keeps whatever controls it
 already had — the gamepad is purely the touch overlay. `isTouch` flips true the

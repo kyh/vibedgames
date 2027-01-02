@@ -23,7 +23,7 @@ npm install @vibedgames/gamepad
 
 ## Core concepts
 
-- **Floating stick** — the first free touch anchors a virtual analog stick wherever the finger lands; dragging from the anchor steers. Reads back as `angle` + `magnitude` (0–1 thrust after a dead zone). Past its edge the base slides along with the thumb, so reversing is always a short move (as in Brawl Stars); `stick: { locked: true }` keeps it put.
+- **Floating stick** — the first free touch anchors a virtual analog stick wherever the finger lands; dragging from the anchor steers. Reads back as `angle` + `magnitude` (0–1 thrust after a dead zone). The base stays where the thumb landed until it lifts, even past its edge: a base that follows the thumb leaves the player stuck at full push.
 - **The stick stays out of the way** — it draws only under a thumb. Until the player first drags it, a faint hint sits bottom-left. Check that corner for HUD: move the hint with `stick: { hint: (viewport) => ({ x, y }) }` or drop it with `hint: false`.
 - **Hide the overlay on menus** — on phones it shows before the first touch, so call `setVisible(false)` on the title, pause and results screens and `setVisible(true)` in play.
 - **Action buttons** — either **fixed** (a circle pinned on-screen, e.g. a bottom-right bomb/jump button) or **"rest"** (no position — catches _any_ touch that isn't the stick or a fixed button; this is the "any second finger fires" model).

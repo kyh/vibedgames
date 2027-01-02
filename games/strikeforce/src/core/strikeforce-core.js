@@ -28629,13 +28629,8 @@ function gE(n) {
               let Te = ye.clientX - L,
                 Re = ye.clientY - U,
                 Ue = Math.hypot(Te, Re);
-              // [stick] past its edge the base slides along with the thumb
-              (Ue > x1 &&
-                ((L += Te * (1 - x1 / Ue)),
-                (U += Re * (1 - x1 / Ue)),
-                (Te *= x1 / Ue),
-                (Re *= x1 / Ue),
-                R && (R.stick.style.transform = `translate3d(${L}px,${U}px,0)`)),
+              // [stick] the first drag retires the hint
+              (Ue > x1 && ((Te *= x1 / Ue), (Re *= x1 / Ue)),
                 Ue > 8 && R && R.stick.classList.add("used"),
                 (k = Te / x1),
                 (C = -Re / x1),

@@ -63,40 +63,14 @@ const stickPad = (stick: StickOptions = {}) => {
   return gamepad;
 };
 
-test("the base slides along with a thumb past its edge, so turning back is short", () => {
+test("the base stays where the thumb landed, even past its edge", () => {
   const gamepad = stickPad();
   gamepad.pointerDown(1, 200, 200);
   gamepad.pointerMove(1, 350, 200);
-  const far = gamepad.getStick();
-  assert.equal(far.magnitude, 1);
-  assert.ok(Math.abs(far.anchorX - 286) < 0.01);
-  gamepad.pointerMove(1, 270, 200);
-  const back = gamepad.getStick();
-  assert.ok(back.dx < 0);
-  assert.equal(back.inDeadZone, false);
-});
-
-test("the base stays put inside its edge, and always when locked", () => {
-  const inside = stickPad();
-  inside.pointerDown(1, 200, 200);
-  inside.pointerMove(1, 250, 200);
-  assert.equal(inside.getStick().anchorX, 200);
-
-  const locked = stickPad({ locked: true });
-  locked.pointerDown(1, 200, 200);
-  locked.pointerMove(1, 350, 200);
-  assert.equal(locked.getStick().anchorX, 200);
-  assert.equal(locked.getStickLayout()?.knobX, 264);
-});
-
-test("full push reads exactly 1 at every heading once the base slides", () => {
-  for (let deg = 0; deg < 360; deg += 7) {
-    const gamepad = stickPad();
-    const a = (deg * Math.PI) / 180;
-    gamepad.pointerDown(1, 400, 200);
-    gamepad.pointerMove(1, 400 + Math.cos(a) * 173, 200 + Math.sin(a) * 173);
-    assert.equal(gamepad.getStick().magnitude, 1);
-  }
+  assert.equal(gamepad.getStick().anchorX, 200);
+  assert.equal(gamepad.getStick().magnitude, 1);
+  assert.equal(gamepad.getStickLayout()?.x, 200);
+  assert.equal(gamepad.getStickLayout()?.knobX, 264);
 });
 
 test("the stick hints at itself until it is first dragged, then shows only under a thumb", () => {
