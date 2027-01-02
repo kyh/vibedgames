@@ -61,6 +61,7 @@ const spot = new T.Vector3();
 const lifted = new T.Vector3();
 const tone = new T.Color();
 const warm = new T.Color("#ffb45e");
+const glowing = new T.Color();
 
 /**
  * The shared hit, by force: a bolt's snap (below 0.3), a blow (below 0.65), a throw (above). It is
@@ -81,7 +82,7 @@ export const impact = (stage: Stage, { at, color, force, victim, way }: Hit) => 
   flash(stage, { at: spot, color, life: 0.1 + 0.08 * force, size, way });
   flare(stage, {
     at: spot,
-    color,
+    color: glowing.copy(color).lerp(warm, 0.55),
     distance: 7,
     intensity: 8 + 34 * force,
     life: 0.14 + 0.2 * force,

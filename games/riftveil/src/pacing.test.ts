@@ -101,7 +101,16 @@ test("the first strike that will land is shown, not own spells, far ones or what
   const earlier = { ...zone, i: 2, kind: "zenith", life: 0.4 };
   game.zones.push(earlier);
   assert.equal(groundThreat(game, 0)?.zone, earlier);
-  const lane = { ...earlier, kind: "glacier", x: zone.x - 3, length: 13, duration: 0.55, life: 0.5 };
+
+  const lane = {
+    ...earlier,
+    kind: "glacier",
+    x: zone.x - 3,
+    length: 13,
+    duration: 0.55,
+    life: 0.5,
+  };
+
   game.zones.push(lane);
   assert.equal(groundThreat(game, 0)?.zone, lane);
   player.x -= 6;

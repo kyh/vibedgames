@@ -380,8 +380,17 @@ const sunlance: SpellFx = {
       });
     }
 
-    const shine = { color: new T.Color(gold), distance: 13, intensity: 0, position: new T.Vector3() };
-    shine.position.copy(start).addScaledVector(way, Math.min(length * 0.6, 7)).setY(1);
+    const shine = {
+      color: new T.Color(gold),
+      distance: 13,
+      intensity: 0,
+      position: new T.Vector3(),
+    };
+
+    shine.position
+      .copy(start)
+      .addScaledVector(way, Math.min(length * 0.6, 7))
+      .setY(1);
     stage.shake(start, 0.3);
 
     return {
@@ -799,4 +808,7 @@ const zenith: SpellFx = {
   warm,
 };
 
-export const sola = { spark, glide, sunlance, corona, daybreak, zenith } satisfies Record<string, SpellFx>;
+export const sola = { spark, glide, sunlance, corona, daybreak, zenith } satisfies Record<
+  string,
+  SpellFx
+>;

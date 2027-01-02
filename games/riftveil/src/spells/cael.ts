@@ -529,14 +529,14 @@ const mirror: SpellFx = {
       turn: -1,
     });
   },
-  release: (stage, { body, from: at }) => {
+  release: (stage, { body, from: at, seconds }) => {
     guard(stage, {
       body,
       color: silver,
       over: (one) => {
         burst(stage, one);
       },
-      seconds: 1.1,
+      seconds,
     });
     place.copy(at).setY(0.1);
     dustRing(stage, {

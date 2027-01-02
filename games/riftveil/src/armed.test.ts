@@ -5,7 +5,9 @@ import { createArming } from "./armed.ts";
 const dt = 1 / 60;
 const aim = { x: 3, z: 4 };
 const idle = { x: 1, aim: { x: 9, z: 9 }, keys: [false, false, false, false, false, false] };
-const pressed = (keys: boolean[] | undefined) => (keys ?? []).flatMap((down, i) => (down ? [i] : []));
+
+const pressed = (keys: boolean[] | undefined) =>
+  (keys ?? []).flatMap((down, i) => (down ? [i] : []));
 
 test("a number takes a spell in hand, a second press or another number changes that", () => {
   const arming = createArming();

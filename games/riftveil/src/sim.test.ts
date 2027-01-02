@@ -171,7 +171,7 @@ test("a spell winds up, takes hold where it was aimed, and recharges from the pr
     const [event] = heard(s, "release");
     assert.equal(event?.spell, kind);
 
-    if (spell.shape !== "self") {
+    if (spell.area !== "self") {
       assert.deepEqual([event?.tx, event?.tz], [0, 8]);
     }
   }
@@ -184,7 +184,7 @@ test("a spell aimed past its range is refused and costs nothing", () => {
     const a = at(s.p, 0);
     const beyond = { x: a.x + spell.range + 0.2, z: a.z };
     step(s, [press(slot, { aim: beyond })]);
-    const allowed = spell.shape === "self";
+    const allowed = spell.area === "self";
     assert.equal(a.castSlot === slot, allowed);
     assert.equal(a.cd[slot], allowed ? spell.cooldown : 0);
     step(s, [press(slot, { aim: { x: Number.NaN, z: 0 } })]);
@@ -201,14 +201,14 @@ test("each striking spell hurts a foe in its area once it lands, and spares one 
     }
 
     const { spell } = find(kind);
-    const inside = spell.shape === "point" ? 8 : 3;
+    const inside = spell.area === "point" ? 8 : 3;
     const struck = cast(kind, inside);
     run(struck.s, 4);
     assert.ok(struck.foe.h < 98, `${kind} left ${struck.foe.h}`);
     assert.ok(heard(struck.s, "hit").every((e) => e.owner === 0 && e.spell === kind));
     assert.equal(struck.s.zones.length, 0);
 
-    const missed = cast(kind, inside, { x: -5, z: 8 + (spell.shape === "point" ? 7 : 5) });
+    const missed = cast(kind, inside, { x: -5, z: 8 + (spell.area === "point" ? 7 : 5) });
     Object.assign(missed.foe, { x: 5, z: 2, vx: 0, vz: 0 });
     run(missed.s, 4);
     assert.equal(missed.foe.h, 100, `${kind} strayed`);

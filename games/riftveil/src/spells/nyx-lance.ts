@@ -62,7 +62,12 @@ const make = (stage: Stage) => {
 
   const object = new T.Mesh(
     lanceForm(),
-    glow({ fragmentShader: FRAGMENT, side: T.FrontSide, uniforms: { ...stage.uniforms, ...own }, vertexShader: VERTEX }),
+    glow({
+      fragmentShader: FRAGMENT,
+      side: T.FrontSide,
+      uniforms: { ...stage.uniforms, ...own },
+      vertexShader: VERTEX,
+    }),
   );
 
   object.material.depthWrite = true;

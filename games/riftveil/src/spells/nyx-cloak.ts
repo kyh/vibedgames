@@ -103,7 +103,12 @@ const makeCloak = (stage: Stage) => {
   const object = new T.Group();
   const shell = new T.PlaneGeometry(1, 1, 40, 16);
   shell.translate(0.5, 0.5, 0);
-  const cloth = new T.Mesh(shell, glow({ fragmentShader: CLOTH_FRAGMENT, uniforms, vertexShader: CLOTH_VERTEX }));
+
+  const cloth = new T.Mesh(
+    shell,
+    glow({ fragmentShader: CLOTH_FRAGMENT, uniforms, vertexShader: CLOTH_VERTEX }),
+  );
+
   cloth.renderOrder = 4;
   const form = strip(6, 2);
   const ring = new T.InstancedBufferGeometry();
@@ -114,7 +119,12 @@ const makeCloak = (stage: Stage) => {
   const seeds = Array.from({ length: FEATHERS }, (_, i) => {
     const share = ((i * 7) % FEATHERS) / FEATHERS;
 
-    return [Math.random(), 0.7 + 0.85 * Math.random(), 0.25 + 1.6 * share, 0.32 + 0.3 * Math.random()];
+    return [
+      Math.random(),
+      0.7 + 0.85 * Math.random(),
+      0.25 + 1.6 * share,
+      0.32 + 0.3 * Math.random(),
+    ];
   });
 
   ring.setAttribute("a0", new T.InstancedBufferAttribute(new Float32Array(seeds.flat()), 4));
@@ -234,7 +244,13 @@ const makeGhost = (stage: Stage) => {
 };
 
 /** The shape a fighter leaves in the air, which melts into the floor, or wells up out of it. */
-export const ghost = (stage: Stage, at: T.Vector3, way: T.Vector3, seconds: number, rises = false) => {
+export const ghost = (
+  stage: Stage,
+  at: T.Vector3,
+  way: T.Vector3,
+  seconds: number,
+  rises = false,
+) => {
   stage.take("nyx ghost", makeGhost).start(at, way, seconds, rises);
 };
 

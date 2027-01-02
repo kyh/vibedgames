@@ -221,13 +221,18 @@ const make = (stage: Stage) => {
     const off = Math.sin(s * 1.25) * 0.58 * k + Math.sin(turn) * reach;
     const y = HIGH + 0.34 * Math.cos(s * 1.25 + 0.5) * k + (CLIMBS * r * r) / (r + 1.2);
 
-    return out.set(-way.z * off, y, way.x * off).addScaledVector(way, on).add(own.begin_.value);
+    return out
+      .set(-way.z * off, y, way.x * off)
+      .addScaledVector(way, on)
+      .add(own.begin_.value);
   };
 
   const lead = () => {
     const s = own.front.value;
     path(s - 0.25, spot);
-    path(s + 0.35, along).sub(spot).normalize();
+    path(s + 0.35, along)
+      .sub(spot)
+      .normalize();
     side.crossVectors(world, along).normalize();
     rise.crossVectors(along, side);
     head.matrix.copy(basis.makeBasis(side, rise, along)).setPosition(spot);
@@ -235,7 +240,8 @@ const make = (stage: Stage) => {
     head.matrix.scale(last.setScalar(Math.max(size, 0.001)));
 
     for (const [i, whisker] of whiskers.entries()) {
-      last.copy(spot)
+      last
+        .copy(spot)
         .addScaledVector(along, 1.2)
         .addScaledVector(side, i === 0 ? 0.42 : -0.42)
         .addScaledVector(rise, 0.12);

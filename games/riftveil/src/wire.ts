@@ -152,8 +152,7 @@ export const snapshot = (s: Game) => ({
   zones: s.zones.map((q) => ({ ...trim(q), hits: [...q.hits] })),
 });
 
-const casts = ({ keys }: Input) =>
-  keys?.some((down, slot) => down && isSpellSlot(slot)) === true;
+const casts = ({ keys }: Input) => keys?.some((down, slot) => down && isSpellSlot(slot)) === true;
 
 /**
  * Joins what was pressed since the last tick, so that no tap is lost. A spell lands where it was aimed

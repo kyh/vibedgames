@@ -46,31 +46,84 @@ const ravenForm = () => {
 
   for (let ring = 0; ring < RINGS.length - 1; ring += 1) {
     for (let side = 0; side < SIDES; side += 1) {
-      const corners = [round(ring, side), round(ring, side + 1), round(ring + 1, side + 1), round(ring + 1, side)];
+      const corners = [
+        round(ring, side),
+        round(ring, side + 1),
+        round(ring + 1, side + 1),
+        round(ring + 1, side),
+      ];
+
       face(corners, 0, ring >= BEAK ? 1 : 0, side * 0.1);
     }
   }
 
-  const quill = (root: Spot, turn: number, long: number, wide: number, wing: number, own: number) => {
+  const quill = (
+    root: Spot,
+    turn: number,
+    long: number,
+    wide: number,
+    wing: number,
+    own: number,
+  ) => {
     const [x, y, z] = root;
     const [ox, oz] = [Math.sin(turn), -Math.cos(turn)];
-    const at = (far: number, side: number, drop: number) => [x + ox * far - oz * side, y - drop, z + oz * far + ox * side] satisfies Spot;
-    face([at(0, -wide * 0.6, 0), at(0, wide * 0.6, 0.012), at(long * 0.66, wide, 0.03), at(long * 0.6, -wide, 0.01)], wing, 0, own);
-    face([at(long * 0.6, -wide, 0.01), at(long * 0.66, wide, 0.03), at(long, wide * 0.1, 0.03)], wing, 0, own);
+
+    const at = (far: number, side: number, drop: number) =>
+      [x + ox * far - oz * side, y - drop, z + oz * far + ox * side] satisfies Spot;
+
+    face(
+      [
+        at(0, -wide * 0.6, 0),
+        at(0, wide * 0.6, 0.012),
+        at(long * 0.66, wide, 0.03),
+        at(long * 0.6, -wide, 0.01),
+      ],
+      wing,
+      0,
+      own,
+    );
+    face(
+      [at(long * 0.6, -wide, 0.01), at(long * 0.66, wide, 0.03), at(long, wide * 0.1, 0.03)],
+      wing,
+      0,
+      own,
+    );
   };
 
   for (let i = 0; i < 7; i += 1) {
     const turn = (i - 3) * 0.14;
-    quill([turn * 0.1, 0.02 - Math.abs(i - 3) * 0.006, -0.26], turn, 0.46 - Math.abs(i - 3) * 0.05, 0.045, 0, i * 0.13);
+    quill(
+      [turn * 0.1, 0.02 - Math.abs(i - 3) * 0.006, -0.26],
+      turn,
+      0.46 - Math.abs(i - 3) * 0.05,
+      0.045,
+      0,
+      i * 0.13,
+    );
   }
 
   for (const wing of [-1, 1]) {
     const flip = ([x, y, z]: Spot) => [x * wing, y, z] satisfies Spot;
-    const arm: readonly Spot[] = [[0.05, 0.05, 0.16], [0.34, 0.07, 0.25], [0.62, 0.06, 0.17], [0.74, 0.05, 0.08]];
-    const back: readonly Spot[] = [[0.05, 0.03, -0.14], [0.34, 0.045, -0.02], [0.62, 0.04, -0.02], [0.74, 0.04, 0.02]];
+
+    const arm: readonly Spot[] = [
+      [0.05, 0.05, 0.16],
+      [0.34, 0.07, 0.25],
+      [0.62, 0.06, 0.17],
+      [0.74, 0.05, 0.08],
+    ];
+
+    const back: readonly Spot[] = [
+      [0.05, 0.03, -0.14],
+      [0.34, 0.045, -0.02],
+      [0.62, 0.04, -0.02],
+      [0.74, 0.04, 0.02],
+    ];
 
     for (let i = 0; i < 3; i += 1) {
-      const corners = [arm[i], arm[i + 1], back[i + 1], back[i]].flatMap((spot) => (spot ? [flip(spot)] : []));
+      const corners = [arm[i], arm[i + 1], back[i + 1], back[i]].flatMap((spot) =>
+        spot ? [flip(spot)] : [],
+      );
+
       face(corners, wing, 0, i * 0.17);
     }
 
@@ -79,18 +132,46 @@ const ravenForm = () => {
 
       if (a && b) {
         const thick = 0.045 - i * 0.01;
-        const lower = (spot: Spot, drop: number, aft: number) => flip([spot[0], spot[1] + drop, spot[2] - aft]);
-        face([lower(a, 0, 0), lower(b, 0, 0), lower(b, thick, 0.06), lower(a, thick, 0.06)], wing, 0, 0.3);
-        face([lower(a, 0, 0), lower(b, 0, 0), lower(b, -thick, 0.06), lower(a, -thick, 0.06)], wing, 0, 0.4);
+
+        const lower = (spot: Spot, drop: number, aft: number) =>
+          flip([spot[0], spot[1] + drop, spot[2] - aft]);
+
+        face(
+          [lower(a, 0, 0), lower(b, 0, 0), lower(b, thick, 0.06), lower(a, thick, 0.06)],
+          wing,
+          0,
+          0.3,
+        );
+        face(
+          [lower(a, 0, 0), lower(b, 0, 0), lower(b, -thick, 0.06), lower(a, -thick, 0.06)],
+          wing,
+          0,
+          0.4,
+        );
       }
     }
 
     for (let i = 0; i < 14; i += 1) {
       const inner = Math.min(1, i / 7);
       const outer = Math.max(0, (i - 7) / 6);
-      const root: Spot = [0.1 + 0.52 * inner + 0.12 * outer, 0.045 - i * 0.001, -0.04 + 0.05 * inner + 0.06 * outer];
-      const long = 0.3 + 0.1 * inner + 0.32 * Math.sin(Math.min(1, outer * 1.25) * 1.57) - 0.16 * outer ** 3;
-      quill(flip(root), wing * (0.05 + 0.12 * inner + 1.25 * outer), long, 0.062 - 0.024 * outer, wing, i * 0.07);
+
+      const root: Spot = [
+        0.1 + 0.52 * inner + 0.12 * outer,
+        0.045 - i * 0.001,
+        -0.04 + 0.05 * inner + 0.06 * outer,
+      ];
+
+      const long =
+        0.3 + 0.1 * inner + 0.32 * Math.sin(Math.min(1, outer * 1.25) * 1.57) - 0.16 * outer ** 3;
+
+      quill(
+        flip(root),
+        wing * (0.05 + 0.12 * inner + 1.25 * outer),
+        long,
+        0.062 - 0.024 * outer,
+        wing,
+        i * 0.07,
+      );
     }
   }
 

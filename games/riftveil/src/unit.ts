@@ -65,7 +65,6 @@ const build = (stage: Stage, seat: number, hero: number, color: number) => {
 interface Fall {
   a: Fighter;
   age: number;
-  /** Metres a second. */
   vx: number;
   vz: number;
   drowned: boolean;
@@ -122,7 +121,6 @@ export const createUnit = (stage: Stage, seat: number, color: number) => {
       return current.body;
     },
     wear,
-    /** Holds the pose for a moment, so that a blow is felt. */
     freeze(seconds: number) {
       freeze = Math.max(freeze, seconds);
     },

@@ -28,7 +28,7 @@ const stretchOf = ({ x, z, tx = x, tz = z, spell: kind = "" }: CombatEvent) => {
   const spell = spells.get(kind);
   const far = Math.hypot(tx - x, tz - z);
 
-  return spell?.shape === "lane" && far > 0.01
+  return spell?.area === "lane" && far > 0.01
     ? laneLength({ x, z }, (tx - x) / far, (tz - z) / far, spell.range, spell.radius * 0.6) /
         spell.range
     : 1;

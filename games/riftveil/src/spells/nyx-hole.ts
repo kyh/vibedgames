@@ -161,7 +161,12 @@ const make = (stage: Stage) => {
       const t = (clock - one.leaves) / one.long;
       const near = one.far * (1 - clamp01(t) ** 1.7);
       const angle = one.turn + 2.9 * t * t + 0.5 * t;
-      const shown = t > 0 && t < 1 ? one.size * Math.min(1, t * 9) * (1 - smooth(0.82, 1, t)) * (1 - falling * 0.5) : 0;
+
+      const shown =
+        t > 0 && t < 1
+          ? one.size * Math.min(1, t * 9) * (1 - smooth(0.82, 1, t)) * (1 - falling * 0.5)
+          : 0;
+
       const y = T.MathUtils.lerp(0.02, tall, smooth(0.05, 0.92, t));
       place.set(Math.cos(angle) * near, y, -Math.sin(angle) * near).add(object.position);
       axis.set(Math.sin(i * 2.1), Math.cos(i * 3.7), Math.sin(i * 5.3)).normalize();
@@ -199,7 +204,10 @@ const make = (stage: Stage) => {
       clock = t;
       const opening = clamp01(t / 0.4);
       const falling = smooth(duration - 0.26, duration - 0.02, t);
-      size = whole * (1 - (1 - opening) ** 3 + 0.14 * Math.sin(opening * Math.PI)) * (1 - falling ** 2 * 0.93);
+      size =
+        whole *
+        (1 - (1 - opening) ** 3 + 0.14 * Math.sin(opening * Math.PI)) *
+        (1 - falling ** 2 * 0.93);
       own.age.value = t * 1.25 + falling * 0.7;
       own.open.value = smooth(0.08, 0.6, t) * (1 - falling * 0.55);
       own.heat.value = (0.85 + 0.9 * falling) * (1 - smooth(0.7, 1, falling));
@@ -218,7 +226,11 @@ const make = (stage: Stage) => {
 };
 
 /** A black hole above `at`: `set` it every frame, then `end` it as it bursts. */
-export const hole = (stage: Stage, at: T.Vector3, options: { radius: number; size: number; height: number }) => {
+export const hole = (
+  stage: Stage,
+  at: T.Vector3,
+  options: { radius: number; size: number; height: number },
+) => {
   const one = stage.take("nyx hole", make);
   one.start(at, options);
 

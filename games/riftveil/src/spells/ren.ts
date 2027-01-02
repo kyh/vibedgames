@@ -720,7 +720,10 @@ const storm: SpellFx = {
     stage.shake(spot, 0.3);
 
     for (const claw of [-0.62, -0.2, 0.24, 0.66]) {
-      spot.copy(at).addScaledVector(across, claw).addScaledVector(along, 0.9 + Math.abs(claw));
+      spot
+        .copy(at)
+        .addScaledVector(across, claw)
+        .addScaledVector(along, 0.9 + Math.abs(claw));
       crack(stage, {
         at: spot,
         color: "#ffdf8a",

@@ -66,7 +66,10 @@ const system = (stage: Stage) =>
     slots: ["a0", "a1", "a2", "a3"],
   }));
 
-const tones = ["#5f8f52", "#7c9a4c", "#b9953b", "#d2a845", "#3f7f63"].map((hex) => new T.Color(hex));
+const tones = ["#5f8f52", "#7c9a4c", "#b9953b", "#d2a845", "#3f7f63"].map(
+  (hex) => new T.Color(hex),
+);
+
 const white = new T.Color(1, 1, 1);
 const way = new T.Vector3();
 const from = new T.Vector3();

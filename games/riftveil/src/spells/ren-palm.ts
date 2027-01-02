@@ -135,7 +135,9 @@ const make = (stage: Stage) => {
     update: (dt: number) => {
       own.age.value += dt;
       own.power.value = T.MathUtils.damp(own.power.value, ending ? 0 : 1, ending ? 26 : 34, dt);
-      object.scale.setScalar(size * (1 - 0.68 * Math.exp(-own.age.value * 17)) * (ending ? 1.12 : 1));
+      object.scale.setScalar(
+        size * (1 - 0.68 * Math.exp(-own.age.value * 17)) * (ending ? 1.12 : 1),
+      );
 
       return !ending || own.power.value > 0.03;
     },

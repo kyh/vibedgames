@@ -103,12 +103,6 @@ const make = (stage: Stage) => {
 };
 
 /** The pressure of a clap: a wall of air that runs out through a cone and breaks over at its rim. */
-export const front = (
-  stage: Stage,
-  at: T.Vector3,
-  way: T.Vector3,
-  reach: number,
-  arc: number,
-) => {
+export const front = (stage: Stage, at: T.Vector3, way: T.Vector3, reach: number, arc: number) => {
   stage.take("ren-front", make).start(at, way, reach, arc);
 };

@@ -29,6 +29,8 @@ const to = new T.Vector3();
 
 /** What one fighter stirs up: steps, jumps, landings, dashes, and being thrown. Every frame. */
 export const createMovement = (stage: Stage, body: Body, color?: T.ColorRepresentation) => {
+  const tint = new T.Color(color).lerp(new T.Color("#e9e2d2"), 0.75);
+
   const toes = ["Left", "Right"].map(
     (side) => body.model.getObjectByName(`mixamorig${side}ToeBase`) ?? body.model,
   );
@@ -188,7 +190,7 @@ export const createMovement = (stage: Stage, body: Body, color?: T.ColorRepresen
         to,
         heat: 1.15,
         width: 0.016 + Math.random() ** 2 * 0.07,
-        color: tinted && Math.random() < 0.3 ? color : undefined,
+        color: tinted && color !== undefined && Math.random() < 0.3 ? tint : undefined,
       });
     }
   };

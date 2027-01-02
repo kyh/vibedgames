@@ -105,6 +105,8 @@ export interface Cast {
   aim: T.Vector3;
   /** Unit vector from `from` towards `aim`, on the ground. */
   way: T.Vector3;
+  /** Seconds the aura it puts on lasts, 0 for a spell without one. */
+  seconds: number;
 }
 
 /** Something a spell left in the arena. The effect lives as long as the zone does, and then ends itself. */

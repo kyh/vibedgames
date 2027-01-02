@@ -33,6 +33,7 @@ export const solid = (options: SolidOptions) => {
 
   const material = new T.MeshStandardMaterial({
     depthWrite: !mark,
+    forceSinglePass: true,
     flatShading: true,
     polygonOffset: mark,
     polygonOffsetFactor: -2,

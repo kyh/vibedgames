@@ -1,12 +1,4 @@
-import {
-  benefitFor,
-  endAura,
-  gainFor,
-  holdFor,
-  launch,
-  release,
-  runZones,
-} from "./abilities.ts";
+import { benefitFor, endAura, gainFor, holdFor, launch, release, runZones } from "./abilities.ts";
 import {
   altitude,
   arenaRadius,
@@ -212,7 +204,7 @@ const slack = 0.05;
 
 /** Whether the point a player aims at is within a spell's reach. */
 export const inReach = (spell: Spell, a: Point, aim: Point) =>
-  spell.shape === "self" || len(aim.x - a.x, aim.z - a.z) <= spell.range + slack;
+  spell.area === "self" || len(aim.x - a.x, aim.z - a.z) <= spell.range + slack;
 
 const wind = (a: Fighter, dt: number) => {
   const wasLeaping = a.leap > 0;
@@ -304,7 +296,7 @@ const begin = (a: Fighter, u: Input) => {
   a.cd[slot] = spell.cooldown;
 
   if (isSpellSlot(slot)) {
-    const aim = spell.shape === "self" ? undefined : u.aim;
+    const aim = spell.area === "self" ? undefined : u.aim;
     a.castX = aim?.x ?? a.x;
     a.castZ = aim?.z ?? a.z;
     a.castSlot = slot;
@@ -324,7 +316,7 @@ const windUp = (a: Fighter, dt: number) => {
   const spell: Spell = at(spellsFor(a.kit), slot);
   a.cast = effectTime(a.cast, dt);
 
-  if (spell.shape !== "self" && len(a.castX - a.x, a.castZ - a.z) > 1) {
+  if (spell.area !== "self" && len(a.castX - a.x, a.castZ - a.z) > 1) {
     face(a, a.castX, a.castZ);
   }
 

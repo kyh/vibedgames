@@ -275,9 +275,19 @@ const make = (stage: Stage) => {
       const row = i % 2;
       const burst = Math.sin(lag * Math.PI) * 0.45;
       const reach = lerp(0.7 * (1 + hum), 0.82, lag) + burst - gone * 0.55;
-      const high = lerp(1 + (1 - fall) * 2.1, 0.72 + row * 0.62 + Math.sin(age * 2.4 + i) * 0.05, lag);
+
+      const high = lerp(
+        1 + (1 - fall) * 2.1,
+        0.72 + row * 0.62 + Math.sin(age * 2.4 + i) * 0.05,
+        lag,
+      );
+
       const size = lerp(1, 0.36, lag) * (1 - gone) * left * (0.55 + 0.45 * fall);
-      place.position.set(foot.x + Math.cos(turn) * reach, high + lift * open, foot.z + Math.sin(turn) * reach);
+      place.position.set(
+        foot.x + Math.cos(turn) * reach,
+        high + lift * open,
+        foot.z + Math.sin(turn) * reach,
+      );
       place.rotation.set(0, -turn, hum * 2 - lag * 0.14);
       place.scale.setScalar(size);
       place.updateMatrix();

@@ -7,11 +7,6 @@ import { sola } from "./sola.ts";
 import { varr } from "./varr.ts";
 
 /** How every ability looks, by its kind. */
-export const book: Partial<Record<string, SpellFx>> = {
-  ...cael,
-  ...varr,
-  ...iria,
-  ...sola,
-  ...ren,
-  ...nyx,
-};
+export const looks = new Map<string, SpellFx>(
+  [cael, varr, iria, sola, ren, nyx].flatMap((hero) => Object.entries(hero)),
+);

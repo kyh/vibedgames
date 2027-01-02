@@ -206,7 +206,17 @@ test("a guest predicts every dodge and spell of every hero exactly as the host p
         const b = { ...at(view.p, 0) };
         step(s, [input]);
 
-        for (const key of ["x", "z", "fx", "fz", "cast", "hold", "leap", "auraT", "burn"] as const) {
+        for (const key of [
+          "x",
+          "z",
+          "fx",
+          "fz",
+          "cast",
+          "hold",
+          "leap",
+          "auraT",
+          "burn",
+        ] as const) {
           assert.ok(Math.abs(b[key] - a[key]) < 1e-6, `${kind} ${key} at ${n}`);
         }
 
@@ -311,7 +321,11 @@ const online = (kit: number, slot: number, fps: number, lag: number, offset: num
     jerk = Math.max(jerk, Math.hypot(after.x - before.x, after.z - before.z) - own);
   }
 
-  return { s, jerk, casts: s.events.filter((e) => (e.k === "cast" || e.k === "dash") && e.i === 0).length };
+  return {
+    s,
+    jerk,
+    casts: s.events.filter((e) => (e.k === "cast" || e.k === "dash") && e.i === 0).length,
+  };
 };
 
 test("over a slow line each spell a guest clicks is cast once, without a jerk", () => {

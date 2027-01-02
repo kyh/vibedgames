@@ -198,12 +198,12 @@ export const reticle = (scene: T.Scene, ground: T.IUniform<number>) => {
     const distance = Math.hypot(dx, dz) || 1;
     const allowed = inReach(spell, a, aim);
     uniforms.clock.value += calm.matches ? 0 : dt;
-    uniforms.form.value = forms[spell.shape];
+    uniforms.form.value = forms[spell.area];
     uniforms.aim.value.set(aim.x, aim.z);
     uniforms.way.value.set(dx / distance, dz / distance);
     uniforms.range.value = spell.range;
     uniforms.cut.value =
-      spell.shape === "lane"
+      spell.area === "lane"
         ? laneLength(a, dx / distance, dz / distance, spell.range, spell.radius * 0.6)
         : spell.range;
     uniforms.radius.value = spell.radius || 1.1;

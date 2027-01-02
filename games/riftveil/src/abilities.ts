@@ -74,7 +74,12 @@ const balm = 13;
 
 const blowOf = (kind: string) => blows.get(kind) ?? ([0, 0] as const);
 
-const auraTime: Record<Exclude<Aura, "">, number> = { jade: 3, mirror: 1.1, shell: 1.6, shroud: 1.3 };
+const auraTime: Record<Exclude<Aura, "">, number> = {
+  jade: 3,
+  mirror: 1.1,
+  shell: 1.6,
+  shroud: 1.3,
+};
 
 const isAura = (kind: string): kind is keyof typeof auraTime => Object.hasOwn(auraTime, kind);
 
@@ -143,7 +148,10 @@ const beatTimes = new Map<string, readonly number[]>([
 ]);
 
 /** Where blade `k` of a Bladefall lands. The last and largest takes the middle. */
-export const bladeSpot = ({ id, x, z, radius }: Pick<Zone, "id" | "radius" | "x" | "z">, k: number) => {
+export const bladeSpot = (
+  { id, x, z, radius }: Pick<Zone, "id" | "radius" | "x" | "z">,
+  k: number,
+) => {
   const angle = id * 1.7 + k * 2.4;
   const out = k === 5 ? 0 : radius * (0.42 + 0.13 * (k % 3));
 
@@ -264,7 +272,7 @@ const sweep = (s: Game, i: number, spell: Spell, bonus: number) => {
 const open = (s: Game, i: number, spell: Spell, bonus: number) => {
   const a = at(s.p, i);
   const whole = zoneTime.get(spell.kind) ?? 1;
-  const lane = spell.shape === "lane";
+  const lane = spell.area === "lane";
   const length = lane ? laneLength(a, a.fx, a.fz, spell.range, spell.radius * 0.6) : 0;
   const duration = lane && spell.kind !== "sunlance" ? (whole * length) / spell.range : whole;
   s.id += 1;
@@ -321,7 +329,7 @@ export const release = (s: Game, i: number, slot: number, bonus: number) => {
   const { kind, radius } = spell;
   emit(s, "release", a, i, { spell: kind, tx: a.castX, tz: a.castZ });
 
-  if (spell.shape === "cone") {
+  if (spell.area === "cone") {
     sweep(s, i, spell, bonus);
   } else if (zoneTime.has(kind)) {
     open(s, i, spell, bonus);
@@ -546,10 +554,10 @@ export const runZones = (s: Game, dt: number) => {
 };
 
 /** Seconds from the release of a spell until it lands `distance` metres away. */
-export const landsIn = ({ kind, range, shape }: Spell, distance: number) => {
+export const landsIn = ({ area, kind, range }: Spell, distance: number) => {
   const whole = zoneTime.get(kind) ?? 0;
 
-  if (shape === "lane") {
+  if (area === "lane") {
     return kind === "sunlance" ? 0 : (whole * distance) / range;
   }
 

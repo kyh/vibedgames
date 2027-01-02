@@ -61,7 +61,14 @@ const near = new T.Vector3();
 const up = new T.Vector3(0, 1, 0);
 const back = new T.Vector3();
 
-const bezier = (out: T.Vector3, a: T.Vector3, b: T.Vector3, c: T.Vector3, d: T.Vector3, t: number) => {
+const bezier = (
+  out: T.Vector3,
+  a: T.Vector3,
+  b: T.Vector3,
+  c: T.Vector3,
+  d: T.Vector3,
+  t: number,
+) => {
   const s = 1 - t;
 
   return out
@@ -126,8 +133,24 @@ const makeFlock = (stage: Stage) => {
 
     spot.copy(bird.prey).setY(0.12);
     stain(stage, { at: spot, life: 2.8, radius: 1.2 });
-    feathers(stage, { at: spot, count: 6, life: [1.6, 2.6], size: [0.2, 0.36], speed: [1.5, 4.5], spread: 0.9 });
-    dust(stage, { at: spot, color: soot, count: 4, density: 0.7, life: [0.4, 0.9], size: [0.3, 0.65], speed: [1, 3], spread: 1.1 });
+    feathers(stage, {
+      at: spot,
+      count: 6,
+      life: [1.6, 2.6],
+      size: [0.2, 0.36],
+      speed: [1.5, 4.5],
+      spread: 0.9,
+    });
+    dust(stage, {
+      at: spot,
+      color: soot,
+      count: 4,
+      density: 0.7,
+      life: [0.4, 0.9],
+      size: [0.3, 0.65],
+      speed: [1, 3],
+      spread: 1.1,
+    });
   };
 
   const fly = (bird: Bird, k: number, dt: number) => {
@@ -156,7 +179,10 @@ const makeFlock = (stage: Stage) => {
       }
 
       const t = clamp01((age - dives) / DIVE) ** 1.35;
-      bend.copy(bird.top).addScaledVector(bird.heading, 1.1).setY(bird.top.y + 0.35);
+      bend
+        .copy(bird.top)
+        .addScaledVector(bird.heading, 1.1)
+        .setY(bird.top.y + 0.35);
       near.subVectors(bird.top, bird.prey).multiplyScalar(0.35).add(bird.prey);
       bezier(bird.at, bird.top, bend, near, bird.prey, t);
     } else {
@@ -187,7 +213,10 @@ const makeFlock = (stage: Stage) => {
       }
     }
 
-    bird.fold = bird.diving && since < -0.05 ? smooth(0, 0.35, 1 + since / DIVE) : T.MathUtils.damp(bird.fold, 0, 18, dt);
+    bird.fold =
+      bird.diving && since < -0.05
+        ? smooth(0, 0.35, 1 + since / DIVE)
+        : T.MathUtils.damp(bird.fold, 0, 18, dt);
     bird.beat += dt * (bird.diving ? 9 : 27 + k);
     const open = 1 - 0.75 * bird.fold;
     bird.shoulder = (Math.sin(bird.beat) * 0.85 + 0.16) * open + 0.1 * bird.fold;
@@ -227,7 +256,15 @@ const makeFlock = (stage: Stage) => {
         bird.from.y += 0.3 + 0.1 * (k % 2);
         bird.at.copy(bird.from);
         bird.way.set(zone.fx, 0.4, zone.fz).normalize();
-        Object.assign(bird, { bank: 0, beat: k * 1.9, diving: false, fold: 0, gone: 0, struck: false, victim: -1 });
+        Object.assign(bird, {
+          bank: 0,
+          beat: k * 1.9,
+          diving: false,
+          fold: 0,
+          gone: 0,
+          struck: false,
+          victim: -1,
+        });
         bird.tail = trail(stage, { color: ink, life: 0.2, solid: 0.9, width: 0.24 });
       }
     },
@@ -262,6 +299,24 @@ export const warmFlock = (stage: Stage) => {
 /** A beak in the flesh: a small black burst that leaves feathers. */
 export const peck = (stage: Stage, at: T.Vector3, way: T.Vector3, force: number) => {
   flash(stage, { at, color: bone, life: 0.07, size: 0.4 + force, way });
-  dust(stage, { at, color: ink, count: 4, density: 0.85, life: [0.25, 0.5], size: [0.16, 0.38], speed: [2, 6], spread: 0.6, way });
-  feathers(stage, { at, count: 5, life: [1.2, 2.2], size: [0.18, 0.34], speed: [1.5, 5], spread: 1, way });
+  dust(stage, {
+    at,
+    color: ink,
+    count: 4,
+    density: 0.85,
+    life: [0.25, 0.5],
+    size: [0.16, 0.38],
+    speed: [2, 6],
+    spread: 0.6,
+    way,
+  });
+  feathers(stage, {
+    at,
+    count: 5,
+    life: [1.2, 2.2],
+    size: [0.18, 0.34],
+    speed: [1.5, 5],
+    spread: 1,
+    way,
+  });
 };

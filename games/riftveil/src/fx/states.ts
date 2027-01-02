@@ -37,8 +37,8 @@ export const createStates = (stage: Stage, body: Body) => {
   const freeze = (root: number) => {
     body.foot(foot);
 
-    for (let i = 0; i < 9; i += 1) {
-      const turn = (i / 9) * Math.PI * 2 + Math.random() * 0.5;
+    for (let i = 0; i < 5; i += 1) {
+      const turn = (i / 5) * Math.PI * 2 + Math.random() * 0.5;
       const near = 0.2 + Math.random() * 0.2;
       spot.set(foot.x + Math.cos(turn) * near, 0, foot.z + Math.sin(turn) * near);
 
@@ -49,7 +49,7 @@ export const createStates = (stage: Stage, body: Body) => {
         hold: root,
         lean: turn,
         melts: 0.06,
-        tall: 0.35 + Math.random() ** 2 * 0.75,
+        tall: 0.2 + Math.random() ** 2 * 0.3,
         tilt: 0.25 + Math.random() * 0.45,
         wide: 0.06 + Math.random() * 0.08,
       });

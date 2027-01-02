@@ -4,7 +4,7 @@
  * `arc` radians to each side. `self` is a circle around the caster, or only the caster when `radius`
  * is 0.
  */
-export type Shape = "cone" | "lane" | "point" | "self";
+export type Area = "cone" | "lane" | "point" | "self";
 
 export interface Spell {
   /** Names the ability everywhere: simulation, icon, pose and effect. No two abilities share one. */
@@ -13,7 +13,7 @@ export interface Spell {
   color: number;
   cooldown: number;
   description: string;
-  shape: Shape;
+  area: Area;
   /** Metres from the caster it can reach. */
   range: number;
   radius: number;
@@ -28,7 +28,7 @@ const spell = (
   color: number,
   cooldown: number,
   description: string,
-  form: Partial<Pick<Spell, "arc" | "radius" | "range" | "shape" | "windup">> = {},
+  form: Partial<Pick<Spell, "arc" | "radius" | "range" | "area" | "windup">> = {},
 ) => {
   const ability: Spell = {
     arc: 0,
@@ -39,7 +39,7 @@ const spell = (
     name,
     radius: 0,
     range: 0,
-    shape: "self",
+    area: "self",
     windup: 0,
     ...form,
   };
@@ -69,13 +69,13 @@ export const heroes = [
       spell("crescent", "Crescent", 0x5f_dc_ff, 4.5, "Sweep a great spectral blade", {
         arc: 1.05,
         range: 6.5,
-        shape: "cone",
+        area: "cone",
         windup: 0.26,
       }),
       spell("bladefall", "Bladefall", 0x8a_d2_ff, 7.5, "Six swords rain on the mark", {
         radius: 3.3,
         range: 15,
-        shape: "point",
+        area: "point",
         windup: 0.3,
       }),
       spell("mirror", "Mirror Guard", 0xc9_f6_ff, 9, "Turn every bolt back for 1.1s", {
@@ -84,7 +84,7 @@ export const heroes = [
       spell("riftbreak", "Riftbreak", 0x45_b8_ff, 10, "Tear the floor open in a line", {
         radius: 1.25,
         range: 14,
-        shape: "lane",
+        area: "lane",
         windup: 0.42,
       }),
     ],
@@ -99,13 +99,13 @@ export const heroes = [
       spell("cinderwave", "Cinderwave", 0xff_6a_2a, 5.5, "Molten slabs burst up in a line", {
         radius: 1.35,
         range: 12,
-        shape: "lane",
+        area: "lane",
         windup: 0.34,
       }),
       spell("meteor", "Meteor", 0xff_9a_38, 8.5, "Call down a burning rock", {
         radius: 4.3,
         range: 17,
-        shape: "point",
+        area: "point",
         windup: 0.34,
       }),
       spell("shell", "Magma Shell", 0xff_7a_32, 5.5, "Armor for 1.6s, then it bursts", {
@@ -115,7 +115,7 @@ export const heroes = [
       spell("quake", "Skybreaker", 0xff_54_22, 10, "Leap to the mark and break the ground", {
         radius: 4.6,
         range: 11,
-        shape: "point",
+        area: "point",
         windup: 0.2,
       }),
     ],
@@ -130,13 +130,13 @@ export const heroes = [
       spell("glacier", "Glacier", 0x7a_d8_ff, 5.5, "Ice spikes race along the floor", {
         radius: 1.2,
         range: 13,
-        shape: "lane",
+        area: "lane",
         windup: 0.28,
       }),
       spell("blizzard", "Blizzard", 0xa8_dc_ff, 10, "A storm that bites and slows for 3s", {
         radius: 4,
         range: 14,
-        shape: "point",
+        area: "point",
         windup: 0.34,
       }),
       spell("bloom", "Frost Bloom", 0x8c_f0_ff, 7, "Push foes back and erase their bolts", {
@@ -146,7 +146,7 @@ export const heroes = [
       spell("zero", "Absolute Zero", 0x5f_c4_ff, 12, "Freeze foes solid for 1s", {
         radius: 3.75,
         range: 13,
-        shape: "point",
+        area: "point",
         windup: 0.4,
       }),
     ],
@@ -161,7 +161,7 @@ export const heroes = [
       spell("sunlance", "Sunlance", 0xff_d0_4a, 6, "A beam pierces everyone in its path", {
         radius: 0.9,
         range: 17,
-        shape: "lane",
+        area: "lane",
         windup: 0.46,
       }),
       spell("corona", "Corona", 0xff_b0_30, 7, "Flare up, push foes back and burn them", {
@@ -171,13 +171,13 @@ export const heroes = [
       spell("daybreak", "Daybreak", 0xff_e9_9a, 12, "Warm ground heals you and burns foes", {
         radius: 3.2,
         range: 9,
-        shape: "point",
+        area: "point",
         windup: 0.3,
       }),
       spell("zenith", "Zenith", 0xff_dc_60, 11, "A pillar of sunlight strikes the mark", {
         radius: 4.1,
         range: 16,
-        shape: "point",
+        area: "point",
         windup: 0.4,
       }),
     ],
@@ -192,13 +192,13 @@ export const heroes = [
       spell("thunderclap", "Thunderclap", 0x8a_ff_e0, 5, "Blast foes back and shock them", {
         arc: 0.78,
         range: 6.5,
-        shape: "cone",
+        area: "cone",
         windup: 0.24,
       }),
       spell("cyclone", "Cyclone", 0x6c_f0_b4, 9, "Send out a tornado that drags foes along", {
         radius: 2.2,
         range: 14,
-        shape: "lane",
+        area: "lane",
         windup: 0.34,
       }),
       spell("jade", "Jade Wind", 0x58_ff_a8, 14, "Heal 13, shed effects and run faster", {
@@ -207,7 +207,7 @@ export const heroes = [
       spell("dragon", "Storm Dragon", 0x66_ff_d8, 11, "Become lightning and strike through foes", {
         radius: 1.5,
         range: 11,
-        shape: "lane",
+        area: "lane",
         windup: 0.34,
       }),
     ],
@@ -226,18 +226,25 @@ export const heroes = [
       spell("ravens", "Dusk Ravens", 0xa8_6c_ff, 9.5, "Five ravens hunt foes at the mark", {
         radius: 4.2,
         range: 16,
-        shape: "point",
+        area: "point",
         windup: 0.3,
       }),
       spell("shroud", "Shroud", 0x8a_5c_ff, 8.5, "Turn to smoke, untouchable for 1.3s", {
         windup: 0.1,
       }),
-      spell("singularity", "Singularity", 0xb8_4c_ff, 12, "A black hole drags foes in, then bursts", {
-        radius: 4.6,
-        range: 14,
-        shape: "point",
-        windup: 0.4,
-      }),
+      spell(
+        "singularity",
+        "Singularity",
+        0xb8_4c_ff,
+        12,
+        "A black hole drags foes in, then bursts",
+        {
+          radius: 4.6,
+          range: 14,
+          area: "point",
+          windup: 0.4,
+        },
+      ),
     ],
   },
 ] as const satisfies readonly Hero[];

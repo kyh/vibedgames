@@ -104,7 +104,10 @@ export interface StainOptions {
 }
 
 /** Wet ink on the floor, black with the sky in it. It dries from the rim inwards. */
-export const stain = (stage: Stage, { at, delay = 0, length = 0, life, radius, spread = 0.14, way }: StainOptions) => {
+export const stain = (
+  stage: Stage,
+  { at, delay = 0, length = 0, life, radius, spread = 0.14, way }: StainOptions,
+) => {
   const swarm = system(stage);
   const birth = stage.now + delay;
   const one = swarm.claim(birth + life);

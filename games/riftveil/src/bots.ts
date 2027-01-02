@@ -102,13 +102,13 @@ const wants = (spell: Spell, a: Fighter, { distance, threats, blocked, screened 
     }
 
     default: {
-      if (spell.shape === "self") {
+      if (spell.area === "self") {
         return distance < spell.radius && !screened;
       }
 
-      const open = spell.shape === "cone" ? !screened : !blocked;
+      const open = spell.area === "cone" ? !screened : !blocked;
 
-      return distance < spell.range - 0.3 && (spell.shape === "point" || open);
+      return distance < spell.range - 0.3 && (spell.area === "point" || open);
     }
   }
 };
@@ -118,11 +118,11 @@ const comfort = (a: Fighter, spell: Spell | undefined) => {
     return 12;
   }
 
-  if (spell?.shape === "cone") {
+  if (spell?.area === "cone") {
     return spell.range - 1.5;
   }
 
-  return spell?.shape === "self" && spell.radius > 0 ? spell.radius - 1.2 : 7;
+  return spell?.area === "self" && spell.radius > 0 ? spell.radius - 1.2 : 7;
 };
 
 const foresight = 0.5;
@@ -164,7 +164,7 @@ const mark = (a: Fighter, b: Fighter, distance: number, spell: Spell | undefined
   const lead = Math.min(foresight, time);
   const x = b.x + lead * b.dx - a.x;
   const z = b.z + lead * b.dz - a.z;
-  const range = spell && spell.shape !== "self" ? spell.range - 0.1 : Infinity;
+  const range = spell && spell.area !== "self" ? spell.range - 0.1 : Infinity;
   const limit = Math.min(1, range / (len(x, z) || 1));
 
   return { x: a.x + x * limit, z: a.z + z * limit };

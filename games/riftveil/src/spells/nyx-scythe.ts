@@ -11,7 +11,11 @@ const scytheForm = (radius: number) => {
   const trim: number[] = [];
   const index: number[] = [];
 
-  const ring = (corners: readonly (readonly [T.Vector3, number])[], along: number, first: boolean) => {
+  const ring = (
+    corners: readonly (readonly [T.Vector3, number])[],
+    along: number,
+    first: boolean,
+  ) => {
     const start = position.length / 3;
 
     for (const [at, edge] of corners) {
@@ -50,7 +54,10 @@ const scytheForm = (radius: number) => {
     const spine = radius - 0.02 - 1.05 * s ** 2.3;
     const wide = 1.12 * (1 - s) ** 0.75 * (0.55 + 0.45 * smooth(0, 0.18, s)) + 0.004;
     const thick = 0.07 * (1 - s * 0.8);
-    const at = (r: number, y: number) => new T.Vector3(-Math.sin(turn) * r, y - 0.1 * s, Math.cos(turn) * r);
+
+    const at = (r: number, y: number) =>
+      new T.Vector3(-Math.sin(turn) * r, y - 0.1 * s, Math.cos(turn) * r);
+
     ring(
       [
         [at(spine, 0), 0],
@@ -170,11 +177,20 @@ const make = (stage: Stage) => {
 
   const uniforms = { ...stage.uniforms, ...own };
   const object = new T.Group();
-  const blade = new T.Mesh(scytheForm(4.75), glow({ fragmentShader: BLADE_FRAGMENT, uniforms, vertexShader: BLADE_VERTEX }));
+
+  const blade = new T.Mesh(
+    scytheForm(4.75),
+    glow({ fragmentShader: BLADE_FRAGMENT, uniforms, vertexShader: BLADE_VERTEX }),
+  );
+
   const { material } = blade;
   material.depthWrite = true;
   blade.castShadow = true;
-  const wake = new T.Mesh(wakeForm(), glow({ fragmentShader: WAKE_FRAGMENT, uniforms, vertexShader: WAKE_VERTEX }));
+
+  const wake = new T.Mesh(
+    wakeForm(),
+    glow({ fragmentShader: WAKE_FRAGMENT, uniforms, vertexShader: WAKE_VERTEX }),
+  );
 
   for (const [order, mesh] of [blade, wake].entries()) {
     mesh.frustumCulled = false;
@@ -240,7 +256,12 @@ const make = (stage: Stage) => {
       own.old.value = after;
       own.span.value = Math.min(5.7, SWEEP * run + 0.05);
       own.turned.value = -turn;
-      pose(turn, T.MathUtils.lerp(1.45, 1.02, run), T.MathUtils.lerp(0.5, 0.05, smooth(0, 0.3, t)), T.MathUtils.lerp(-1.35, -0.34, smooth(0, 0.22, t)));
+      pose(
+        turn,
+        T.MathUtils.lerp(1.45, 1.02, run),
+        T.MathUtils.lerp(0.5, 0.05, smooth(0, 0.3, t)),
+        T.MathUtils.lerp(-1.35, -0.34, smooth(0, 0.22, t)),
+      );
       wake.visible = true;
 
       return true;

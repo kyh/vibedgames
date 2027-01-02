@@ -95,7 +95,7 @@ const PAINT = `
     float hair=ramp(thin,thin*.3,here.b)*ramp(.25,.65,hurt*(.5+here.g))*.8;
     float long_=lane?gash:spokes(vAt,r,vForm.w,reach*.98)+step(vForm.y,3.)*ramp(vForm.y-.1,vForm.y,abs(atan(vAt.y,vAt.x)))*9.;
     float split=(lane?vSize.y*.13*(.5+n.r):min(.085,reach*.032)*max(1.-far*.85,0.)*(.6+fine.r))*there+1e-4;
-    float cleft=ramp(split,split*.5,long_+(fine.g-.5)*.05);
+    float cleft=ramp(split,split*.5,long_+(fine.g-.5)*.05)*(lane?ramp(0.,.8,vAt.x):1.);
     float dark=clamp(max(max(seam,hair),cleft),0.,1.);
     // The lip towards the sun is lit, the far one is in shade.
     vec2 to=normalize(sun.xz+1e-4);
