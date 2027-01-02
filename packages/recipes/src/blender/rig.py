@@ -1029,7 +1029,8 @@ class Parts:
         skirts = [i for i, bones in enumerate(named) if {"Hips", *THIGHS} <= bones]
         skirts = [i for i in skirts if i in self.trees]
         legs = {"Hips", *(s + n for s in SIDES for n in ("UpLeg", "Leg"))}
-        under = [i for i, bones in enumerate(named) if bones and bones <= legs]
+        # A belt goes with the hips alone: no leg comes through it, and half of it is in sight.
+        under = [i for i, bones in enumerate(named) if bones <= legs and bones - {"Hips"}]
         under = [i for i in under if i not in skirts or not self.drapes(i, J)]
         around = [Vector((math.cos(a), math.sin(a), 0)) for a in np.arange(8) * math.pi / 4]
         chains = {s: np.array([J[s + n] for n in ("Foot", "Leg", "UpLeg")]) for s in SIDES}
