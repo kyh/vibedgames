@@ -188,6 +188,7 @@ export const bodyMotion = (
 
   const start = (kind: string, windup: number, variant: number, lasts = false) => {
     const time = windup || attackTime;
+    unwound = wrap(spun);
     act = {
       kind,
       track: hero.track(kind, variant, time),
