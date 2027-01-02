@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, beforeEach, describe, test } from "node:test";
 import type { JsonValue } from "@repo/contract/json";
+import { recipeJobEnded } from "@repo/contract/asset/recipe-job-wire";
 import { creditEntry, generation } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call } from "@orpc/server";
@@ -40,7 +41,7 @@ const seedUser = async (balanceMicro: number) => {
 };
 
 interface Job {
-  status: "queued" | "running" | "done" | "failed";
+  status: "queued" | "running" | "done" | "failed" | "cancelled";
   userId: string;
   final: JsonValue;
   error: string | null;
@@ -95,6 +96,11 @@ const routeMedia: (request: UpstreamRequest) => UpstreamReply = (request) => {
     job.status = "done";
   }
 
+  if (action === "cancel") {
+    job.status = "cancelled";
+    job.error = "Cancelled.";
+  }
+
   if (action === "final") {
     job.final ??= z.json().parse(JSON.parse(request.body));
     job.staleRead = false;
@@ -103,7 +109,7 @@ const routeMedia: (request: UpstreamRequest) => UpstreamReply = (request) => {
   return answer({
     capSeconds: 120,
     createdAt: 0,
-    endedAt: job.status === "done" || job.status === "failed" ? 1 : null,
+    endedAt: recipeJobEnded(job) ? 1 : null,
     error: job.error,
     final: job.staleRead === true ? null : job.final,
     idleSeconds: job.idleSeconds ?? null,
@@ -177,6 +183,8 @@ const contextAs = (userId: string, withMedia = true) => {
 const r2 = { bucket: d1.bucket, siteUrl: "https://www.vibedgames.com" };
 
 const VIDEO = "https://v3.fal.media/files/clip.mp4";
+
+const PNG = "https://v3.fal.media/files/hero.png";
 
 const submit = async (userId = "user-1", withMedia = true) => {
   const job = await call(
@@ -328,6 +336,134 @@ describe("hosted recipe jobs", () => {
     assert.equal(failed.cost_usd, 0);
     assert.equal(failed.error, "video_url has no video stream.");
     assert.ok(await ledgerHas("generation_release"));
+  });
+
+  test("cancel stops a running job and bills the time it ran", async () => {
+    const { job_id: jobId } = await submit();
+    const job = jobs.get(jobId);
+    assert.ok(job);
+    Object.assign(job, { seconds: 200, status: "running" });
+
+    const stopped = await call(
+      assetRouter.status,
+      { action: "cancel", job_id: jobId, wait_seconds: 0 },
+      { context: contextAs("user-1") },
+    );
+
+    assert.equal(stopped.status, "cancelled");
+    assert.equal(stopped.cost_usd, (200 * 72) / MICRO_PER_USD);
+    assert.deepEqual(stopped.outputs, []);
+    assert.equal(await generationStatus(jobId), "settled");
+  });
+
+  test("cancel charges nothing for a job that had not started", async () => {
+    const { job_id: jobId } = await submit();
+    const job = jobs.get(jobId);
+    assert.ok(job);
+    Object.assign(job, { seconds: 0, status: "running" });
+
+    const stopped = await call(
+      assetRouter.status,
+      { action: "cancel", job_id: jobId, wait_seconds: 0 },
+      { context: contextAs("user-1") },
+    );
+
+    assert.equal(stopped.cost_usd, 0);
+    assert.ok(await ledgerHas("generation_release"));
+  });
+
+  test("cancel leaves a finished job's outcome and another account's job alone", async () => {
+    const { job_id: jobId } = await submit();
+    const job = jobs.get(jobId);
+    assert.ok(job);
+
+    await assert.rejects(
+      call(
+        assetRouter.status,
+        { action: "cancel", job_id: jobId, wait_seconds: 0 },
+        { context: contextAs("user-2") },
+      ),
+      /No recipe job/u,
+    );
+    assert.equal(job.status, "queued");
+
+    job.status = "done";
+
+    const done = await call(
+      assetRouter.status,
+      { action: "cancel", job_id: jobId, wait_seconds: 0 },
+      { context: contextAs("user-1") },
+    );
+
+    assert.equal(done.status, "done");
+  });
+
+  test("an image tool's typed fields become the command's own flags", async () => {
+    const context = contextAs("user-1");
+
+    await call(
+      assetRouter.chromaClean,
+      { decontam: false, image_urls: [PNG, PNG], tolerance: 60, wait_seconds: 0 },
+      { context },
+    );
+    await call(
+      assetRouter.sliceSpritesheet,
+      {
+        action: "walk",
+        cols: 4,
+        image_url: PNG,
+        patch_frames: [4, 6],
+        patch_url: PNG,
+        rows: 2,
+        wait_seconds: 0,
+      },
+      { context },
+    );
+
+    const params = started.map((body) =>
+      z.object({ files: z.json(), params: z.record(z.string(), z.json()) }).parse(body),
+    );
+
+    assert.deepEqual(params[0]?.params, {
+      args: [
+        "clean",
+        "--input=.",
+        "--out-dir=out",
+        "--chroma=#00FF00",
+        "--no-decontam",
+        "--tolerance=60",
+      ],
+      input_names: ["frame-01.png", "frame-02.png"],
+      tool: "chroma-clean",
+    });
+    assert.deepEqual(params[1]?.params, {
+      args: [
+        "board.png",
+        "--out-dir=out",
+        "--json",
+        "--character=character.json",
+        "--action=walk",
+        "--chroma=#00FF00",
+        "--cols=4",
+        "--patch-frames=4,6",
+        "--rows=2",
+        "--patch=patch.png",
+      ],
+      input_names: ["board.png", "patch.png"],
+      tool: "slice-spritesheet",
+    });
+  });
+
+  test("an image tool refuses fields that do not go together before holding anything", async () => {
+    await assert.rejects(
+      call(
+        assetRouter.scaleImage,
+        { factor: 2, image_url: PNG, size: "64x64", wait_seconds: 0 },
+        { context: contextAs("user-1") },
+      ),
+      /validation failed/iu,
+    );
+    assert.deepEqual(await ledgerKinds(), []);
   });
 
   test("releases the hold when a done job's outputs are no longer kept", async () => {

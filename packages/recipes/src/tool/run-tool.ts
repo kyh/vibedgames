@@ -14,7 +14,7 @@ const placeInputs = (ctx: Context, dir: string) => {
   const list = Array.isArray(sources) ? sources : [];
 
   return list.map((source, index) => {
-    const name = ctx.params.input_names?.[index] ?? `input-${index + 1}${path.extname(source)}`;
+    const name = ctx.params.input_names[index] ?? path.basename(source);
     const target = insideDir(dir, name);
     copyFileSync(source, target);
 

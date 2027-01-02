@@ -1,18 +1,9 @@
-import type {
-  AssetRecipe,
-  HostedAssetToolName,
-  HostedToolProcedure,
-  RecipeProcedure,
-} from "@repo/contract/asset/recipe-schema";
-import {
-  byHostedToolProcedure,
-  byRecipeProcedure,
-  hostedToolProcedure,
-  recipeProcedure,
-} from "@repo/contract/asset/recipe-schema";
+import type { AssetRecipe, RecipeProcedure } from "@repo/contract/asset/recipe-schema";
+import { byRecipeProcedure, recipeProcedure } from "@repo/contract/asset/recipe-schema";
 
 import type { ORPCContext } from "../orpc.ts";
 import { os, requireSession } from "../orpc.ts";
+import { imageToolRouter } from "./image-tool-router.ts";
 import { recipeStatus, submitRecipe } from "./recipe-jobs.ts";
 
 const authed = os.asset.use(requireSession);
@@ -40,22 +31,8 @@ const recipeHandler = (name: AssetRecipe) => {
   );
 };
 
-type HostedToolRouter = {
-  [N in HostedAssetToolName as HostedToolProcedure<N>]: ReturnType<
-    (typeof authed)[HostedToolProcedure<N>]["handler"]
-  >;
-};
-
-const hostedToolHandler = (tool: HostedAssetToolName) => {
-  const implementer: RecipeImplementer = authed[hostedToolProcedure(tool)];
-
-  return implementer.handler(
-    async ({ context, input }) => await submitRecipe(context, "tool", { ...input, tool }),
-  );
-};
-
 export const assetRouter = {
   ...byRecipeProcedure<RecipeRouter>(recipeHandler),
-  ...byHostedToolProcedure<HostedToolRouter>(hostedToolHandler),
+  ...imageToolRouter,
   status: authed.status.handler(async ({ context, input }) => await recipeStatus(context, input)),
 };

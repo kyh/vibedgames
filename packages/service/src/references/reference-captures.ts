@@ -1,4 +1,5 @@
 import type { referencesAddInput } from "@repo/contract/references/references-schema";
+import { recipeJobEnded } from "@repo/contract/asset/recipe-job-wire";
 import {
   MAX_RECIPE_OUTPUT_BYTES,
   REFERENCE_CLIP_FILES,
@@ -219,7 +220,7 @@ export const advanceRecording = async (context: ORPCContext, id: string, waitSec
       { id, jobId: row.jobId },
       { error: "The job that cut its frames is gone; cut them again.", status: "failed" },
     );
-  } else if (job.status === "done" || job.status === "failed") {
+  } else if (recipeJobEnded(job)) {
     await finishCut(context, row, job);
   }
 

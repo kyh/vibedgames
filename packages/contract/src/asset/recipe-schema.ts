@@ -1,8 +1,11 @@
 import { z } from "zod";
 
-import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
 import { KEEP_REVISIONS } from "../keep-days.ts";
 import { MAX_CLIPS } from "../model/model-schema.ts";
+import { camelCase } from "./camel-case.ts";
+import type { CamelCase } from "./camel-case.ts";
+import { IMAGE_TOOL_NAMES, MAX_TOOL_IMAGES } from "./image-tools.ts";
+import { mediaUrl, waitSeconds } from "./job-fields.ts";
 import { RIG_CLIPS } from "./rig-clips.ts";
 
 /**
@@ -55,21 +58,6 @@ export const SCENE_IDLE_MICRO_PER_SECOND = 43;
 /** The largest input file a hosted recipe reads, and the largest output it returns, in bytes. */
 export const MAX_RECIPE_INPUT_BYTES = 200 * 1024 * 1024;
 export const MAX_RECIPE_OUTPUT_BYTES = 64 * 1024 * 1024;
-
-const mediaUrl = (what: string) =>
-  z
-    .url({ protocol: /^https?$/u })
-    .describe(
-      `${what}: a URL generate or another asset step returned, or a local file put through generate upload`,
-    );
-
-const waitSeconds = z
-  .number()
-  .int()
-  .min(0)
-  .max(MAX_WAIT_SECONDS)
-  .default(20)
-  .describe("How long to wait for the job before returning its id to follow with job status");
 
 const lufs = (fallback: number) =>
   z
@@ -645,162 +633,30 @@ export const renderThreejsInput = z.object({
   wait_seconds: waitSeconds,
 });
 
-interface HostedAssetTool {
-  /** The procedure's summary and the MCP tool's title. */
-  title: string;
-  /** What it does and how its arguments go, as `vg asset <name>` takes them. */
-  description: string;
-  /** Why it has no MCP tool; without it, it has one. */
-  noTool?: string;
-}
-
-/**
- * The `vg asset <tool>` commands that also run hosted, through the internal `tool` recipe: every
- * local tool but the interactive tilemap editor, and render-threejs, which is a recipe of its own.
- * Each is its own `asset.<camelCase name>` procedure, `vg asset <name> --where cloud` and
- * `asset_<name>` MCP tool, so no call picks an operation by name.
- */
-export const HOSTED_ASSET_TOOLS = {
-  "align-framing": {
-    description:
-      "Crops a render so its subject fills the frame the way a reference photo's does, for side-by-side review, or crop-zooms a region of an image. `align --reference ref.jpg --render front.png --out aligned.png`, or `crop --image ref.jpg --box x0,y0,x1,y1 --zoom 3 --out zone.png` (box in fractions of width and height).",
-    title: "Align a render to a reference's framing",
-  },
-  "inspect-aseprite": {
-    description:
-      "Parses an Aseprite file (.ase/.aseprite) into JSON: frames and durations, layers, tags, slices, palette. `<file.aseprite> --json [--pretty] [--decode-cels]`.",
-    title: "Inspect an Aseprite file",
-  },
-  "chroma-clean": {
-    description:
-      "Keys a flat chroma background (green by default) out of generated sprites and cleans the edge. `clean` does the whole pass; `key`, `fringe` and `despill` do one step each. `clean --input sprite.png --out clean.png [--chroma '#00FF00'] [--tolerance N] [--keep-largest]`, or `--input dir --out-dir out` for a folder.",
-    title: "Key out a sprite's chroma background",
-  },
-  "compare-reference": {
-    description:
-      "Puts a reference shot beside a game capture at one height, plus a blurred twin that compares value and colour blocking, for look reviews. `--ref ref.png --game shot.png --out comparison.png [--height 512] [--blur 12]`.",
-    title: "Compare a capture with its reference",
-  },
-  "inspect-image": {
-    description:
-      "Reports PNG sizes, and what a spritesheet's cells hold: the grid, which cells have art, and faulty frames (blank, cut off at the cell edge, off the baseline, out of scale, facing the wrong way). `sheet.png --frame 64x64 [--json] [--strict]` for a sheet, or files and folders without `--frame` for sizes alone; a sheet with its pack-spritesheet JSON beside it needs no `--frame`. `--strict` fails on a faulty frame.",
-    title: "Inspect images and spritesheets",
-  },
-  "manifest-check": {
-    description:
-      "Checks an asset manifest (assets_index.lua or JSON) against the image files beside it: missing files, wrong sizes, unlisted files. `--manifest assets_index.lua [--root .] [--strict] [--json report.json]`.",
-    title: "Check an asset manifest",
-  },
-  "manifest-export-json": {
-    description:
-      "Converts an assets_index.lua manifest to JSON a web game loads. `--manifest assets_index.lua --out assets.json [--keep-paths]`.",
-    title: "Convert an asset manifest to JSON",
-  },
-  "normalize-canvas": {
-    description:
-      "Pads every frame of an animation onto one canvas size with a shared feet baseline, so frames stop jumping. `--input-dir frames --out-dir out [--canvas 256x256] [--target-height N] [--pad N] [--no-upscale]`.",
-    title: "Put frames on one canvas",
-  },
-  "pack-spritesheet": {
-    description:
-      "Packs a folder of frames into one spritesheet PNG and a JSON atlas an engine loads. `--input-dir frames --out sheet.png --json-out sheet.json [--columns N] [--fps 12] [--action walk] [--glob '*.png']`. Follows slice-spritesheet in the pose-board flow.",
-    title: "Pack frames into a spritesheet",
-  },
-  "pixel-snapper": {
-    description:
-      "Snaps a generated image onto a true low-resolution pixel grid with a reduced palette, so fake pixel art becomes real pixel art. `in.png out.png [--k-colors 16] [--seed N] [--strict]`. For a spritesheet add its grid, `--cols N --rows N`: every cell lands on one shared pixel grid and palette, 256 colours by default.",
-    title: "Snap an image to a pixel grid",
-  },
-  "slice-spritesheet": {
-    description:
-      "Turns a generated pose board (generate_image with a sprite-prompt pose-board prompt) into clean, aligned, keyed animation frames, pixel-snapped and quality-checked. `board.png --action walk --rows 2 --cols 4 --out-dir frames [--frames 8] [--character hero.json] [--leg-color '#5D1B3E'] [--patch repaired.png --patch-frames 4,6] [--chroma '#00FF00'] [--no-pixel-snap] [--recover] [--json]`. Give every action of a character the same `--character` file: the first action writes it, later ones take its size and palette. `--leg-color` gives legs painted by sprite-prompt `--paint-legs` their own color, and warns when they don't swap. `--patch-frames` takes those frames from a repaired copy of the board. Then pack-spritesheet.",
-    title: "Cut a pose board into frames",
-  },
-  "rebuild-object": {
-    description:
-      "Rebuilds an object from a reference image as a rigged procedural three.js factory, one pipeline step per call: the first argument names the step and `next <spec.json>` names the next one (the image-to-threejs skill).",
-    noTool: "a pipeline of many steps, each driven from a shell on the project's files",
-    title: "Rebuild an object as three.js code",
-  },
-  "scale-image": {
-    description:
-      "Scales a PNG: `upscale in.png out.png --factor 8` (nearest neighbour, for pixel art), `resize in.png out.png --size 128x128` (Lanczos).",
-    title: "Scale a PNG",
-  },
-  "sprite-baseline": {
-    description:
-      "Measures where sprites' feet and centre sit in their frames, or moves them to a target. `frames --frame 256x256 [--target-bottom N] [--target-center-x N] [--out-dir fixed] [--json report.json]`.",
-    title: "Measure or fix a sprite baseline",
-  },
-  "sprite-presets": {
-    description:
-      "Lists the animation presets the sprite tools use: frame count, timing and the pose of each frame per action. `--list`, `--list-profiles`, or `--action walk [--profile name] [--json]`.",
-    title: "List sprite animation presets",
-  },
-  "sprite-prompt": {
-    description:
-      "Writes the image-generation prompt for a sprite: `anchor --role character --direction e [--style high-fidelity-v1]` for the reference sprite; `pose-board --action walk --direction e --frames 8 [--pose-board six|eight|standard|hires] [--paint-legs] [--chroma '#00FF00']` for a pose board that slice-spritesheet cuts. `--paint-legs` asks for one red and one blue leg in a side-on walk or run, so they take turns; slice-spritesheet `--leg-color` takes the paint off. `repair --frame 4 --wrong 'the legs are swapped'` with the same arguments writes the edit that redraws one bad frame. Pass the prompt to generate_image with `background: opaque`.",
-    title: "Write a sprite generation prompt",
-  },
-} as const satisfies Record<string, HostedAssetTool>;
-
-export type HostedAssetToolName = keyof typeof HOSTED_ASSET_TOOLS;
-
-export const HOSTED_ASSET_TOOL_NAMES = Object.keys(HOSTED_ASSET_TOOLS).filter(
-  (name): name is HostedAssetToolName => Object.hasOwn(HOSTED_ASSET_TOOLS, name),
-);
-
-/** The most input files one `tool` job takes by URL. */
-export const MAX_TOOL_INPUTS = 32;
-
 const PLAIN_NAME = /^(?!\.{1,2}$)[\w.-]{1,128}$/u;
 
-const toolFields = {
-  archive_url: mediaUrl(
-    "A .tar of input files and folders, unpacked at the root of the run folder (`--where cloud` packs the paths its arguments name)",
-  ).optional(),
-  args: z
-    .array(z.string().max(1024))
-    .max(64)
-    .default([])
-    .describe(
-      'The arguments, exactly as the `vg asset` command takes them, with files named by their path in the run folder (e.g. `["frames", "--out", "sheet.png"]`). Every file it writes there comes back as an output',
-    ),
-  input_names: z
-    .array(z.string().regex(PLAIN_NAME))
-    .max(MAX_TOOL_INPUTS)
-    .optional()
-    .describe(
-      "The file name each `input_urls` entry lands under, in order (e.g. `hero.png`); `input-1.png`, `input-2.png`… by default",
-    ),
-  input_urls: z
-    .array(mediaUrl("An input file the arguments name"))
-    .max(MAX_TOOL_INPUTS)
-    .default([])
-    .describe("Input files, placed at the root of the run folder under `input_names`"),
-  wait_seconds: waitSeconds,
-};
-
-const oneNamePerInput = (input: {
-  input_names?: readonly string[] | undefined;
-  input_urls: readonly string[];
-}) => input.input_names === undefined || input.input_names.length === input.input_urls.length;
-
-const namesMessage = {
-  message: "Give one input_names entry per input_urls entry.",
-  path: ["input_names"],
-};
-
-/** What each hosted `vg asset` tool's procedure takes: its files and arguments. */
-export const hostedToolInput = z.object(toolFields).refine(oneNamePerInput, namesMessage);
-
-/** The internal `tool` recipe's job: a hosted tool's input plus which tool it runs. */
-export const toolInput = z
+/** The internal `tool` recipe's job: the `vg asset` tool to run, its arguments, and the files they name. */
+const toolInput = z
   .object({
-    ...toolFields,
-    tool: z.enum(HOSTED_ASSET_TOOL_NAMES).describe("The `vg asset` tool to run"),
+    archive_url: mediaUrl("A .tar of files, unpacked at the root of the run folder").optional(),
+    args: z.array(z.string().max(1024)).max(64).default([]).describe("The command's arguments"),
+    input_names: z
+      .array(z.string().regex(PLAIN_NAME))
+      .max(MAX_TOOL_IMAGES)
+      .default([])
+      .describe("The file name each `input_urls` entry lands under, in order"),
+    input_urls: z
+      .array(mediaUrl("An input file the arguments name"))
+      .max(MAX_TOOL_IMAGES)
+      .default([])
+      .describe("Input files, placed at the root of the run folder"),
+    tool: z.enum(IMAGE_TOOL_NAMES).describe("The `vg asset` tool to run"),
+    wait_seconds: waitSeconds,
   })
-  .refine(oneNamePerInput, namesMessage);
+  .refine((input) => input.input_names.length === input.input_urls.length, {
+    message: "Give one input_names entry per input_urls entry.",
+    path: ["input_names"],
+  });
 
 /** Where a hosted playtest's page sends its decisions: a name the browser job routes to the decide API. */
 export const CLOUD_DECIDE_URL = "http://decide.vibedgames.internal/api/playtest/decide";
@@ -839,6 +695,12 @@ export const playtestRunInput = builtGameInput(
 );
 
 export const statusInput = z.object({
+  action: z
+    .enum(["status", "cancel"])
+    .default("status")
+    .describe(
+      "`status` (the default) reports where the job is; `cancel` stops it, and bills only the time it ran",
+    ),
   job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
   wait_seconds: waitSeconds,
 });
@@ -1248,7 +1110,7 @@ export const RECIPES = {
   },
   tool: {
     description:
-      "Runs one of the hosted `vg asset` image, sprite and sheet tools on Vibedgames' servers: the same code the CLI runs on the user's machine. Internal: each tool is served as its own procedure, never this recipe by name.",
+      "Runs one of the hosted `vg asset` image, sprite and sheet tools on Vibedgames' servers: the same code the CLI runs on the user's machine. Internal: each tool is served as its own procedure with its own fields, never this recipe by name.",
     title: "Run a hosted vg asset tool",
     capSeconds: 120,
     image: "tools",
@@ -1317,38 +1179,13 @@ export const ASSET_RECIPES = RECIPE_NAMES.filter(
 
 export const MODEL_RECIPES = RECIPE_NAMES.filter(isModelRecipe);
 
-type CamelCase<S extends string> = S extends `${infer Head}-${infer Rest}`
-  ? `${Head}${Capitalize<CamelCase<Rest>>}`
-  : S;
-
 /** The `asset` procedure behind a recipe: the camelCase of its name. */
 export type RecipeProcedure<N extends AssetRecipe = AssetRecipe> = CamelCase<N>;
-
-const camelCase = <S extends string>(name: S) =>
-  // SAFETY: the replace upper-cases the letter after each hyphen and drops the hyphen, which is what CamelCase<S> spells.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- String.prototype.replaceAll returns string; TypeScript cannot compute the template literal type it produces
-  name.replaceAll(/-(?<letter>\w)/gu, (_, letter: string) => letter.toUpperCase()) as CamelCase<S>;
 
 export const recipeProcedure = <N extends AssetRecipe>(name: N) => camelCase(name);
 
 /** The `model` procedure behind a recipe: the camelCase of its name. */
 export const modelProcedure = <N extends ModelRecipe>(name: N) => camelCase(name);
-
-/** The `asset` procedure behind a hosted `vg asset` tool: the camelCase of its name. */
-export type HostedToolProcedure<N extends HostedAssetToolName = HostedAssetToolName> = CamelCase<N>;
-
-export const hostedToolProcedure = <N extends HostedAssetToolName>(name: N) => camelCase(name);
-
-/** One value per hosted `vg asset` tool, keyed by its procedure name; `M` gives each its own type. */
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- M only names the per-tool value the caller gets back
-export const byHostedToolProcedure = <M extends Record<HostedToolProcedure, object>>(
-  make: (name: HostedAssetToolName) => object,
-) =>
-  // SAFETY: the entries pair hostedToolProcedure(name) with make(name) for every hosted tool; each caller's make builds the value M names for that tool.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- Object.fromEntries cannot keep a per-key type
-  Object.fromEntries(
-    HOSTED_ASSET_TOOL_NAMES.map((name) => [hostedToolProcedure(name), make(name)]),
-  ) as M;
 
 /** One value per asset recipe, keyed by its procedure name; `M` gives each its own type. */
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- M only names the per-recipe result the caller gets back

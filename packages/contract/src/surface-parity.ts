@@ -4,14 +4,12 @@ import { z } from "zod";
 
 import {
   ASSET_RECIPES,
-  HOSTED_ASSET_TOOL_NAMES,
-  HOSTED_ASSET_TOOLS,
-  hostedToolProcedure,
   MODEL_RECIPES,
   modelProcedure,
   recipeProcedure,
 } from "./asset/recipe-schema.ts";
-import type { HostedAssetToolName } from "./asset/recipe-schema.ts";
+import { IMAGE_TOOL_NAMES, IMAGE_TOOLS, imageToolProcedure } from "./asset/image-tools.ts";
+import type { ImageToolName } from "./asset/image-tools.ts";
 import { jobStatusInput } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
@@ -56,24 +54,17 @@ const ANY_MODEL =
 const BROWSER_SESSION =
   "manages the account's own access or other people's accounts, so it needs a person signed in on the site: an API key or app token is refused";
 
-const PACKED_FILES: Difference = {
-  names: ["archive_url", "args", "input_names", "input_urls"],
-  why: "the command passes its own flags through as args and packs the files they name",
-};
-
 const recipeCapability: (recipe: (typeof ASSET_RECIPES)[number]) => Capability = (recipe) => ({
   procedures: [contract.asset[recipeProcedure(recipe)]],
 });
 
-const hostedToolCapability: (name: HostedAssetToolName) => Capability = (name) => {
-  const tool = HOSTED_ASSET_TOOLS[name];
-
-  return {
-    noFlag: PACKED_FILES,
-    noTool: "noTool" in tool ? tool.noTool : undefined,
-    procedures: [contract.asset[hostedToolProcedure(name)]],
-  };
-};
+const imageToolCapability: (name: ImageToolName) => Capability = (name) => ({
+  noFlag: {
+    names: Object.keys(IMAGE_TOOLS[name].input.shape).filter((field) => field !== "wait_seconds"),
+    why: "the command runs on this machine and parses its own flags: the same names with dashes, and paths for files",
+  },
+  procedures: [contract.asset[imageToolProcedure(name)]],
+});
 
 /** Capabilities by their command: the words after `vg`. */
 export interface Capabilities {
@@ -107,7 +98,7 @@ export const CAPABILITIES: Capabilities = {
     procedures: [contract.asset.renderThreejs],
   },
   ...Object.fromEntries(
-    HOSTED_ASSET_TOOL_NAMES.map((name) => [`asset ${name}`, hostedToolCapability(name)]),
+    IMAGE_TOOL_NAMES.map((name) => [`asset ${name}`, imageToolCapability(name)]),
   ),
 
   "blender execute-code": { procedures: [contract.blender.executeCode] },
@@ -230,6 +221,8 @@ export const CAPABILITIES: Capabilities = {
 /** Commands that never reach the server for their work, so no tool can do it; a group covers its subcommands. */
 export const LOCAL_COMMANDS: CommandReasons = {
   animation: "drives the local Animation Lab browser session and saves evidence on this machine",
+  "asset rebuild-object":
+    "a pipeline of many steps, each driven from a shell on the project's files",
   "asset tilemap-editor": "an editor in this machine's browser, saving to the project's files",
   "blender parts":
     "writes a Python module beside scripts for the Blender on this machine; cloud scenes have it",

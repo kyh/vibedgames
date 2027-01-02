@@ -1,10 +1,5 @@
-import { consola } from "consola";
-
-import { HOSTED_ASSET_TOOL_NAMES } from "@repo/contract/asset/recipe-schema";
-
 import { rawTool, runRawTool } from "../lib/raw-tools.ts";
 import type { RawTool } from "../lib/raw-tools.ts";
-import { parseWhere, takeFlag } from "../lib/where.ts";
 
 /**
  * The local `vg asset` tools: image, sprite and tilemap work the skills run, each parsing its own flags.
@@ -33,10 +28,6 @@ export const ASSET_TOOLS = {
   "manifest-check": {
     description: "Check an asset manifest against the files on disk.",
     load: rawTool(async () => await import("./asset/manifest-check.ts")),
-  },
-  "manifest-export-json": {
-    description: "Convert an assets_index.lua manifest to JSON.",
-    load: rawTool(async () => await import("./asset/manifest-export-json.ts")),
   },
   "normalize-canvas": {
     description: "Pad frames to one canvas size with a shared baseline.",
@@ -88,29 +79,7 @@ export const ASSET_TOOLS = {
 export const isAssetTool = (name: string | undefined) =>
   name !== undefined && Object.hasOwn(ASSET_TOOLS, name);
 
-const fail = (message: string): never => {
-  consola.error(message);
-  process.exit(1);
-};
-
-const hostedTool = (name: string | undefined) =>
-  HOSTED_ASSET_TOOL_NAMES.find((tool) => tool === name);
-
-/**
- * Run `vg asset <tool> …` with the tool's raw arguments. The tools ship inside the CLI, so they
- * run here unless `--where cloud` sends them to Vibedgames' servers (`asset.<camelCase tool>`).
- */
+/** Run `vg asset <tool> …` with the tool's raw arguments. Each one ships inside the CLI, so it runs here. */
 export const runAssetTool = async (argv: readonly string[]) => {
-  const [name, ...args] = argv;
-  const { rest, value: where } = takeFlag(args, "--where");
-
-  if (parseWhere(where, fail) !== "cloud") {
-    await runRawTool("asset", ASSET_TOOLS, [name ?? "", ...rest]);
-
-    return;
-  }
-
-  const tool = hostedTool(name) ?? fail(`vg asset ${name ?? ""} only runs on this machine.`);
-  const { runToolInCloud } = await import("./asset/tool-cloud.ts");
-  await runToolInCloud(tool, rest);
+  await runRawTool("asset", ASSET_TOOLS, argv);
 };

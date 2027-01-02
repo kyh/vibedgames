@@ -7,7 +7,9 @@ import { Miniflare } from "miniflare";
 
 const RUN_MS = 1200;
 
-const jobState = z.object({ error: z.string().nullable(), status: z.string() });
+const jobState = z.looseObject({ error: z.string().nullable(), status: z.string() });
+
+const cancelled = z.object({ seconds: z.number(), status: z.string() });
 
 const startWorker = async () => {
   const bundle = await build({
@@ -120,6 +122,36 @@ test("a job whose session restarted fails, and the script does not run again", a
     const state = await ended();
     assert.equal(state.status, "failed");
     assert.equal(await runs(), 1);
+  } finally {
+    await worker.dispose();
+  }
+});
+
+test("a cancelled job ends at once, bills the time it ran, and a second cancel changes nothing", async () => {
+  const { ended, send, worker } = await startWorker();
+
+  try {
+    await send("/runs");
+    const res = await send("/jobs/rcp_scene_test/cancel", "");
+    const state = cancelled.parse(await res.json());
+    assert.equal(state.status, "cancelled");
+    assert.ok(state.seconds < RUN_MS / 1000, String(state.seconds));
+
+    await send("/jobs/rcp_scene_test/cancel", "");
+    assert.deepEqual(cancelled.parse(await ended()), state);
+  } finally {
+    await worker.dispose();
+  }
+});
+
+test("a job that already ended keeps its outcome when it is cancelled", async () => {
+  const { ended, send, worker } = await startWorker();
+
+  try {
+    await ended();
+    await send("/jobs/rcp_scene_test/cancel", "");
+    const state = await ended();
+    assert.equal(state.status, "done");
   } finally {
     await worker.dispose();
   }

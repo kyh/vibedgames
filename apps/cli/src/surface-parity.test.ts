@@ -3,6 +3,7 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { CommandDef, Resolvable } from "citty";
+import { IMAGE_TOOL_NAMES, IMAGE_TOOLS } from "@repo/contract/asset/image-tools";
 import { runInOrder } from "@repo/contract/run-in-order";
 import {
   CAPABILITIES,
@@ -178,6 +179,23 @@ const unknownFlagsIn = (call: string) => {
     },
   );
 };
+
+const OTHER_SPELLINGS = new Set(["chroma-clean mode", "sprite-baseline fix", "sprite-prompt mode"]);
+
+test("every setting an image tool takes is a flag of its command", () => {
+  const missing = IMAGE_TOOL_NAMES.flatMap((name) => {
+    const source = sourceOf(`asset ${name}`, "");
+
+    return Object.keys(IMAGE_TOOLS[name].input.shape).flatMap((field) => {
+      const isFile = /_urls?$/u.test(field) || field === "wait_seconds";
+      const known = isFile || OTHER_SPELLINGS.has(`${name} ${field}`);
+
+      return known || source.includes(field.replaceAll("_", "-")) ? [] : [`${name} ${field}`];
+    });
+  });
+
+  assert.deepEqual(missing, []);
+});
 
 test("every vg command and flag the skills name exists", () => {
   const groups = new Set(names.flatMap((name) => name.split(" ").slice(0, -1)));

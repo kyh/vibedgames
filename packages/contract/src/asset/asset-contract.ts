@@ -4,21 +4,10 @@ import { protectedBase, requiresScope } from "../base.ts";
 import { documented } from "../openapi.ts";
 import { z } from "zod";
 
-import {
-  byHostedToolProcedure,
-  byRecipeProcedure,
-  HOSTED_ASSET_TOOLS,
-  hostedToolInput,
-  RECIPE_HOSTING,
-  RECIPES,
-  statusInput,
-} from "./recipe-schema.ts";
-import type {
-  AssetRecipe,
-  HostedAssetToolName,
-  HostedToolProcedure,
-  RecipeProcedure,
-} from "./recipe-schema.ts";
+import { IMAGE_TOOLS } from "./image-tools.ts";
+import type { ImageToolName } from "./image-tools.ts";
+import { byRecipeProcedure, RECIPE_HOSTING, RECIPES, statusInput } from "./recipe-schema.ts";
+import type { AssetRecipe, RecipeProcedure } from "./recipe-schema.ts";
 
 const FOR_GAMES =
   "Only for assets of a game the user is building; do not call it for media that has nothing to do with a game.";
@@ -36,7 +25,7 @@ export const asset = (summary: string, description: string) =>
 /** A hosted recipe job as every procedure that starts or follows one answers it. */
 export const recipeJob = z.object({
   cost_usd: z.number().nullable().describe("What the job billed, once it ended"),
-  error: z.string().nullable().describe("Why the job failed"),
+  error: z.string().nullable().describe("Why the job failed or stopped"),
   job_id: z
     .string()
     .nullable()
@@ -54,7 +43,7 @@ export const recipeJob = z.object({
   recipe: z.string(),
   result: z.json().nullable().describe("What the recipe measured or reports, once done"),
   seconds: z.number().nullable().describe("How long it ran"),
-  status: z.enum(["queued", "running", "done", "failed"]),
+  status: z.enum(["queued", "running", "done", "failed", "cancelled"]),
 });
 
 const recipeAsset = (name: AssetRecipe) => {
@@ -85,25 +74,36 @@ type RecipeContract = {
   >;
 };
 
-const hostedTool = (name: HostedAssetToolName) => {
-  const tool: (typeof HOSTED_ASSET_TOOLS)[HostedAssetToolName] = HOSTED_ASSET_TOOLS[name];
+const imageTool = <T extends z.ZodObject>(name: ImageToolName, input: T) => {
+  const tool: (typeof IMAGE_TOOLS)[ImageToolName] = IMAGE_TOOLS[name];
 
   return asset(
     tool.title,
-    `${tool.description} Inputs go in through \`input_urls\` or \`archive_url\`; returns every file it writes as an output, and what it printed as \`result.stdout\`. ${RECIPE_HOSTING} Backs \`vg asset ${name} --where cloud\`; with a shell, \`vg asset ${name}\` runs it free on the user's machine.`,
+    `${tool.description} Returns every file it writes as an output, and what it printed as \`result.stdout\`. ${RECIPE_HOSTING} With a shell, \`vg asset ${name}\` does the same free on the user's machine.`,
   )
-    .input(hostedToolInput)
+    .input(input)
     .output(recipeJob);
 };
 
-type HostedToolContract = Record<HostedToolProcedure, ReturnType<typeof hostedTool>>;
-
 export const assetContract = {
   ...byRecipeProcedure<RecipeContract>(recipeAsset),
-  ...byHostedToolProcedure<HostedToolContract>(hostedTool),
+  alignFraming: imageTool("align-framing", IMAGE_TOOLS["align-framing"].input),
+  chromaClean: imageTool("chroma-clean", IMAGE_TOOLS["chroma-clean"].input),
+  compareReference: imageTool("compare-reference", IMAGE_TOOLS["compare-reference"].input),
+  inspectAseprite: imageTool("inspect-aseprite", IMAGE_TOOLS["inspect-aseprite"].input),
+  inspectImage: imageTool("inspect-image", IMAGE_TOOLS["inspect-image"].input),
+  manifestCheck: imageTool("manifest-check", IMAGE_TOOLS["manifest-check"].input),
+  normalizeCanvas: imageTool("normalize-canvas", IMAGE_TOOLS["normalize-canvas"].input),
+  packSpritesheet: imageTool("pack-spritesheet", IMAGE_TOOLS["pack-spritesheet"].input),
+  pixelSnapper: imageTool("pixel-snapper", IMAGE_TOOLS["pixel-snapper"].input),
+  scaleImage: imageTool("scale-image", IMAGE_TOOLS["scale-image"].input),
+  sliceSpritesheet: imageTool("slice-spritesheet", IMAGE_TOOLS["slice-spritesheet"].input),
+  spriteBaseline: imageTool("sprite-baseline", IMAGE_TOOLS["sprite-baseline"].input),
+  spritePresets: imageTool("sprite-presets", IMAGE_TOOLS["sprite-presets"].input),
+  spritePrompt: imageTool("sprite-prompt", IMAGE_TOOLS["sprite-prompt"].input),
   status: asset(
-    "Follow an asset recipe job",
-    "Reports a recipe job's state, and once it is done its output files and result. Waits up to wait_seconds for it to end. Backs `vg job status`.",
+    "Follow or cancel an asset recipe job",
+    "Reports a recipe job's state, and once it is done its output files and result; `cancel` stops it. Waits up to wait_seconds for it to end. Backs `vg job status`.",
   )
     .input(statusInput)
     .output(recipeJob),

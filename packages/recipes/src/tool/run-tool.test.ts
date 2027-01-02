@@ -66,23 +66,6 @@ describe("tool recipe", () => {
     });
   });
 
-  test("names unnamed inputs input-N with their extension", async () => {
-    const { dir, input, tools } = setup();
-    const out = path.join(dir, "result");
-
-    await runRecipe("tool", {
-      files: { input_urls: [input, input] },
-      out,
-      params: { args: [], tool: "inspect-image" },
-      tools,
-    });
-
-    assert.equal(
-      readFileSync(path.join(out, "out__listing.txt"), "utf-8"),
-      "input-1.png,input-2.png,out",
-    );
-  });
-
   test("a failing tool is a recipe error carrying what it printed", async () => {
     const { tools } = setup();
 

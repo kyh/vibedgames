@@ -237,6 +237,21 @@ const finalize = async (context: ORPCContext, jobId: string, state: JobState) =>
     return await recordFinal(jobs, jobId, final);
   }
 
+  if (state.status === "cancelled") {
+    const seconds = state.seconds ?? 0;
+
+    const costUsd =
+      seconds === 0
+        ? 0
+        : await settleRecipe(context.db, jobId, state.recipe, { idleSeconds: 0, seconds });
+
+    if (seconds === 0) {
+      await releaseRecipe(context.db, jobId);
+    }
+
+    return await recordFinal(jobs, jobId, { cost_usd: costUsd, outputs: [] });
+  }
+
   return await keepOutputs(context, jobs, jobId, state, state.recipe);
 };
 
@@ -251,7 +266,7 @@ const report = (jobId: string, state: JobState) => ({
   status: state.final?.error === undefined ? state.status : "failed",
 });
 
-const follow = async (context: ORPCContext, jobId: string, waitSeconds: number) => {
+const follow = async (context: ORPCContext, jobId: string, waitSeconds: number, cancel = false) => {
   const jobs = context.mediaJobs;
   const user = userOf(context);
 
@@ -263,6 +278,10 @@ const follow = async (context: ORPCContext, jobId: string, waitSeconds: number) 
 
   if (first.userId !== user.id) {
     throw new ORPCError("NOT_FOUND", { message: `No recipe job ${jobId}.` });
+  }
+
+  if (cancel && !recipeJobEnded(first)) {
+    await call(jobs, jobId, "/cancel", { method: "POST" });
   }
 
   let state = recipeJobEnded(first) ? first : await readState(jobs, jobId, waitSeconds);
@@ -422,5 +441,5 @@ export const submitRecipe = async (
 
 export const recipeStatus = async (
   context: ORPCContext,
-  input: { job_id: string; wait_seconds: number },
-) => await follow(context, input.job_id, input.wait_seconds);
+  input: { action?: "cancel" | "status"; job_id: string; wait_seconds: number },
+) => await follow(context, input.job_id, input.wait_seconds, input.action === "cancel");

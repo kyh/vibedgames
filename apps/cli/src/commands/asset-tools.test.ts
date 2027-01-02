@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { HOSTED_ASSET_TOOL_NAMES } from "@repo/contract/asset/recipe-schema";
+import { IMAGE_TOOL_NAMES } from "@repo/contract/asset/image-tools";
 
 import { ASSET_TOOLS } from "./asset-tools.ts";
 
@@ -114,11 +114,13 @@ test("vg asset <tool> --help names the tool and lists its options", () => {
   assert.match(help.stdout, /--input-dir <value>/u);
 });
 
-test("every asset tool runs hosted except the interactive editor and render-threejs's own recipe", () => {
-  const local = new Set(["render-threejs", "tilemap-editor"]);
+test("every asset tool runs hosted except the interactive editor, the many-step rebuild-object and render-threejs's own recipe", () => {
+  const local = new Set(["rebuild-object", "render-threejs", "tilemap-editor"]);
 
   assert.deepEqual(
-    HOSTED_ASSET_TOOL_NAMES,
-    Object.keys(ASSET_TOOLS).filter((name) => !local.has(name)),
+    IMAGE_TOOL_NAMES.toSorted(),
+    Object.keys(ASSET_TOOLS)
+      .filter((name) => !local.has(name))
+      .toSorted(),
   );
 });

@@ -242,7 +242,7 @@ const submitPacked = async (project: string, input: Params) => {
 const renderInCloud = async (project: string, input: Params, outDir: string) => {
   const job = await submitPacked(project, input);
 
-  if (job.status === "failed") {
+  if (job.status !== "done") {
     die(`render-threejs failed: ${job.error ?? "no reason given"}`);
   }
 

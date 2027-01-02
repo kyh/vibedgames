@@ -292,7 +292,7 @@ const runInCloud = async (name: FileRecipe, argv: string[], out: string) => {
 
   const job = await followJob(client, await submit(client, name, parsed.data));
 
-  if (job.status === "failed") {
+  if (job.status !== "done") {
     fail(`${name} failed: ${job.error ?? "no reason given"}`);
   }
 
@@ -380,6 +380,7 @@ const recipeCommand = (name: FileRecipe) => {
 };
 
 const recipeStatusArgs = {
+  cancel: { description: "Stop the job. It bills the time it ran.", type: "boolean" },
   job_id: { description: "The job id a recipe returned.", required: true, type: "positional" },
   out: { description: "Folder to download the outputs to, once done.", type: "string" },
   ...outputArgs,
@@ -387,10 +388,17 @@ const recipeStatusArgs = {
 
 export const recipeStatusCommand = defineCommand({
   args: recipeStatusArgs,
-  meta: { description: "Follow a hosted recipe job and download its outputs.", name: "status" },
+  meta: {
+    description: "Follow or cancel a hosted recipe job and download its outputs.",
+    name: "status",
+  },
   run: async ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, recipeStatusArgs);
-    const job = await waitForJob(createClient(), args.job_id);
+    const job = await waitForJob(
+      createClient(),
+      args.job_id,
+      args.cancel === true ? "cancel" : "status",
+    );
 
     const report =
       args.out === undefined || args.out === "" ? job : await finish(job, path.resolve(args.out));
@@ -399,8 +407,12 @@ export const recipeStatusCommand = defineCommand({
       consola.log(JSON.stringify(report, null, 2));
     }
 
-    if (job.status === "failed") {
-      fail(`${job.recipe} failed: ${job.error ?? "no reason given"}`);
+    if (args.cancel === true && job.status === "done") {
+      consola.warn("It finished before it could be stopped.");
+    }
+
+    if (job.status === "failed" || (job.status === "cancelled" && args.cancel !== true)) {
+      fail(`${job.recipe} ${job.status}: ${job.error ?? "no reason given"}`);
     }
   },
 });

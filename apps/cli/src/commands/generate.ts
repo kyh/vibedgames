@@ -392,7 +392,10 @@ const reportStatus = (
 
 const statusCommand = defineCommand({
   args: {
-    cancel: { description: "Cancel the job.", type: "boolean" },
+    cancel: {
+      description: "Stop the job. A Blender, model, asset or playtest job bills the time it ran.",
+      type: "boolean",
+    },
     download: {
       description: "Download media from the result (implies --result).",
       type: "string",

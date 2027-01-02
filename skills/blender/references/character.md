@@ -6,13 +6,13 @@ Costs about $0.45, nearly all of it pictures. Expect 60 to 150 parts and three t
 
 It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `generate_3d` instead (`ai-models` → `references/3d.md`) for a realistic human face seen close up, fur, or big loose hair, when the person wants it quickly, or when three rounds haven't brought the likeness.
 
-| Step        | MCP tool                                                     | Shell                                                                 |
-| ----------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| 1. Pictures | `generate_image`                                             | `vg generate image`                                                   |
-| 2. Measure  | `model_measure`                                            | `vg model measure`                                                  |
-| 3. Build    | `blender_execute_code`, `blender_preview`                    | your own Blender ([`local.md`](local.md))                             |
-| 4. Compare  | `blender_export`, `model_measure` with `model_url`, `fit`  | the same                                                              |
-| 5. Finish   | `model_decimate`, `model_project_texture`, `model_rig` | `vg model decimate`, `vg model project-texture`, `vg model rig` |
+| Step        | MCP tool                                                  | Shell                                                           |
+| ----------- | --------------------------------------------------------- | --------------------------------------------------------------- |
+| 1. Pictures | `generate_image`                                          | `vg generate image`                                             |
+| 2. Measure  | `model_measure`                                           | `vg model measure`                                              |
+| 3. Build    | `blender_execute_code`, `blender_preview`                 | your own Blender ([`local.md`](local.md))                       |
+| 4. Compare  | `blender_export`, `model_measure` with `model_url`, `fit` | the same                                                        |
+| 5. Finish   | `model_decimate`, `model_project_texture`, `model_rig`    | `vg model decimate`, `vg model project-texture`, `vg model rig` |
 
 ## 1. Four pictures
 

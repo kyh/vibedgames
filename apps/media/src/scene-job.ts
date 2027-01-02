@@ -23,15 +23,39 @@ type SceneJobCall = z.infer<typeof sceneJobCall>;
 export class SceneJob extends DurableObject<Env> {
   private readonly book = new JobBook(this.ctx.storage);
   private running = false;
+  private stopping: Promise<number | null> = Promise.resolve(null);
 
   override async fetch(request: Request) {
     if (!this.running && (await this.book.stillRunning())) {
       await this.ctx.storage.setAlarm(Date.now());
     }
 
-    return await this.book.route(request, (body, jobId) => {
-      this.ctx.waitUntil(this.begin({ body, jobId }));
-    });
+    return await this.book.route(
+      request,
+      (body, jobId) => {
+        this.ctx.waitUntil(this.begin({ body, jobId }));
+      },
+      async () => {
+        await this.stop();
+      },
+    );
+  }
+
+  private async stop() {
+    const call = sceneJobCall.safeParse(await this.ctx.storage.get("call"));
+
+    if (!call.success) {
+      return;
+    }
+
+    const { body, jobId } = call.data;
+    const session = this.env.BLENDER_SESSIONS.getByName(z.uuid().parse(body.params.session_id));
+    this.stopping = session.cancel(jobId).catch(() => null);
+    const seconds = await this.stopping;
+
+    if (seconds !== null) {
+      await this.book.cancel(seconds);
+    }
   }
 
   override async alarm() {
@@ -116,7 +140,9 @@ export class SceneJob extends DurableObject<Env> {
         await session.unbill(billed).catch(() => null);
       }
 
-      await this.book.fail(error instanceof Error ? error.message : String(error));
+      if ((await this.stopping) === null) {
+        await this.book.fail(error instanceof Error ? error.message : String(error));
+      }
     } finally {
       await session.forget(jobId).catch(() => null);
       this.running = false;

@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./asset/image-tools": "./src/asset/image-tools.ts",
     "./asset/recipe-job-wire": "./src/asset/recipe-job-wire.ts",
     "./asset/recipe-schema": "./src/asset/recipe-schema.ts",
     "./asset/workflow": "./src/asset/workflow.ts",

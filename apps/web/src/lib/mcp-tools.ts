@@ -6,10 +6,12 @@ import { DEPLOY_DESCRIPTION, deployOutput } from "@repo/contract/games/games-con
 import { deployInput } from "@repo/contract/games/games-schema";
 import { skillsInput } from "@repo/contract/skills/skills-schema";
 import {
+  IMAGE_TOOL_NAMES,
+  IMAGE_TOOLS,
+  imageToolProcedure,
+} from "@repo/contract/asset/image-tools";
+import {
   ASSET_RECIPES,
-  HOSTED_ASSET_TOOL_NAMES,
-  HOSTED_ASSET_TOOLS,
-  hostedToolProcedure,
   MODEL_RECIPES,
   modelProcedure,
   recipeProcedure,
@@ -95,16 +97,16 @@ const modelTools = Object.fromEntries(
   }),
 );
 
-const hostedTools = Object.fromEntries(
-  HOSTED_ASSET_TOOL_NAMES.filter((name) => !("noTool" in HOSTED_ASSET_TOOLS[name])).map((name) => {
+const imageTools = Object.fromEntries(
+  IMAGE_TOOL_NAMES.map((name) => {
     const toolName = `asset_${name.replaceAll("-", "_")}`;
 
     return [
       toolName,
-      asTool(appRouter.asset[hostedToolProcedure(name)], {
+      asTool(appRouter.asset[imageToolProcedure(name)], {
         annotations: external,
         name: toolName,
-        title: HOSTED_ASSET_TOOLS[name].title,
+        title: IMAGE_TOOLS[name].title,
       }),
     ];
   }),
@@ -128,7 +130,7 @@ const generateTools = {
         name: "job_status",
         title: "Follow a job",
         description:
-          "For Blender, assets or playtests, supply job_id. For generation, supply endpoint_id and request_id with action status, result (once COMPLETED; settles billing) or cancel. wait_seconds waits for the job to end first. Never resubmit a pending job.",
+          "For a Blender, model, asset or playtest job, supply job_id, with action cancel to stop it. For generation, supply endpoint_id and request_id with action status, result (once COMPLETED; settles billing) or cancel. wait_seconds waits for the job to end first. Never resubmit a pending job.",
       }),
     )
     .input(jobStatusInput)
@@ -475,7 +477,7 @@ export const tools = {
   }),
   ...modelTools,
   ...recipeTools,
-  ...hostedTools,
+  ...imageTools,
   playtest_run: asTool(appRouter.playtest.run, {
     annotations: external,
     name: "playtest_run",

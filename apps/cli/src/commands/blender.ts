@@ -80,7 +80,7 @@ const sceneCommand = (
 
       const job = await followJob(client, await submit(client, input));
 
-      if (job.status === "failed") {
+      if (job.status !== "done") {
         throw new Error(job.error ?? "Blender job failed.");
       }
 
