@@ -12,6 +12,7 @@
     "db:studio": "pnpm -F db studio",
     "db:seed-local": "pnpm -F db exec node d1-execute.ts --file seed.sql",
     "db:local": "pnpm db:push && pnpm db:seed-local",
+    "bootstrap": "node scripts/bootstrap.ts",
     "smoke": "node scripts/smoke.ts",
     "e2e": "node scripts/e2e/run.ts",
     "dev": "turbo watch studio dev --continue --filter=!./games/*",

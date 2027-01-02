@@ -21,7 +21,7 @@ pnpm e2e <flow> [flow...]  drive those flows in Chromium
 pnpm e2e --all            drive every flow
 
 Evidence lands in .evidence/<flow>/: before.png, after.png, a11y.txt, result.json.
-Needs the dev server (pnpm dev:web) on a bootstrapped local D1 (node scripts/bootstrap.ts --yes).`;
+Needs the dev server (pnpm dev:web) on a bootstrapped local D1 (pnpm bootstrap --yes).`;
 
 const isFlowName = (name: string): name is FlowName => Object.hasOwn(FLOWS, name);
 

@@ -36,7 +36,7 @@ export const signIn = async (baseUrl: string) => {
   if (!response.ok) {
     throw new Error(
       `sign-in as ${SEEDED_EMAIL} failed: ${await describeResponse(response)}. ` +
-        "Is the local D1 seeded? (node scripts/bootstrap.ts --yes)",
+        "Is the local D1 seeded? (pnpm bootstrap --yes)",
     );
   }
 

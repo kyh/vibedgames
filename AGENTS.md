@@ -42,11 +42,11 @@ elsewhere in this repo wins.
 ## Quickstart (headless)
 
 ```sh
-pnpm install && node scripts/bootstrap.ts --yes  # .env, local D1 schema, seeded logins
-pnpm dev:web                                     # http://localhost:5173
+pnpm install && pnpm bootstrap --yes  # .env, local D1 schema, seeded logins
+pnpm dev:web                          # http://localhost:5173
 ```
 
-`scripts/bootstrap.ts` copies `.env.example` to `.env` if there is none, boots the dev Worker once if the local Miniflare D1 does not exist yet (`packages/db/drizzle.config.local.ts` resolves the SQLite file out of `apps/web/.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/`, which only the dev Worker creates) and stops it again, then runs `pnpm db:push` and `pnpm db:seed-local`. Everything it touches is local: it never reads `.env.production*` and never reaches the remote D1. It is idempotent — re-run it any time, and after every schema change. Without `--yes` it asks once before starting, unless stdin or stdout is not a TTY.
+`pnpm bootstrap` (`scripts/bootstrap.ts`) copies `.env.example` to `.env` if there is none, boots the dev Worker once if the local Miniflare D1 does not exist yet (`packages/db/drizzle.config.local.ts` resolves the SQLite file out of `apps/web/.cloudflare/state/v3/d1/miniflare-D1DatabaseObject/`, which only the dev Worker creates) and stops it again, then runs `pnpm db:push` and `pnpm db:seed-local`. Everything it touches is local: it never reads `.env.production*` and never reaches the remote D1. It is idempotent — re-run it any time, and after every schema change. Without `--yes` it asks once before starting, unless stdin or stdout is not a TTY.
 
 Liveness: `curl -s -o /dev/null -w '%{http_code}' localhost:5173/auth/login` → `200`. (`/` answers `307` — it redirects to a featured game — so don't use it as a health check.)
 
@@ -175,7 +175,7 @@ Runtime smoke — with `pnpm dev:web` running on a bootstrapped D1:
 pnpm smoke    # anti-framing headers, sign-in by a code (and a foreign origin's refused), auth.me, credits.me, the seeded token, /mcp and its MCPJam conformance on both protocol eras, sign-out
 ```
 
-CI's `smoke` job runs the same against `pnpm -F @repo/web dev` on a fresh `node scripts/bootstrap.ts --yes`. `SMOKE_URL` points it elsewhere, but its code is minted in the local D1, so the signed-in steps run locally only.
+CI's `smoke` job runs the same against `pnpm -F @repo/web dev` on a fresh `pnpm bootstrap --yes`. `SMOKE_URL` points it elsewhere, but its code is minted in the local D1, so the signed-in steps run locally only.
 
 Evidence — with `pnpm dev:web` running on a bootstrapped D1, drive the real web UI and keep what it showed:
 
@@ -392,7 +392,7 @@ The example games are not Workers: `.github/workflows/deploy-games.yml` runs `vg
 
 ## Common Commands
 
-Root `package.json` commands are the main ones for development: the builds, the checks, `smoke`, `e2e`, `db:*`, and a `dev:*` per app and example game. Anything else runs as its own file (`node scripts/<file>.ts`) or through its workspace (`pnpm -F <package> <script>`): don't add an alias for it.
+Root `package.json` commands are the main ones for development: `bootstrap`, the builds, the checks, `smoke`, `e2e`, `db:*`, and a `dev:*` per app and example game. Anything else runs as its own file (`node scripts/<file>.ts`) or through its workspace (`pnpm -F <package> <script>`): don't add an alias for it.
 
 ```bash
 pnpm dev                                        # Run all (web, party, games worker, CLI watch build, db studio; excludes example games)
@@ -415,7 +415,7 @@ pnpm db:push-remote                             # Print the plan, then push sche
 pnpm db:studio                                  # drizzle-kit studio on the local D1
 pnpm db:seed-local                              # Seed local dev identity (packages/db/d1-execute.ts seed.sql)
 pnpm db:local                                   # push-local + seed-local (one-shot local DB setup)
-node scripts/bootstrap.ts                       # .env from .env.example, init local D1 once, db:push + db:seed-local (--yes: no prompt)
+pnpm bootstrap                                  # .env from .env.example, init local D1 once, db:push + db:seed-local (--yes: no prompt)
 node packages/service/scripts/sign-in-code.ts   # Print a fresh sign-in code for user@vibedgames.com (or the email given)
 node scripts/create-admin.ts                    # Insert an admin user (local D1; --remote asks first)
 node packages/service/scripts/create-invite.ts  # Mint credit codes (local D1; --remote asks first)
