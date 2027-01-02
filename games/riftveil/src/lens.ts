@@ -5,7 +5,7 @@ import type { Fighter, Point } from "./state.ts";
 
 const { damp } = T.MathUtils;
 
-const margin = 0.42;
+const margin = 0.22;
 
 /** How much of the way from `a` to `b` is free of stone, 0 to 1. */
 export const freeWay = (a: Point, b: Point, health: readonly number[]) => {
@@ -81,8 +81,8 @@ export const follower = (camera: T.PerspectiveCamera, reduced: () => boolean) =>
 
       const offset = Math.min(1.05, camera.aspect * 0.68) + lift * 0.11 + near * 0.11;
       eye.set(a.x - X * back - Z * offset, 0, a.z - Z * back + X * offset);
-      const free = Math.max(0.38, freeWay(a, eye, coverHp));
-      room = damp(room, free, (free < room ? 20 : 4) * snap, dt);
+      const free = Math.max(0.56, freeWay(a, eye, coverHp));
+      room = damp(room, free, (free < room ? 12 : 3.5) * snap, dt);
       const height = 2.1 + 0.95 * room + lift * (0.71 - far * 0.014) + near * 0.43 + raise * 2;
 
       camera.position.set(a.x + (eye.x - a.x) * room, height, a.z + (eye.z - a.z) * room);
