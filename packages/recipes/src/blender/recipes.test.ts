@@ -1291,6 +1291,106 @@ assert ear > .05 and cheek < .5 * ear, ("marks on the cheek and the ear", cheek,
     );
   });
 
+  test("folds drawn beside the modelled ones move into the modelled ones", async () => {
+    await execute(
+      "folded",
+      `
+from parts import *
+clear()
+loft("skirt", [level(.9, -.3, .3, -.3, .3), level(0, -.5, .5, -.5, .5)], paint("cloth", "#e0d8c8"),
+     around=240, wave=pleats(12, .2))
+box("coat", (-.28, .28), (-.28, .28), (.9, 1.7), paint("coat", "#4060a0"))
+bpy.ops.export_scene.gltf(filepath=${py("folded-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 9000 },
+      files: { model_url: at("folded-parts.glb") },
+      out: at("folded-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 768, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "folded-front");
+
+    const bare = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("folded-bare"),
+    });
+
+    const plain = bare.outputs.find((item) => item.name === "model.glb");
+    assert.ok(plain);
+    const own = await seen(plain.path, "folded-own");
+
+    const look = `
+import bpy
+import numpy as np
+def pale(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    return image, px, px[..., 0] > px[..., 2]
+def rows(mask):
+    at = np.nonzero(mask.any(1))[0]
+    return slice(at[0] + int(np.ptp(at) * .4), at[0] + int(np.ptp(at) * .6))
+def across(px, mask):
+    here = rows(mask)
+    middle = (np.nonzero(mask.any(0))[0][[0, -1]].mean() + np.arange(-60, 61)).astype(int)
+    return px[here][:, middle, :3].mean((0, 2)), middle
+`;
+
+    await execute(
+      "folds-drawn",
+      `${look}
+_, px, mask = pale(${JSON.stringify(own)})
+line, middle = across(px, mask)
+ridge = int(line.argmax())
+assert line.max() - line.min() > .04, ("the modelled creases are not darker", line.min(), line.max())
+image, px, mask = pale(${JSON.stringify(front)})
+here = np.zeros(mask.shape, bool)
+here[:, middle[ridge] - 3 : middle[ridge] + 4] = True
+px[here & mask, :3] *= .85
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("folded-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    await execute(
+      "folds-compared",
+      `${look}
+old, new = (across(*pale(path)[1:])[0] for path in (${JSON.stringify(own)}, ${JSON.stringify(await seen(glb.path, "folded-after"))}))
+ridge = slice(old.argmax() - 1, old.argmax() + 2)
+left = float((old - new)[ridge].mean() / (.15 * old[ridge].mean()))
+assert left < .7, ("the drawn fold still shows beside the modelled ones", left)
+`,
+    );
+  });
+
   test("a part that a picture was drawn without keeps its own colour", async () => {
     await execute(
       "tailed",

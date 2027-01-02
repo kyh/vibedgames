@@ -56,6 +56,10 @@ TINY = 0.03  # the size of an eye or a button, as a share of the height
 EDGE = 6  # how far hair or a hat spills over a face at most, in picture pixels
 SHINE = 0.02  # the light a matte surface mirrors in a studio, whatever its colour (linear)
 TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
+FOLDS = (0.0008, 0.0014)  # from which depth on folds are modelled, as a share of the height
+STAIN = 0.15  # how far from the cloth around it paint is more than shading (natural log)
+ONE_SHEET = 0.08  # how much the surface turns within a few millimetres when nothing is stacked
+CREASE = 0.15  # how dark a modelled crease is painted
 
 
 def palette(own):
@@ -842,6 +846,37 @@ for p in checked:
                     lent[k] = donors[hit[1]]
         lent = lent[cell.ravel()]
         done[bare[lent >= 0]] = done[lent[lent >= 0]]
+# Folds drawn beside the modelled ones show twice. Where a part has its own, the pictures keep their
+# colour and their weave, and their shading moves into the creases of the model.
+for p in range(len(parts)):
+    mine = np.nonzero((belongs == p) & ~on_face & ~tiny)[0]
+    if p in checked or p == skin or len(mine) < SMALL:
+        continue
+    at, tall = place[mine], np.ptp(place[:, 2])
+
+    def smooth(values, cell, at=at):
+        """Averaged over the space around each spot."""
+        values = np.broadcast_to(values.reshape(len(at), -1), (len(at), 3))
+        return Tone(at, values, np.ones(len(at)), cell)(at)
+
+    sunk = ((at - smooth(at, 0.008 * tall)) * normal[mine]).sum(1) / tall
+    sunk -= smooth(sunk, 0.016 * tall)[:, 0]
+    deep = np.sqrt(np.maximum(smooth(sunk**2, 0.016 * tall)[:, 0], 0))
+    folded = np.clip((deep - FOLDS[0]) / (FOLDS[1] - FOLDS[0]), 0, 1)
+    if not folded.any():
+        continue
+    light = np.log(np.maximum(done[mine] @ (0.3, 0.59, 0.11), 0.02))
+    near, wide = (smooth(light, cell * tall)[:, 0] for cell in (0.003, 0.013))
+    drawn = 0.9 * (near - wide) - 0.8 * np.maximum(0, near - light - 0.03)
+    # Shading is faint: what stands out more is dirt, a scratch or trim, and stays. On one sheet of
+    # cloth, not stacked panels or locks, the darker marks are deep folds.
+    bends = 1 - np.linalg.norm(smooth(normal[mine], 0.004 * tall), axis=1)
+    sheet = np.median(bends[folded > 0.5]) < ONE_SHEET if (folded > 0.5).any() else False
+    odd = (light - wide) * np.where(sheet & (light < wide), 0.3, 1)
+    drawn *= np.clip(2 - np.abs(odd) / STAIN, 0, 1)
+    sunk = np.clip(sunk / np.maximum(deep, 1e-6), -3, 1.5)
+    own_shade = CREASE * np.where(sunk < 0, sunk, 0.3 * sunk)
+    done[mine] *= np.exp(folded * (own_shade - drawn))[:, None]
 # The pictures have their own shading, but where none of them shows a spot it would look bare. Not
 # too dark: a raised arm or chin brings such spots into the light, and a step what an apron hides.
 seen = np.clip(faced * (weight > 0) / 0.3, 0, 1)[:, None]
