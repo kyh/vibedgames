@@ -221,6 +221,7 @@ test("every tool the skills name exists", () => {
 
   const groups = new Set(tools.filter((tool) => tool.includes("_")).map((t) => t.split("_", 1)[0]));
   const MODEL_OWN_FIELDS = ["generate_audio", "model_glb", "model_mesh"];
+
   const fields = new Set([
     ...Object.values(CAPABILITIES).flatMap(inputFields),
     ...MODEL_OWN_FIELDS,

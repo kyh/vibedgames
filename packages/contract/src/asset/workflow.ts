@@ -26,10 +26,21 @@ export const blenderCommands = [
 export const jobStatusInput = z
   .strictObject({
     job_id: recipe.shape.job_id.optional(),
-    wait_seconds: recipe.shape.wait_seconds.unwrap().optional(),
+    wait_seconds: recipe.shape.wait_seconds
+      .unwrap()
+      .optional()
+      .describe("How long to wait for the job to end before answering with where it is"),
     endpoint_id: generation.shape.endpoint_id.optional(),
     request_id: generation.shape.request_id.optional(),
-    action: generation.shape.action.unwrap().optional(),
-    logs: generation.shape.logs.unwrap().optional(),
+    action: generation.shape.action
+      .unwrap()
+      .optional()
+      .describe(
+        "`status` (the default) reports where the job is; `cancel` stops it, and a job_id bills only the time it ran; `result` is for a generation: it fetches the output once COMPLETED",
+      ),
+    logs: generation.shape.logs
+      .unwrap()
+      .optional()
+      .describe("Include a generation's logs with its status"),
   })
   .pipe(z.union([recipe.strict(), generation.strict()]));

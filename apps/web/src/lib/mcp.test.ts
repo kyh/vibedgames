@@ -274,6 +274,29 @@ describe("mcp endpoint", () => {
     }
   });
 
+  test("describes every field of every tool", async () => {
+    const tools = z
+      .array(
+        z.object({
+          inputSchema: z.looseObject({
+            properties: z
+              .record(z.string(), z.looseObject({ description: z.string().optional() }))
+              .default({}),
+          }),
+          name: z.string(),
+        }),
+      )
+      .parse(await listTools());
+
+    const blank = tools.flatMap(({ inputSchema, name }) =>
+      Object.entries(inputSchema.properties).flatMap(([field, { description }]) =>
+        description === undefined ? [`${name}.${field}`] : [],
+      ),
+    );
+
+    assert.deepStrictEqual(blank, []);
+  });
+
   test("marks reads read-only and the delete destructive", async () => {
     const tools = await listTools();
     const byName = new Map(tools.map((tool) => [tool.name, tool]));

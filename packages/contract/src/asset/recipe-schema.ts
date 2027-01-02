@@ -700,7 +700,11 @@ export const statusInput = z.object({
     .describe(
       "`status` (the default) reports where the job is; `cancel` stops it, and bills only the time it ran",
     ),
-  job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
+  job_id: z
+    .string()
+    .min(1)
+    .max(512)
+    .describe("The job id a Blender, model, asset or playtest call returned"),
   wait_seconds: waitSeconds,
 });
 
