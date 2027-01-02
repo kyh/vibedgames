@@ -5,9 +5,25 @@ export type Effects = typeof noEffects;
 const burns = new Map([
   ["salvo", 1.5],
   ["spark", 1.5],
-  ["blast", 2.5],
+  ["cinderwave", 2.5],
   ["meteor", 2.5],
+  ["shell", 1.5],
+  ["quake", 1.5],
+  ["sunlance", 2],
+  ["corona", 2],
+  ["daybreak", 1],
+  ["zenith", 2],
 ]);
+
+const chills = new Map([
+  ["shard", 1.2],
+  ["glacier", 1.5],
+  ["blizzard", 0.8],
+  ["bloom", 2],
+  ["zero", 2],
+]);
+
+const shocking = new Set(["thunderclap", "dragon"]);
 
 export const inflict = (target: Effects, kind: string, owner: number) => {
   const burn = burns.get(kind);
@@ -17,11 +33,9 @@ export const inflict = (target: Effects, kind: string, owner: number) => {
     target.burnOwner = owner;
   }
 
-  if (kind === "shard" || kind === "vortex" || kind === "frost") {
-    target.chill = Math.max(target.chill, kind === "frost" ? 2 : 1.2);
-  }
+  target.chill = Math.max(target.chill, chills.get(kind) ?? 0);
 
-  if (kind === "storm") {
+  if (shocking.has(kind)) {
     target.shock = 2;
   }
 };
@@ -50,7 +64,7 @@ export const advanceBurn = (target: Effects, dt: number) => {
   return ticks;
 };
 
-const support = new Set(["ward", "mend", "recoil"]);
+const support = new Set(["mirror", "shell", "daybreak", "jade", "shroud"]);
 
 export const recharge = (
   cooldowns: number[],

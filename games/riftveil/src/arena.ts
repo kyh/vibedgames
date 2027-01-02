@@ -1,24 +1,53 @@
-export const arenaRadius = 14;
+export const arenaRadius = 22;
 export const jumpTime = 0.64;
+
+/** Seconds a jump takes from its highest point to the floor. The rise is longer, so it lands hard. */
+export const fallTime = 0.24;
 
 export const jumpHeight = (remaining: number, start = 0) => {
   const t = remaining / jumpTime;
+  const left = remaining - fallTime;
+  const u = left < 0 ? left / fallTime : left / (jumpTime - fallTime);
 
-  return 1.68 * Math.sin(Math.PI * t) + start * t * t * (3 - 2 * t);
+  return 1.68 * (1 - u * u) + start * t * t * (3 - 2 * t);
 };
 
-export const cover = Array.from({ length: 8 }, (_, i) => {
-  const angle = ((i + 0.5) * Math.PI) / 4;
-  const crystal = i % 2 === 1;
-  const distance = crystal ? 5.4 : 8.1;
+export interface Aloft {
+  air: number;
+  airStart: number;
+  hop: number;
+  hopTime: number;
+  hopApex: number;
+}
 
-  return {
-    x: distance * Math.sin(angle),
-    z: distance * Math.cos(angle),
-    radius: crystal ? 0.93 : 1.1,
-    crystal,
-  };
-});
+/** Height off the floor: a jump, or the arc of a leap or a heavy blow, whichever is higher. */
+export const altitude = ({ air, airStart, hop, hopTime, hopApex }: Aloft) => {
+  const u = hopTime > 0 ? hop / hopTime : 0;
+
+  return Math.max(jumpHeight(air, airStart), 4 * hopApex * u * (1 - u));
+};
+
+const place = (distance: number, degrees: number, radius: number, crystal = false) => {
+  const angle = (degrees * Math.PI) / 180;
+
+  return { x: distance * Math.sin(angle), z: distance * Math.cos(angle), radius, crystal };
+};
+
+const quarters = [0, 90, 180, 270];
+
+/**
+ * The Heart, its four shards, then one court per quarter: two gateposts that face the Heart and an
+ * outpost behind them. Every quarter turn is the same ground, so no seat starts better off.
+ */
+export const cover = [
+  place(0, 0, 1.3, true),
+  ...quarters.map((turn) => place(4.9, turn + 45, 0.95, true)),
+  ...quarters.flatMap((turn) => [
+    place(13.6, turn + 29.5, 1.25),
+    place(13.6, turn + 60.5, 1.25),
+    place(18.2, turn + 68, 1.1),
+  ]),
+];
 
 interface Point {
   x: number;

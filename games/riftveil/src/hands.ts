@@ -1,19 +1,14 @@
 import * as T from "three";
-
-interface HandMotion {
-  speed: number;
-  cast: number;
-  recoil: number;
-  air: number;
-  phase: number;
-  dt: number;
-}
+import { sides } from "./motion/skeleton.ts";
+import type { Side } from "./motion/skeleton.ts";
 
 type FingerAngle = [bend: number, spread: number];
 
 const { clamp } = T.MathUtils;
 
-const prepare = (model: T.Object3D, side: "Left" | "Right") => {
+const quick = 12.5;
+
+const prepare = (model: T.Object3D, side: Side) => {
   const sign = side === "Left" ? 1 : -1;
   const wrist = model.getObjectByName(`mixamorig${side}Hand`);
 
@@ -68,49 +63,37 @@ const prepare = (model: T.Object3D, side: "Left" | "Right") => {
       ];
     }
 
-    const fan = (2.5 - digit) * 0.092;
-    const curl = 0.78 + digit * 0.065;
+    const fan = (2.5 - digit) * 0.115;
+    const curl = 1 + digit * 0.07;
     const extend = 0.035 * digit;
 
     return [
-      segment(base, [0, 0], [0.07 * curl, 0]),
-      segment(middle, [extend, fan], [0.95 * curl, 0]),
-      segment(tip, [extend, 0], [1.12 * curl, 0]),
+      segment(base, [-0.06, 0], [0.5 * curl, 0]),
+      segment(middle, [extend, fan], [1.18 * curl, 0]),
+      segment(tip, [extend, 0], [1.05 * curl, 0]),
     ];
   });
 
-  const angle = new T.Euler(0, 0, 0, "YXZ");
-
   let grip: number | undefined;
 
-  return (target: number, cast: number, dt: number) => {
-    const step = 12.5 * dt;
-    grip = grip === undefined || dt === 0 ? target : clamp(target, grip - step, grip + step);
-    angle.setFromQuaternion(wrist.quaternion, "YXZ");
-    angle.x = clamp(angle.x, -0.31 - 0.47 * cast, 0.32);
-    angle.y = clamp(angle.y, -0.94, 0.94);
-    angle.z = clamp(angle.z, -0.214, 0.214);
-    wrist.quaternion.setFromEuler(angle);
+  return (target: number, dt: number) => {
+    const step = quick * dt;
+    grip = grip === undefined ? target : clamp(target, grip - step, grip + step);
 
     for (const { joint, open, closed, digit } of fingers) {
-      const cup = cast * grip * (1 - grip) * (digit - 1.5) * 0.19;
+      const cup = grip * (1 - grip) * (digit - 1.5) * 0.19;
       joint.quaternion.slerpQuaternions(open, closed, grip + cup);
     }
   };
 };
 
-/** Cache palm-space gestures in the rig's bind pose, then apply them after each mixer update. */
+/** Finds the open hand and the fist in the rig's bind pose, then closes each hand between them. */
 export const createHandPose = (model: T.Object3D) => {
-  const left = prepare(model, "Left");
-  const right = prepare(model, "Right");
+  const hands = sides.map((side) => ({ side, close: prepare(model, side) }));
 
-  return (
-    { speed, cast, recoil, air, phase, dt }: HandMotion,
-    fingers: { left: number; right: number; weight: number },
-  ) => {
-    const grip = (0.31 + 0.45 * speed + 0.15 * recoil) * (1 - 0.55 * air) * (1 - cast);
-    const gather = cast * (1 - T.MathUtils.smoothstep(phase, 0.079, 0.225));
-    left(T.MathUtils.lerp(grip + 0.25 * gather, fingers.left, fingers.weight), cast, dt);
-    right(T.MathUtils.lerp(grip + 0.67 * gather, fingers.right, fingers.weight), cast, dt);
+  return (grip: Record<Side, number>, dt: number) => {
+    for (const { side, close } of hands) {
+      close(grip[side], dt);
+    }
   };
 };

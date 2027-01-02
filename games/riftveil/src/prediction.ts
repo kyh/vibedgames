@@ -2,11 +2,25 @@ import { latchInput } from "./wire.ts";
 import { obstruction, resolveCover } from "./arena.ts";
 import { spellsFor } from "./heroes.ts";
 import { Reconciler } from "@vibedgames/multiplayer";
-import type { Fighter, Game, Input } from "./sim.ts";
-import { at, predictMotion } from "./sim.ts";
+import { predictMotion, teleports } from "./sim.ts";
+import { at } from "./state.ts";
+import type { Fighter, Game, Input } from "./state.ts";
 
 const dt = 1 / 60;
 const tickMs = 1000 * dt;
+
+const cooled = ({ dashTap, keys }: Input) =>
+  dashTap === true || keys?.some((down, slot) => down && slot > 0) === true;
+
+const leeway = (input: Input) => {
+  if (cooled(input)) {
+    return tickMs * -2;
+  }
+
+  return input.jump === true ? 0 : tickMs / 2;
+};
+
+const unseen = (t: number, input: Input, ack: number) => t > ack + leeway(input);
 
 export class GuestMotion {
   private readonly correction = new Reconciler({
@@ -62,13 +76,13 @@ export class GuestMotion {
     const replay = { ...player, cd: [...player.cd] };
 
     for (const sample of this.history) {
-      if (sample.t > ack + tickMs / 2) {
+      if (unseen(sample.t, sample.input, ack)) {
         predictMotion(replay, sample.input, dt, world.coverHp);
       }
     }
 
     const blink =
-      spellsFor(player.kit)[1].kind === "blink" &&
+      teleports(spellsFor(player.kit)[1]) &&
       (at(replay.cd, 1) > at(player.cd, 1) ||
         replay.escapeCd > player.escapeCd ||
         world.events.some((e) => e.id > this.lastEvent && e.i === seat && e.k === "blinkIn"));
@@ -113,7 +127,7 @@ export class GuestMotion {
       predictMotion(body, sample, dt, world.coverHp);
 
       if (
-        spellsFor(body.kit)[1].kind === "blink" &&
+        teleports(spellsFor(body.kit)[1]) &&
         (at(body.cd, 1) > at(this.previous.cd, 1) || body.escapeCd > this.previous.escapeCd)
       ) {
         this.previous = undefined;
@@ -135,29 +149,8 @@ export class GuestMotion {
     }
 
     const players = [...world.p];
-    const { x, z, dx, dz, fx, fz, dash, air, jumpCd, escapeCd, recovery } = body;
-    players[seat] = {
-      ...at(world.p, seat),
-      x,
-      z,
-      dx,
-      dz,
-      fx,
-      fz,
-      dash,
-      burn: body.burn,
-      burnOwner: body.burnOwner,
-      burnTick: body.burnTick,
-      chill: body.chill,
-      shock: body.shock,
-      air,
-      airStart: body.airStart,
-      doubleJumped: body.doubleJumped,
-      jumpHeld: body.jumpHeld,
-      jumpCd,
-      escapeCd,
-      recovery,
-    };
+    const host = at(world.p, seat);
+    players[seat] = { ...host, ...body, cd: host.cd, h: host.h, kit: host.kit, up: host.up };
 
     return { ...world, p: players };
   }

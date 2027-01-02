@@ -1,5 +1,5 @@
 import * as T from "three";
-import type { Fighter } from "./sim.ts";
+import type { Mover } from "./motion/body.ts";
 
 const segments = 8;
 
@@ -128,7 +128,7 @@ export const scarf = (root: T.Group, name: "Cael" | "Varr") => {
   let turn = 0;
   let sweep = 0;
 
-  return (a: Fighter, dt: number, speed: number, cast: number) => {
+  return (a: Mover, dt: number, speed: number, cast: number) => {
     neck.getWorldDirection(direction);
     const yaw = Math.atan2(direction.x, direction.z);
     const first = facing === undefined;
@@ -148,13 +148,14 @@ export const scarf = (root: T.Group, name: "Cael" | "Varr") => {
     const open = Math.min(1, speed + 0.65 * Math.abs(turn) + 0.62 * cast);
 
     const lift =
-      1.42 * open - 1.29 + 0.31 * dash - 0.43 * retreat * speed + fall * (1.39 - 0.71 * open);
+      1.42 * open - 1.29 + 0.31 * dash - 1.15 * retreat * speed + fall * (1.39 - 0.71 * open);
 
     age += dt * (4.6 + 7.2 * speed + 4 * dash + 1.9 * cast);
 
     neck.getWorldPosition(point).addScaledVector(direction, -0.066);
     point.y += 0.03;
     root.worldToLocal(point);
+    const floor = 0.03 - root.position.y;
 
     for (const { node, u, drape, follow } of chain) {
       const wave = age - 6.4 * u;
@@ -166,7 +167,8 @@ export const scarf = (root: T.Group, name: "Cael" | "Varr") => {
       target.set(clamp(pitch, -1.49, 0.95), facing + trail * drape, twist);
       const angle = follow(target, dt, first);
       const lag = clamp(angle.y - facing, -0.33 - 1.63 * u, 0.33 + 1.63 * u);
-      node.rotation.set(angle.x, yaw + lag - root.rotation.y, angle.z, "YXZ");
+      const rest = Math.asin(clamp(((floor - point.y) * segments) / lengthM, -1, 0.9));
+      node.rotation.set(Math.max(angle.x, rest), yaw + lag - root.rotation.y, angle.z, "YXZ");
       tangent.set(0, 0, -1).applyQuaternion(node.quaternion);
 
       if (u > 0) {

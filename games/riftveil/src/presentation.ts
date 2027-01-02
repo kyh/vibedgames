@@ -1,7 +1,7 @@
 import { lerp, lerpAngle } from "@vibedgames/multiplayer";
 import { jumpTime } from "./arena.ts";
 import type { GuestMotion } from "./prediction.ts";
-import type { Fighter, Game } from "./sim.ts";
+import type { Fighter, Game } from "./state.ts";
 
 /** The simulation mutates these objects in place. Only retain fields used during playback. */
 export const capture = (s: Game) => ({
@@ -10,7 +10,7 @@ export const capture = (s: Game) => ({
   id: s.id,
   t: s.t,
   r: s.r,
-  p: s.p.map(({ x, z, fx, fz, kit, h, air, airStart, doubleJumped }) => ({
+  p: s.p.map(({ x, z, fx, fz, kit, h, air, airStart, hop, doubleJumped }) => ({
     x,
     z,
     fx,
@@ -19,10 +19,11 @@ export const capture = (s: Game) => ({
     h,
     air,
     airStart,
+    hop,
     doubleJumped,
   })),
   shots: s.shots.map((q) => ({ ...q })),
-  marks: s.marks.map((q) => ({ ...q })),
+  zones: s.zones.map((q) => ({ ...q })),
 });
 
 type Frame = ReturnType<typeof capture>;
@@ -55,11 +56,14 @@ const pose = (a: Pose, b: Pose, current: Fighter, k: number, seconds: number, ya
     return current;
   }
 
-  const angle = yaw ?? lerpAngle(Math.atan2(a.fx, -a.fz), Math.atan2(b.fx, -b.fz), Math.min(1, k));
+  const free = current.castSlot < 0 && current.hold === 0 && current.reel === 0 && !current.root;
+  const own = free ? yaw : undefined;
+  const angle = own ?? lerpAngle(Math.atan2(a.fx, -a.fz), Math.atan2(b.fx, -b.fz), Math.min(1, k));
 
   return {
     ...current,
     ...flight(a, b, k, seconds),
+    hop: b.hop > a.hop ? b.hop : Math.max(0, lerp(a.hop, b.hop, k)),
     x: lerp(a.x, b.x, k),
     z: lerp(a.z, b.z, k),
     fx: Math.sin(angle),
@@ -111,8 +115,8 @@ const scene = (a: Frame, b: Game, current: Game, k: number, me?: number, yaw?: n
           }
         : p;
     }),
-    marks: current.marks.map((p) => {
-      const q = other.marks.find((m) => m.id === p.id);
+    zones: current.zones.map((p) => {
+      const q = other.zones.find((m) => m.id === p.id);
 
       return q ? { ...p, life: Math.max(0, lerp(p.life, q.life, u)) } : p;
     }),

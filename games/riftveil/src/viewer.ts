@@ -2,23 +2,19 @@ import { bakeClip, createAnimationLab, threePose, threeViews } from "@vibedgames
 import type { Clip, Profile } from "@vibedgames/animation-lab";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { jumpHeight, jumpTime } from "./arena.ts";
-import { castDuration } from "./casting.ts";
+import { jumpTime } from "./arena.ts";
 import { heroes } from "./heroes.ts";
+import type { Spell } from "./heroes.ts";
+import { fullSpeed } from "./motion/gait.ts";
+import { personas } from "./motion/moves/all.ts";
+import { rehearsal, ways } from "./motion/rehearsal.ts";
+import type { Rehearsal } from "./motion/rehearsal.ts";
 import { fighter } from "./regalia.ts";
-import { hitTime } from "./reaction.ts";
-import { at, fresh } from "./sim.ts";
-import type { Fighter } from "./sim.ts";
-import { openStudio } from "./view.ts";
+import type { Avatar } from "./roster.ts";
+import { openStudio } from "./studio.ts";
 
 const RATE = 120;
 const SETTLE = 2;
-const FULL_SPEED = 5.6;
-const WALK_SPEED = 1.5;
-const DASH_SPEED = 27;
-const DASH_TIME = 0.17;
-
-type Model = ReturnType<typeof fighter>;
 
 const feet = ["mixamorigLeftToeBase", "mixamorigRightToeBase"];
 
@@ -31,14 +27,12 @@ const profile: Profile = {
   },
 };
 
-const track = ({ root }: Model) => {
+const track = ({ root }: Avatar) => {
   const nodes: T.Object3D[] = [root, ...root.children];
   const bones: T.Object3D[] = [];
   root.traverse((node) => {
     if (node instanceof T.Bone) {
       bones.push(node);
-      nodes.push(node);
-    } else if (node instanceof T.Sprite) {
       nodes.push(node);
     }
   });
@@ -46,257 +40,272 @@ const track = ({ root }: Model) => {
   return { bones, nodes };
 };
 
-interface Actor {
-  play: Model["play"];
-  body: Fighter;
-}
-
 interface Move {
   id: string;
   label: string;
   group: string;
   duration: number;
-  startVelocity?: readonly [number, number];
-  begin?: (actor: Actor) => void;
-  secondLift?: number;
-  events?: { time: number; label: string }[];
+  run?: readonly [number, number];
+  begin?: (on: Rehearsal) => void;
+  cues?: { time: number; label: string; act?: (on: Rehearsal) => void }[];
   profile?: Profile;
 }
 
-const gait = (
-  cycle: Model["cycle"],
-  id: string,
-  label: string,
-  [side, ahead]: readonly [number, number],
-) => {
-  const pace = Math.hypot(side, ahead);
-  const period = cycle(pace, ahead < 0);
-
-  return {
+const loop = (id: string, label: string, period: number, run: readonly [number, number]) =>
+  ({
     id,
     label,
     group: "Locomotion",
     duration: period,
-    startVelocity: [side, ahead],
+    run,
     profile: {
       loop: true,
       feet,
       contactHeight: 0.004,
-      gait: { speed: pace, cadence: 120 / period, stride: pace * period, lean: 0 },
+      gait: {
+        speed: Math.hypot(...run),
+        cadence: 120 / period,
+        stride: Math.hypot(...run) * period,
+        lean: 0,
+      },
     },
-  } satisfies Move;
-};
+  }) satisfies Move;
 
-const cast = (model: Model, id: string, label: string, velocity?: readonly [number, number]) => {
-  const seconds = id === "blink" ? 0.3 : castDuration(id);
-
+const spellMove = (
+  { kind, name, windup }: Spell,
+  slot: number,
+  run?: readonly [number, number],
+) => {
   const move: Move = {
-    id: velocity ? `${id}-running` : id,
-    label: velocity ? `${label}, running` : label,
-    group: "Casts",
-    duration: seconds + 0.35,
-    begin: ({ play }) => {
-      play(id, seconds);
+    id: run ? `${kind}-running` : kind,
+    label: run ? `${name}, running` : name,
+    group: run ? "Casts on the run" : "Casts",
+    duration: windup + 1.6,
+    begin: (on) => {
+      on.cast({ kind, windup });
     },
-    events: [
-      { time: model.release(id, seconds), label: "Release pose" },
-      { time: seconds, label: "Cast ends" },
-    ],
+    cues: [{ time: windup, label: "Release" }],
   };
 
-  if (velocity) {
-    move.startVelocity = velocity;
+  if (run) {
+    move.run = run;
+  }
+
+  if (slot === 0) {
+    const again = [1, 2, 3].map((n) => n * 0.5);
+    move.duration = 2.6;
+    move.cues = again.map((time) => ({
+      time,
+      label: "Again",
+      act: (on) => {
+        on.cast({ kind, windup });
+      },
+    }));
   }
 
   return move;
 };
 
-const movesOf = (hero: number, model: Model) => {
-  const { cycle } = model;
-  const slant = FULL_SPEED * Math.SQRT1_2;
-  const spell = heroes[hero]?.spells[0].name ?? "Bolt";
+const blows = [
+  ["hit", "Hit in front", 0, -1, 0.4],
+  ["hit-side", "Hit on the side", 1, 0, 0.6],
+  ["hit-back", "Hit in the back", 0, 1, 1],
+] as const;
 
-  const takeoff = jumpTime * 0.5;
+const falls = [
+  ["thrown-back", "Thrown back", 0, -1],
+  ["thrown-ahead", "Thrown ahead", 0, 1],
+  ["thrown-side", "Thrown sideways", 1, -0.2],
+] as const;
+
+const deaths = [
+  ["death-crumple", "Crumples", 0, -1, 0.1],
+  ["death-back", "Falls back", 0, -1, 0.45],
+  ["death-ahead", "Falls ahead", 0, 1, 0.3],
+  ["death-spun", "Spun round", 1, 0, 0.45],
+  ["death-thrown", "Blown off the feet", 0, -1, 1],
+] as const;
+
+const movesOf = (hero: number) => {
+  const period = personas[hero]?.gait.period ?? 0.7;
+  const spells = heroes[hero]?.spells ?? [];
+  const slant = fullSpeed * Math.SQRT1_2;
+  const second = jumpTime * 0.5;
 
   const moves: Move[] = [
+    { id: "idle", label: "Idle", group: "Locomotion", duration: 3, profile: { loop: true } },
+    loop("run", "Run", period, ways.ahead),
+    loop("retreat", "Retreat", period, ways.back),
+    loop("strafe-left", "Strafe left", period, ways.left),
+    loop("strafe-right", "Strafe right", period, ways.right),
+    loop("run-diagonal", "Run diagonally", period, [slant, slant]),
     {
-      id: "idle",
-      label: "Idle",
+      id: "start",
+      label: "Set off",
       group: "Locomotion",
-      duration: cycle(0),
-      profile: { loop: true },
+      duration: 0.8,
+      begin: (on) => {
+        on.run(...ways.ahead);
+      },
     },
-    gait(cycle, "walk", "Walk", [0, WALK_SPEED]),
-    gait(cycle, "run", "Run", [0, FULL_SPEED]),
-    gait(cycle, "retreat", "Retreat", [0, -FULL_SPEED]),
-    gait(cycle, "strafe-left", "Strafe left", [FULL_SPEED, 0]),
-    gait(cycle, "strafe-right", "Strafe right", [-FULL_SPEED, 0]),
-    gait(cycle, "run-diagonal", "Run diagonally", [slant, slant]),
     {
       id: "stop",
       label: "Run to a stop",
       group: "Locomotion",
-      duration: 0.6,
-      startVelocity: [0, FULL_SPEED],
-      begin: ({ body }) => {
-        body.dx = 0;
-        body.dz = 0;
+      duration: 0.8,
+      run: ways.ahead,
+      begin: (on) => {
+        on.run(0, 0);
+      },
+    },
+    {
+      id: "turn",
+      label: "Turn back",
+      group: "Locomotion",
+      duration: 0.9,
+      run: ways.ahead,
+      begin: (on) => {
+        on.run(...ways.back);
       },
     },
     {
       id: "jump",
       label: "Jump",
       group: "Evade",
-      duration: jumpTime + 0.35,
-      begin: ({ body }) => {
-        body.air = jumpTime;
-        body.jumpCd = 1.25;
+      duration: jumpTime + 0.4,
+      begin: (on) => {
+        on.jump();
       },
-      events: [{ time: jumpTime, label: "Land" }],
+      cues: [{ time: jumpTime, label: "Lands" }],
     },
     {
       id: "double-jump",
       label: "Double jump",
       group: "Evade",
-      duration: takeoff + jumpTime + 0.35,
-      begin: ({ body }) => {
-        body.air = jumpTime;
-        body.jumpCd = 1.25;
+      duration: second + jumpTime + 0.4,
+      run: ways.ahead,
+      begin: (on) => {
+        on.jump();
       },
-      secondLift: takeoff,
-      events: [
-        { time: takeoff, label: "Second lift" },
-        { time: takeoff + jumpTime, label: "Land" },
+      cues: [
+        {
+          time: second,
+          label: "Second jump",
+          act: (on) => {
+            on.jump();
+          },
+        },
+        { time: second + jumpTime, label: "Lands" },
       ],
     },
     {
-      id: "dash",
-      label: "Dash",
+      id: "dodge-back",
+      label: "Dodge back",
       group: "Evade",
-      duration: 0.6,
-      begin: ({ body }) => {
-        body.dash = DASH_TIME;
-        body.dz = 1;
+      duration: 0.7,
+      begin: (on) => {
+        on.dodge(0, -1);
       },
-      events: [{ time: DASH_TIME, label: "Dash ends" }],
     },
-    cast(model, "flare", spell),
-    cast(model, "flare", spell, [0, FULL_SPEED]),
-    cast(model, "nova", "Signature cast"),
-    cast(model, "storm", "Ground cast"),
     {
-      id: "hit",
-      label: "Hit",
-      group: "Reactions",
-      duration: hitTime + 0.35,
-      begin: ({ play }) => {
-        play("hit", hitTime, undefined, { pushX: 21, pushZ: -18 });
+      id: "dodge-side",
+      label: "Dodge to the side",
+      group: "Evade",
+      duration: 0.7,
+      begin: (on) => {
+        on.dodge(1, 0);
       },
-      events: [
-        { time: hitTime * 0.26, label: "Recoil" },
-        { time: hitTime * 0.64, label: "Brace" },
-        { time: hitTime, label: "Recovered" },
+    },
+    ...spells.map((spell, slot) => spellMove(spell, slot)),
+    ...spells.map((spell, slot) => spellMove(spell, slot, ways.ahead)),
+    ...blows.map(([id, label, pushX, pushZ, force]) => ({
+      id,
+      label,
+      group: "Reactions",
+      duration: 1,
+      begin: (on: Rehearsal) => {
+        on.strike({ pushX, pushZ, force });
+      },
+    })),
+    ...falls.map(([id, label, pushX, pushZ]) => ({
+      id,
+      label,
+      group: "Reactions",
+      duration: 1.5,
+      begin: (on: Rehearsal) => {
+        on.strike({ pushX, pushZ, force: 1 }, true);
+      },
+      cues: [
+        { time: 0.5, label: "Lands" },
+        { time: 0.9, label: "Up again" },
       ],
+    })),
+    ...deaths.map(([id, label, pushX, pushZ, force]) => ({
+      id,
+      label,
+      group: "Deaths",
+      duration: 2.4,
+      begin: (on: Rehearsal) => {
+        on.kill({ pushX, pushZ, force });
+      },
+    })),
+    {
+      id: "victory",
+      label: "Victory",
+      group: "Reactions",
+      duration: 2.6,
+      begin: ({ avatar }) => {
+        avatar.victory();
+      },
     },
   ];
-
-  if (heroes[hero]?.spells[1].kind === "blink") {
-    moves.push({ ...cast(model, "blink", "Blink arrival"), group: "Evade" });
-  }
-
-  if (heroes[hero]?.spells.some((skill) => skill.kind === "ward") === true) {
-    moves.push(cast(model, "ward", "Ward"));
-  }
 
   return moves;
 };
 
-const newBody = ([dx, dz]: readonly [number, number]) => ({
-  ...at(fresh().p, 0),
-  x: 0,
-  z: 0,
-  fx: 0,
-  fz: 1,
-  dx,
-  dz,
-});
-
 const recorder = (hero: number, move: Move, timestep: number) => {
-  const model = fighter(
-    new T.Scene(),
-    0,
-    (_color, _size, parent) => {
-      const sprite = new T.Sprite();
-      parent.add(sprite);
-
-      return sprite;
-    },
-    hero,
-  );
-
-  const body = newBody(move.startVelocity ?? [0, 0]);
-  let time = 0;
-  let secondLift = Infinity;
-
-  const step = () => {
-    const dashing = body.dash > 0;
-    const speed = dashing ? DASH_SPEED : 1;
-    body.x += body.dx * speed * timestep;
-    body.z += body.dz * speed * timestep;
-    body.dash = Math.max(0, body.dash - timestep);
-
-    if (time >= secondLift) {
-      secondLift = Infinity;
-      body.airStart = jumpHeight(body.air);
-      body.doubleJumped = true;
-      body.air = jumpTime;
-      body.jumpCd = 1.25;
-    }
-
-    body.air = Math.max(0, body.air - timestep);
-    body.jumpCd = Math.max(0, body.jumpCd - timestep);
-
-    if (dashing && body.dash === 0) {
-      body.dz = 0;
-    }
-
-    time += timestep;
-    model.draw(body, timestep, time);
-  };
-
+  const on = rehearsal(fighter(new T.Scene(), 0, hero));
+  const cues = (move.cues ?? []).filter(({ act }) => act);
+  on.run(...(move.run ?? [0, 0]));
   const cycles = move.profile?.loop === true ? Math.ceil(SETTLE / move.duration) : 0;
   const settle = Math.round((cycles > 0 ? cycles * move.duration : SETTLE) / timestep);
 
   for (let i = 0; i < settle; i += 1) {
-    step();
+    on.step(timestep);
   }
 
   if (move.profile?.gait) {
-    const hip = model.root.getObjectByName("mixamorigHips");
-    const chest = model.root.getObjectByName("mixamorigSpine2");
+    const torso = on.avatar.chest(new T.Vector3());
+    const hip = on.avatar.root.getObjectByName("mixamorigHips");
 
-    if (hip && chest) {
-      const torso = chest
-        .getWorldPosition(new T.Vector3())
-        .sub(hip.getWorldPosition(new T.Vector3()));
-
+    if (hip) {
+      torso.sub(hip.getWorldPosition(new T.Vector3()));
       move.profile.gait.lean = T.MathUtils.radToDeg(Math.atan2(torso.z, torso.y));
     }
   }
 
-  secondLift = time + (move.secondLift ?? Infinity);
-  move.begin?.({ body, play: model.play.bind(model) });
+  const began = on.time;
+  move.begin?.(on);
 
   return {
-    nodes: track(model).nodes,
-    start: model.root.position.clone(),
-    step,
+    nodes: track(on.avatar).nodes,
+    start: on.avatar.root.position.clone(),
+    step: () => {
+      const [next] = cues;
+
+      if (next && on.time - began >= next.time - 1e-6) {
+        cues.shift();
+        next.act?.(on);
+      }
+
+      on.step(timestep);
+    },
   };
 };
 
 /** The fighter viewer behind `?viewer=1`. */
 export const startViewer = () => {
-  const { glow, renderer, studio, tint } = openStudio();
+  const { renderer, studio, tint } = openStudio();
   const canvas = renderer.domElement;
   const camera = new T.PerspectiveCamera(32, 1, 0.05, 60);
   const orbit = new OrbitControls(camera, canvas);
@@ -322,7 +331,7 @@ export const startViewer = () => {
 
   const stand = (hero: number) => {
     const color = Number.parseInt((heroes[hero]?.color ?? "#ffffff").slice(1), 16);
-    const model = fighter(studio, color, glow, hero);
+    const model = fighter(studio, color, hero);
     const lines = new T.SkeletonHelper(model.root);
     lines.visible = false;
     model.root.visible = false;
@@ -417,7 +426,7 @@ export const startViewer = () => {
       },
       label: move.label,
       group: move.group,
-      events: move.events ?? [],
+      events: (move.cues ?? []).map(({ label, time }) => ({ label, time })),
       profile: { ...profile, ...move.profile },
     } satisfies Clip;
   };
@@ -425,8 +434,7 @@ export const startViewer = () => {
   const catalog = new Map<number, Clip[]>();
 
   const clipsOf = (hero: number) => {
-    const clips =
-      catalog.get(hero) ?? movesOf(hero, modelOf(hero)).map((move) => clipOf(hero, move));
+    const clips = catalog.get(hero) ?? movesOf(hero).map((move) => clipOf(hero, move));
 
     catalog.set(hero, clips);
 

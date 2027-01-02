@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
     <link rel="icon" href="data:," />
     <title>Riftveil • Sky Citadel</title>
     <link rel="stylesheet" href="/src/style.css" />
@@ -47,13 +50,6 @@
         <div id="compass"></div>
         <b id="timer"></b>
       </div>
-      <div id="threat" hidden>
-        <svg viewBox="0 0 20 20" aria-hidden="true">
-          <path d="M10 1 20 18H0Z" fill="currentColor" />
-          <path d="M10 6v6m0 1.5v2" stroke="#381425" stroke-width="2" />
-        </svg>
-        <b></b><span></span><strong></strong><i></i>
-      </div>
       <div id="sight" hidden>
         <svg width="36" height="36" viewBox="-22 -22 44 44">
           <circle r="2.7" fill="white" stroke="#211527" stroke-width="1.5" />
@@ -63,16 +59,41 @@
             stroke-linecap="round"
             stroke-width="5"
           />
-          <path d="M-16 0H-7M16 0H7M0 -16V-7M0 16V7" stroke="white" stroke-width="2" /></svg
-        ><span id="range"></span>
+          <path d="M-16 0H-7M16 0H7M0 -16V-7M0 16V7" stroke="white" stroke-width="2" />
+        </svg>
       </div>
       <div id="location" hidden>
         <div>Sky Citadel</div>
         <span></span>
       </div>
-      <div id="escape" hidden></div>
-      <div id="notice"></div>
-      <div id="danger"></div>
+      <div id="news">
+        <div id="danger"></div>
+        <div id="notice"></div>
+        <div id="fall" role="status" hidden>
+          <span class="portrait"></span>
+          <div><small>Defeated by</small><b></b></div>
+        </div>
+        <div id="threat" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 1 20 18H0Z" fill="currentColor" />
+            <path d="M10 6v6m0 1.5v2" stroke="#381425" stroke-width="2" />
+          </svg>
+          <b></b><span></span><strong></strong><i></i>
+        </div>
+        <div id="escape" hidden></div>
+        <div id="hand" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M10 2A8 8 0 1 1 9.99 2ZM4.5 4.5L15.5 15.5" />
+          </svg>
+          <b></b><span></span>
+        </div>
+      </div>
+      <section id="watch" hidden>
+        <span class="portrait"></span>
+        <div class="named"><small>Watching</small><b></b></div>
+        <div class="health"><i></i><span></span></div>
+        <button id="skip" tabindex="-1"></button>
+      </section>
       <section id="vitals">
         <div id="orb" title="Emergency escape"><div></div></div>
         <div id="identity"><span id="name"></span><small id="reserve"></small></div>
@@ -80,7 +101,6 @@
           <div id="lost"></div>
           <i></i><span id="mine"></span>
         </div>
-        <div id="spells"></div>
         <div id="conditions" hidden>
           <span id="burn" hidden>
             <svg viewBox="0 0 20 20">
@@ -105,6 +125,12 @@
           </span>
         </div>
       </section>
+      <div id="spells" role="group" aria-label="Abilities"></div>
+      <button id="pause" aria-label="Pause">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M5 3h3.5v14H5ZM11.5 3H15v14h-3.5Z" />
+        </svg>
+      </button>
       <div id="style" hidden>
         <div><strong></strong><small></small></div>
         <b></b>

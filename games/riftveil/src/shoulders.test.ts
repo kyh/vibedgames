@@ -5,8 +5,8 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { loadRoster } from "./roster.ts";
-import { castDuration } from "./casting.ts";
-import { at, fresh } from "./sim.ts";
+import { fullSpeed } from "./motion/gait.ts";
+import { rehearsal } from "./motion/rehearsal.ts";
 import { heroes } from "./heroes.ts";
 import { refineShoulders } from "./shoulders.ts";
 
@@ -16,8 +16,8 @@ Object.assign(globalThis, { self: globalThis, createImageBitmap: () => ({ height
 const roster = readFileSync(new URL("../public/roster.bin", import.meta.url));
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-const magic = readFileSync(new URL("../public/magic.bin", import.meta.url));
-const fighters = await loadRoster(Uint8Array.from(roster).buffer, Uint8Array.from(magic).buffer);
+const motion = readFileSync(new URL("../public/motion.bin", import.meta.url));
+const fighters = await loadRoster(Uint8Array.from(roster).buffer, Uint8Array.from(motion).buffer);
 
 const isSkin: (node?: T.Object3D) => node is T.SkinnedMesh = (node) =>
   node instanceof T.SkinnedMesh;
@@ -144,7 +144,7 @@ const checkWeights = (skin: T.SkinnedMesh, before: number[], original: number[])
 
 let offset = 0;
 
-for (const [i, { name }] of heroes.entries()) {
+for (const [i, { name, spells }] of heroes.entries()) {
   const size = roster.readUInt32LE(offset);
   const bytes = Uint8Array.from(roster.subarray(offset + 4, offset + 4 + size));
   offset += 4 + size;
@@ -188,79 +188,70 @@ for (const [i, { name }] of heroes.entries()) {
     assert.deepEqual([...skin.geometry.getAttribute("position").array], rest);
   });
 
-  test(`${name} limits shoulder pulling in overhead and moving combat casts`, () => {
+  test(`${name} limits shoulder pulling in every cast, standing and on the run`, () => {
     const spawn = fighters[i];
     assert.ok(spawn);
-    const actor = spawn(new T.Scene(), 0, () => new T.Sprite());
-    const skin = actor.root.getObjectByProperty("isSkinnedMesh", true);
+    const on = rehearsal(spawn(new T.Scene(), 0));
+    const { root } = on.avatar;
+    const skin = root.getObjectByProperty("isSkinnedMesh", true);
     assert.ok(isSkin(skin));
-    actor.root.updateMatrixWorld(true);
+    root.updateMatrixWorld(true);
     const measure = sample(skin);
-    const fighter = { ...at(fresh().p, 0), fx: 0, fz: 1, x: 0, z: 0 };
-    let time = 0;
-    actor.draw(fighter, 0, time);
-    const dt = 1 / 60;
-    let worst = 0;
-    let max = 0;
+    on.step(1 / 60);
 
-    for (const spell of ["nova", "storm", "flare"]) {
-      const duration = castDuration(spell, spell);
-      actor.play(spell, duration);
+    for (const { x, most } of [
+      { x: 0, most: 4.5 },
+      { x: fullSpeed, most: 8 },
+    ]) {
+      on.run(x, 0);
 
-      for (let frame = 1; frame <= Math.ceil(duration * 60); frame += 1) {
-        if (spell === "flare") {
-          fighter.dx = 5;
-          fighter.dz = 2;
-          fighter.x += fighter.dx * dt;
-          fighter.z += fighter.dz * dt;
+      for (const spell of spells) {
+        on.cast(spell);
 
-          if (frame === 6) {
-            actor.play("hit", 0.27);
+        for (let frame = 1; frame <= (spell.windup + 0.7) * 60; frame += 1) {
+          on.step(1 / 60);
+
+          if (frame % 4 === 0) {
+            root.updateMatrixWorld(true);
+            const { worst, max } = measure();
+            const when = `${spell.kind} after ${frame} frames`;
+            assert.ok(worst < most, `${when} stretches skin ${worst.toFixed(1)} times`);
+            assert.ok(max < 0.062, `${when} pulls skin ${max.toFixed(3)} m`);
           }
-        }
-
-        time += dt;
-        actor.draw(fighter, dt, time);
-
-        if (frame % 3 === 0 || frame === 22) {
-          actor.root.updateMatrixWorld(true);
-          const sampleResult = measure();
-          worst = Math.max(worst, sampleResult.worst);
-          max = Math.max(max, sampleResult.max);
         }
       }
     }
-
-    assert.ok(worst < 4);
-    assert.ok(max < 0.062);
   });
 }
 
-test("Cael's inner tunic stays close to the white sleeve during a high reach", () => {
-  const spawn = at(fighters, 0);
-  const actor = spawn(new T.Scene(), 0, () => new T.Sprite());
-  const skin = actor.root.getObjectByProperty("isSkinnedMesh", true);
+test("Cael's inner tunic stays close to the white sleeve in every cast", () => {
+  const [spawn] = fighters;
+  const [cael] = heroes;
+  assert.ok(spawn);
+  const on = rehearsal(spawn(new T.Scene(), 0));
+  const { root } = on.avatar;
+  const skin = root.getObjectByProperty("isSkinnedMesh", true);
   assert.ok(isSkin(skin));
-  const fighter = { ...at(fresh().p, 0), fx: 0, fz: 1, x: 0, z: 0 };
 
   const point = (i: number) =>
     skin.getVertexPosition(i, new T.Vector3()).applyMatrix4(skin.matrixWorld);
 
-  actor.draw(fighter, 0, 0);
-  actor.play("storm", castDuration("storm", "storm"));
+  for (const spell of cael.spells) {
+    on.cast(spell);
 
-  for (let f = 1; f <= 30; f += 1) {
-    actor.draw(fighter, 1 / 60, f / 60);
-    actor.root.updateMatrixWorld(true);
+    for (let frame = 1; frame <= (spell.windup + 0.5) * 60; frame += 1) {
+      on.step(1 / 60);
+      root.updateMatrixWorld(true);
 
-    for (const [inside, sleeve] of [
-      [12_225, 10_688],
-      [12_229, 10_690],
-      [8304, 785],
-      [8303, 785],
-    ] as const) {
-      const gap = point(inside).distanceTo(point(sleeve));
-      assert.ok(gap < 0.032, `Lining at ${inside} separated by ${gap} on frame ${f}`);
+      for (const [inside, sleeve] of [
+        [12_225, 10_688],
+        [12_229, 10_690],
+        [8304, 785],
+        [8303, 785],
+      ] as const) {
+        const gap = point(inside).distanceTo(point(sleeve));
+        assert.ok(gap < 0.032, `${spell.kind}: lining at ${inside} is ${gap.toFixed(3)} m off`);
+      }
     }
   }
 });

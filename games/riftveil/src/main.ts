@@ -1,6 +1,15 @@
-import { arenaRadius, cover } from "./arena.ts";
-import { selectKit, icon } from "./select.ts";
-import { spellsFor, heroFor, kitCount, heroes, kitForSpells } from "./heroes.ts";
+import { laneLength } from "./abilities.ts";
+import { arenaRadius, cover, jumpTime } from "./arena.ts";
+import { createArming } from "./armed.ts";
+import { ai } from "./bots.ts";
+import { callsign } from "./callsign.ts";
+import { selectHero } from "./select.ts";
+import { controlsList, touch as touchLayout } from "./keys.ts";
+import { finalStandings, helpText, pips, upgradeCard } from "./panels.ts";
+import { painting } from "./portrait.ts";
+import { createSlot } from "./slots.ts";
+import { spellsFor, heroFor, heroes, isSpellSlot } from "./heroes.ts";
+import type { Spell } from "./heroes.ts";
 import { z as schema } from "zod";
 import {
   aimAt,
@@ -9,14 +18,17 @@ import {
   lookDrag,
   lookKeys,
   lookStick,
+  pullIn,
+  settleSight,
   resetSight,
   sight,
 } from "./aim.ts";
-import { createMute, enableAudio, sound, windVolume } from "./audio.ts";
+import { createMute, cue, enableAudio, hear, windVolume } from "./audio.ts";
 import { GuestMotion } from "./prediction.ts";
 import { blend, capture, present, presentGuest } from "./presentation.ts";
 import { worldPacket, inputPacket, snapshot, latchInput } from "./wire.ts";
-import type { Game, Input } from "./sim.ts";
+import { at } from "./state.ts";
+import type { Game, Input, Point } from "./state.ts";
 import { FixedRate, Interpolator, MultiplayerClient } from "@vibedgames/multiplayer";
 import type { JsonValue } from "@vibedgames/multiplayer";
 import { PhysicalGamepad, attachDomGamepad } from "@vibedgames/gamepad/dom";
@@ -31,17 +43,19 @@ import {
   setPauseHandlers,
 } from "@repo/embed";
 import { isPlaytestRequested, publishDiagnostics, publishTestHooks } from "@vibedgames/playtest";
-import { fresh, step, ai, upgradesFor, upgradeSlots, at } from "./sim.ts";
+import { closingTime, fresh, inReach, step, upgradesFor, upgradeSlots } from "./sim.ts";
 
 import {
   drawClock,
   drawCombat,
+  drawDefeat,
+  drawHand,
   showStandings,
   toggleStandings,
   refreshTips,
   resetCombat,
   setText,
-  touch as touchLayout,
+  showRefusal,
 } from "./hud.ts";
 
 requireWebGL();
@@ -91,10 +105,18 @@ const pad = attachDomGamepad({
 });
 
 const controller = new PhysicalGamepad({
-  bindings: { dodge: ["b", "lb"], fire: ["rt"], first: ["x"], second: ["y"], third: ["rb"] },
+  bindings: {
+    dodge: ["b"],
+    fire: ["rt"],
+    cancel: ["lt"],
+    first: ["x"],
+    second: ["y"],
+    third: ["rb"],
+    fourth: ["lb"],
+  },
 });
 
-const PAD_SPELLS = ["fire", "dodge", "first", "second", "third"];
+const PAD_SPELLS = ["fire", "dodge", "first", "second", "third", "fourth"];
 
 const audio = () => {
   enableAudio(playing);
@@ -109,12 +131,12 @@ const mute = createMute(() => playing);
 createSoundToggle(menu, { className: "rift-sound", mute });
 
 let state = fresh();
-let kit = 2;
+let kit = 0;
 
 const kitId = schema
   .int()
   .min(0)
-  .max(kitCount - 1);
+  .max(heroes.length - 1);
 
 const kitFor = (client: MultiplayerClient, id: string) =>
   kitId.safeParse(client.players[id]?.state?.kit).data;
@@ -133,75 +155,13 @@ const match = () =>
         return kitFor(net, id) ?? at(state.p, i).kit;
       }
 
-      return kitForSpells(i % heroes.length, 0, 1, 2 + (i % 4));
+      return (kit + i) % heroes.length;
     }),
   );
 
-const inspectFighter = async (index: number) => {
-  const loaded = await assets;
-
-  if (
-    !loaded ||
-    panel.hidden === true ||
-    !panel.querySelector("#loadout") ||
-    document.querySelector("#studio")
-  ) {
-    return;
-  }
-
-  const dialog = document.createElement("dialog");
-  dialog.id = "studio";
-  const { name } = at(heroes, index);
-  dialog.setAttribute("aria-label", name);
-  dialog.innerHTML = `<header>
-      <button id="closeModel">Back</button>
-      <h2>${name}</h2>
-      <div class="study">
-        <select id="studyModel" aria-label="Motion study">
-          <option value="" disabled selected>Motion study</option>
-          <option value="Blast">Blast</option>
-          <option value="CastRaiseHand">High cast</option>
-          <option value="Explode">Explode</option>
-          <option value="Fling">Fling</option>
-          <option value="PullIntoSelf">Pull inward</option>
-          <option value="RaiseHandHold">Raise &amp; hold</option>
-          <option value="Siphon">Siphon</option>
-          <option value="SpearThrow">Spear throw</option>
-        </select>
-        <button id="replayModel" aria-label="Replay motion" title="Replay motion">
-          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/>
-          </svg>
-        </button>
-        <small>
-          <a href="https://www.fab.com/listings/75f0d9dd-50e9-4d7a-8cf1-45b785f1a095"
-            target="_blank" rel="noopener noreferrer">Kolopow Studios</a> ·
-          <a href="https://creativecommons.org/licenses/by/4.0/"
-            target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · Retargeted
-        </small>
-      </div>
-    </header>
-    <footer>
-      <span>Drag or use ← → to rotate</span>
-      <button id="zoomModel" aria-pressed="false">Close-up</button>
-      <button id="runModel" aria-pressed="false">Run</button>
-      <button id="jumpModel">Jump</button>
-      <button id="dodgeModel">Dodge</button>
-      <button id="fireModel">Fire</button>
-      <button id="castModel">Cast</button>
-      <button id="strikeModel">Overhead</button>
-      <button id="comboModel" aria-pressed="false">Combo</button>
-    </footer>`;
-  document.body.append(dialog);
-  const model = at(fresh().p, 0);
-  model.z = 0;
-  loaded.inspect(index, model, dialog);
-};
-
 const choose = (start: () => void) => {
   menu.inert = true;
-  selectKit(
+  selectHero(
     panel,
     kit,
     (value) => {
@@ -211,9 +171,6 @@ const choose = (start: () => void) => {
       start();
     },
     home,
-    (index) => {
-      void inspectFighter(index);
-    },
   );
 };
 
@@ -317,13 +274,7 @@ const home = () => {
 };
 
 const help = () => {
-  panelText(
-    "How to play",
-    `<p>Be the last one standing in Sky Citadel. Win three rounds to take the match. Low health makes you easier to launch into the fire. Pillars stop bolts and crystals break in three hits.</p><p><strong>WASD</strong> to move. Aim with your mouse or arrows. Look up to aim farther. Right click for precision, click to capture the mouse, Esc to release.</p><p><strong>Click / F</strong> · Hold to fire<br><strong>Space</strong> · Jump over attacks. Press again in the air for a second jump.<br><strong>Shift</strong> · Dodge, or Blink through cover as Iria or Nyx. Tap within half a second of a hit to escape even while recharging, once every 7s.<br><strong>Q / E / R</strong> · Cast your chosen spells<br><strong>Tab</strong> · Toggle standings and map</p><p>Burn deals 1 damage every half second. Chill slows movement by 30%. Shock halves attack recharge. Ward clears all three.</p><p>On touch, drag left to move, right to aim and tap icons to cast. Chain hits within four seconds to raise your grade. Pick a spell to improve after each round.</p>${button(
-      "close",
-      "Back",
-    )}`,
-  );
+  panelText("How to play", `${helpText()}${button("close", "Back")}`);
   click("#close", () => {
     panel.hidden = true;
   });
@@ -339,12 +290,14 @@ const begin = () => {
   pick = -1;
   resetSight(at(state.p, me));
   burnTime = -1;
+  arming.clear();
   equip(at(state.p, me).kit);
   showStandings(false);
   resetCombat();
   view.reset();
   previous = undefined;
   acc = 0;
+  shownAt = Infinity;
   windVolume(0.1, 0.5);
   notifyGameStarted();
 };
@@ -361,7 +314,17 @@ const load = async () => {
   const loaded = await assets;
 
   if (!loaded) {
-    options.innerHTML = "3D graphics unavailable. Enable WebGL and reload.";
+    const able = document.createElement("canvas").getContext("webgl2") !== null;
+
+    options.innerHTML = able
+      ? `<small>The arena could not be downloaded.</small>${button("reload", "Try again", "primary")}`
+      : "3D graphics unavailable. Enable WebGL and reload.";
+
+    if (able) {
+      click("#reload", () => {
+        location.reload();
+      });
+    }
 
     return false;
   }
@@ -481,7 +444,7 @@ const connect = async (id: string) => {
   guest.clear();
   net = new MultiplayerClient({
     offline: isPlaytestRequested(),
-    room: `riftveil-heroes-v6-${id}`,
+    room: `riftveil-heroes-v9-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
     onEvent: (type, data, from) => {
@@ -699,11 +662,7 @@ const showPause = () => {
   touch = {};
   panelText(
     online ? "Match continues online" : "Paused",
-    `<p>${touchLayout.matches ? "Drag left to move and right to aim. Tap the spell icons to cast, tap Jump twice to double jump, and tap the flag for standings." : "WASD to move · Mouse to aim · Hold F to fire<br>Tap Space twice to double jump · Shift to dodge or escape a hit · Q, E and R cast your spells · Tab for standings"}</p>${button(
-      "resume",
-      "Resume",
-      "primary",
-    )}${button("quit", "Leave match")}`,
+    `${controlsList()}${button("resume", "Resume", "primary")}${button("quit", "Leave match")}`,
   );
   click("#resume", resumeGame);
   click("#quit", home);
@@ -712,8 +671,21 @@ const showPause = () => {
   stopPadMenu = resumeOnPadPress(panel);
 };
 
+const arming = createArming();
+
+const inHand: () => Spell | undefined = () =>
+  arming.held < 0 ? undefined : at(spellsFor(at(state.p, me).kit), arming.held);
+
 setPauseHandlers({
-  escapePauses: pausable,
+  escapePauses: () => {
+    if (arming.held >= 0) {
+      arming.drop();
+
+      return false;
+    }
+
+    return pausable();
+  },
   onPause: showPause,
   onResume: () => {
     if (paused) {
@@ -726,54 +698,134 @@ setPauseHandlers({
   },
 });
 
-click("#intel", toggleStandings);
+const press = (node: Element, handler: () => void) => {
+  node.addEventListener("pointerdown", handler);
+  node.addEventListener("click", (event) => {
+    if (event instanceof MouseEvent && event.detail === 0) {
+      handler();
+    }
+  });
+};
+
+press($("#intel"), toggleStandings);
+
+press($("#pause"), pauseGame);
 
 let keys: Record<string, boolean> = {};
 let taps: Record<string, boolean> = {};
 let touch: Record<string, boolean> = {};
-const codes = ["KeyF", "ShiftLeft", "KeyQ", "KeyE", "KeyR"];
+const codes = ["KeyF", "ShiftLeft", "Digit1", "Digit2", "Digit3", "Digit4"];
 
-const buttons: HTMLElement[] = [];
+const jumpCooldown = jumpTime + 0.05;
+
+let slots: ReturnType<typeof createSlot>[] = [];
+
+const jumping = { kind: "jump", name: "Jump", color: 0x9b_ff_dc };
 
 const equip = (loadout: number) => {
-  $("#spells").replaceChildren();
-  buttons.length = 0;
   touch = {};
   taps = {};
 
-  const timers = [
-    ...spellsFor(loadout),
-    {
-      kind: "jump",
-      name: "Jump",
-      description: "Jump over attacks. Tap again in the air to double jump.",
-      color: 0x9b_ff_dc,
-    },
-  ].map((spell, i) => {
-    const b = document.createElement("button");
-    b.style.setProperty("--spell", `#${spell.color.toString(16).padStart(6, "0")}`);
-    b.innerHTML = `${icon(spell.kind)}<span>${at(["F", "Shift", "Q", "E", "R", "Space"], i)}</span><u></u><small>${spell.name}</small><em></em>`;
-    b.title = spell.description;
-    b.addEventListener("pointerdown", (e) => {
-      b.setPointerCapture(e.pointerId);
-      touch[i] = true;
-      taps[i] = true;
+  slots = [...spellsFor(loadout), jumping].map((ability, i) => {
+    const slot = createSlot(ability, i);
+    const { node } = slot;
+    node.addEventListener("pointerdown", (e) => {
+      node.setPointerCapture(e.pointerId);
+
+      if (isSpellSlot(i) && i < codes.length) {
+        takeUp(i);
+      } else if (i > 0 || !trigger()) {
+        touch[i] = true;
+
+        if (i === 1) {
+          evade();
+        } else {
+          taps[i] = true;
+        }
+      }
     });
-    b.addEventListener("lostpointercapture", () => {
+    node.addEventListener("lostpointercapture", () => {
       touch[i] = false;
     });
-    b.setAttribute("aria-label", spell.name);
-    $("#spells").append(b);
-    const timer = b.querySelector("u");
 
-    if (!timer) {
-      throw new Error("Missing cooldown");
-    }
-
-    return timer;
+    return slot;
   });
 
-  buttons.push(...timers);
+  $("#spells").replaceChildren(...slots.map(({ node }) => node));
+};
+
+const refuseSlot = (slot: number, reason: string) => {
+  at(slots, slot).refuse();
+  showRefusal(spellsFor(at(state.p, me).kit)[slot] ?? jumping, reason);
+  cue("deny");
+};
+
+const evade = () => {
+  const { cd, h, recovery, escapeCd } = at(state.p, me);
+  const ready = at(cd, 1) <= 0.25 || (recovery > 0 && escapeCd === 0);
+
+  if (h > 0 && state.phase === "fight" && !ready) {
+    refuseSlot(1, "Recharging");
+  }
+
+  taps[1] = true;
+};
+
+const takeUp = (slot: number) => {
+  const player = at(state.p, me);
+
+  if (!canAim()) {
+    return;
+  }
+
+  if (at(player.cd, slot) > 0.25) {
+    refuseSlot(slot, "Recharging");
+
+    return;
+  }
+
+  arming.pick(slot);
+  const spell = inHand();
+  cue(spell ? "arm" : "drop");
+
+  if (spell?.area === "cone") {
+    pullIn(spell.range - 0.4);
+  }
+};
+
+const troubleWith = (spell: Spell, a: Game["p"][number], aim: Point) => {
+  const dx = aim.x - a.x;
+  const dz = aim.z - a.z;
+  const far = Math.hypot(dx, dz) || 1;
+
+  if (!inReach(spell, a, aim)) {
+    return "Out of range";
+  }
+
+  return spell.area === "lane" &&
+    laneLength(a, dx / far, dz / far, spell.range, spell.radius * 0.6) < 1.5
+    ? "Blocked by a pillar"
+    : "";
+};
+
+const trigger = () => {
+  const spell = inHand();
+
+  if (!spell || arming.waiting) {
+    return arming.waiting;
+  }
+
+  const player = at(state.p, me);
+  const aim = aimAt(player);
+  const trouble = troubleWith(spell, player, aim);
+
+  if (trouble === "") {
+    arming.cast(aim);
+  } else {
+    refuseSlot(arming.slot, trouble);
+  }
+
+  return true;
 };
 
 const canAim = () =>
@@ -782,23 +834,91 @@ const canAim = () =>
   at(state.p, me).h > 0 &&
   (state.phase === "ready" || state.phase === "fight");
 
-bindAim($("#world"), canAim);
+bindAim($("#world"), canAim, {
+  press(which) {
+    if (which === 2) {
+      arming.drop();
+    } else if (which === 0 && !trigger()) {
+      keys.mouse = true;
+      taps[0] = true;
+    }
+  },
+  release(which) {
+    if (which === 0) {
+      keys.mouse = false;
+    }
+  },
+  escape() {
+    if (arming.held >= 0) {
+      arming.drop();
+    } else {
+      pauseGame();
+    }
+  },
+});
 
-window.addEventListener("keydown", (e) => {
-  if (e.repeat) {
-    return;
+const leaveMenu = () => {
+  if (document.querySelector("#loadout") && panel.hidden === false) {
+    $("#cancel").click();
+  } else {
+    panel.hidden = true;
+  }
+};
+
+const pickUpgrade = (index: number) => {
+  document.querySelector<HTMLElement>(`#pick${index}`)?.click();
+};
+
+const skippable = () =>
+  playing && !online && !paused && state.phase === "fight" && at(state.p, me).h <= 0;
+
+const leave = (_: Game["p"][number], i: number) => inputFor(i, {}, prev);
+
+const skipRound = () => {
+  while (state.phase === "fight") {
+    step(state, state.p.map(leave));
   }
 
-  if (playing && !paused && e.code === "Tab" && pausable()) {
+  previous = undefined;
+  acc = 0;
+  hurried = true;
+};
+
+const shortcut = (e: KeyboardEvent, slot: number) => {
+  if (e.code === "Space" && skippable()) {
+    skipRound();
+
+    return true;
+  }
+
+  if (e.code === "Tab" && pausable() && !paused) {
     e.preventDefault();
     toggleStandings();
 
-    return;
+    return true;
   }
 
-  if (playing && phase === "pick" && ["Digit1", "Digit2", "Digit3", "Digit4"].includes(e.code)) {
-    $(`#pick${Number(e.code.slice(-1)) - 1}`).click();
+  if (playing && phase === "pick" && (slot === 0 || isSpellSlot(slot))) {
+    pickUpgrade(Math.max(0, slot - 1));
 
+    return true;
+  }
+
+  if (isSpellSlot(slot)) {
+    if (playing && !paused) {
+      takeUp(slot);
+    }
+
+    return true;
+  }
+
+  return e.code === "KeyF" && canAim() && trigger();
+};
+
+window.addEventListener("keydown", (e) => {
+  const slot = codes.indexOf(e.code);
+
+  if (e.repeat || shortcut(e, slot)) {
     return;
   }
 
@@ -808,18 +928,14 @@ window.addEventListener("keydown", (e) => {
     taps[codes.length] = true;
   }
 
-  if (e.code === "ShiftRight") {
-    taps[1] = true;
+  if (e.code === "ShiftRight" || slot === 1) {
+    evade();
+  } else if (slot === 0) {
+    taps[0] = true;
   }
 
-  taps[codes.indexOf(e.code)] = true;
-
   if (e.code === "Escape" && !playing) {
-    if (document.querySelector("#loadout") && panel.hidden === false) {
-      $("#cancel").click();
-    } else {
-      panel.hidden = true;
-    }
+    leaveMenu();
   }
 
   if ((e.code === "Space" || e.code.startsWith("Arrow")) && canAim()) {
@@ -831,17 +947,6 @@ window.addEventListener("keyup", (e) => {
   keys[e.code] = false;
 });
 
-window.addEventListener("pointerdown", (e) => {
-  if (e.target === $("#world") && e.button === 0 && e.pointerType === "mouse") {
-    keys.mouse = true;
-    taps[0] = true;
-  }
-});
-
-window.addEventListener("pointerup", () => {
-  keys.mouse = false;
-});
-
 window.addEventListener("blur", () => {
   keys = {};
   touch = {};
@@ -851,6 +956,8 @@ window.addEventListener("blur", () => {
     pauseGame();
   }
 });
+
+let padFires = true;
 
 const readController = (dt: number) => {
   controller.update();
@@ -869,7 +976,7 @@ const readController = (dt: number) => {
     const move = Number(controller.justPressed("right")) - Number(controller.justPressed("left"));
 
     if (move !== 0) {
-      $(`#pick${(Math.max(0, pick) + move + upgradeSlots.length) % upgradeSlots.length}`).click();
+      pickUpgrade((Math.max(0, pick) + move + upgradeSlots.length) % upgradeSlots.length);
     }
 
     return;
@@ -879,9 +986,24 @@ const readController = (dt: number) => {
     toggleStandings();
   }
 
+  if (controller.justPressed("cancel")) {
+    arming.drop();
+  }
+
   for (const [i, action] of [...PAD_SPELLS, "a"].entries()) {
-    if (controller.justPressed(action)) {
+    if (!controller.justPressed(action)) {
+      continue;
+    }
+
+    if (isSpellSlot(i) && i < codes.length) {
+      takeUp(i);
+    } else if (i === 1) {
+      evade();
+    } else if (i > 0) {
       taps[i] = true;
+    } else {
+      padFires = !trigger();
+      taps[0] = padFires;
     }
   }
 
@@ -892,10 +1014,7 @@ const readController = (dt: number) => {
   }
 };
 
-const controls: (dt: number) => Input = (dt) => {
-  pad.setVisible(playing && !paused);
-  pad.update();
-  readController(dt);
+const steer = () => {
   const stick = pad.getStick("move");
   let x = Number(Boolean(keys.KeyD)) - Number(Boolean(keys.KeyA));
   let z = Number(Boolean(keys.KeyS)) - Number(Boolean(keys.KeyW));
@@ -912,6 +1031,28 @@ const controls: (dt: number) => Input = (dt) => {
     z = left.dy;
   }
 
+  return { x, z };
+};
+
+const holding = () => [
+  keys.KeyF === true ||
+    keys.mouse === true ||
+    touch[0] === true ||
+    taps[0] === true ||
+    (padFires && controller.isButtonDown("fire")),
+  keys.ShiftLeft === true ||
+    keys.ShiftRight === true ||
+    touch[1] === true ||
+    taps[1] === true ||
+    controller.isButtonDown("dodge"),
+];
+
+const controls: (dt: number) => Input = (dt) => {
+  pad.setVisible(playing && panel.hidden === true);
+  pad.update();
+  readController(dt);
+  const { x, z } = steer();
+
   if (paused || !playing) {
     return {};
   }
@@ -920,32 +1061,38 @@ const controls: (dt: number) => Input = (dt) => {
     const thumb = pad.getStick("aim");
     lookDrag(thumb.travelX, thumb.travelY);
     lookKeys(keys, dt);
+    settleSight(dt);
   }
 
   const { yaw } = sight;
+  const player = at(state.p, me);
+  const aim = aimAt(player);
 
-  return {
+  if (!canAim() || (arming.slot >= 0 && at(player.cd, arming.slot) > 0.25)) {
+    arming.drop();
+  }
+
+  const held = holding();
+
+  const input: Input = {
     x: x * Math.cos(yaw) - z * Math.sin(yaw),
     z: x * Math.sin(yaw) + z * Math.cos(yaw),
     pick,
-    aim: aimAt(at(state.p, me)),
+    aim,
     jump: taps[codes.length] === true,
     dashTap: taps[1] === true,
-    keys: codes.map(
-      (k, i) =>
-        (i === 1 && keys.ShiftRight === true) ||
-        keys[k] === true ||
-        touch[i] === true ||
-        taps[i] === true ||
-        controller.isButtonDown(at(PAD_SPELLS, i)) ||
-        (i === 0 && keys.mouse === true),
-    ),
+    keys: codes.map((_, i) => held[i] === true),
   };
+
+  const { queued } = arming;
+  const waits = queued !== undefined && player.castSlot !== queued && at(player.cd, queued) <= 0.25;
+
+  return arming.apply(input, waits, dt, state.phase !== "fight");
 };
 
 const ranks = Array.from({ length: 8 }, () => {
   const row = document.createElement("div");
-  row.innerHTML = "<strong></strong><span></span><small></small>";
+  row.innerHTML = "<strong></strong><i></i><span></span><small></small>";
   $("#roster").append(row);
 
   return row;
@@ -956,12 +1103,13 @@ const scoreboard = (s: Game, colors: string[]) => {
     const a = at(s.p, i);
     const id = seats[i];
     const peer = id === undefined ? undefined : net?.players[id];
-    const rival = peer && peer.connected !== false ? "P" : "AI";
-    row.style.color = at(colors, i);
+    const rival = peer && peer.connected !== false ? "Player" : "AI";
+    row.style.setProperty("--seat", at(colors, i));
     row.style.opacity = a.h > 0 ? "1" : "0.48";
 
     const text = [
-      `${i === me ? "You" : rival}${i + 1} · ${heroFor(a.kit).name}`,
+      callsign(s.p, i),
+      i === me ? "You" : rival,
       a.h > 0 ? String(Math.ceil(a.h)) : "OUT",
       "◆".repeat(at(s.score, i)),
     ];
@@ -976,20 +1124,19 @@ const scoreboard = (s: Game, colors: string[]) => {
   }
 };
 
+const hosting = () => !online || net?.isHost === true;
+
 const results = (s: Game) => {
-  const winner = (s.win ?? 0) + 1;
+  const winner = callsign(s.p, s.win ?? 0);
   const win = s.win === me;
 
   if (s.phase === "end") {
-    const rematch = !online || net?.isHost === true;
-
-    const scores = s.score
-      .map((n, i) => `${i === me ? "You" : `P${i + 1}`} · ${n}`)
-      .join(" &nbsp; ");
+    const rematch = hosting();
+    offered = rematch;
 
     panelText(
-      win ? "Victory" : `Fighter ${winner} wins`,
-      `<p>${scores}</p>${rematch ? button("again", "Rematch", "primary") : "<p>Waiting for host to rematch</p>"}${button("quit", "Main menu")}`,
+      win ? "Victory" : `${winner} wins`,
+      `${finalStandings(s, me, colors)}${rematch ? button("again", "Rematch", "primary") : "<p>Waiting for host to rematch</p>"}${button("quit", "Main menu")}`,
     );
 
     if (rematch) {
@@ -1008,13 +1155,13 @@ const results = (s: Game) => {
   const upgrades = upgradesFor(at(s.p, me));
   panelText(
     "Upgrade a spell",
-    `<div id="result">${win ? "You won" : `Fighter ${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map(({ spell, slot, rank, benefit }, i) => button(`pick${i}`, `<kbd>${i + 1}</kbd>${icon(spell.kind)}<b>${spell.name}</b><small><span class="shortcut">${at(["F", "", "Q", "E", "R"], slot)} · </span>Rank ${rank} → ${rank + 1}</small><span>${benefit}</span>`, "perk")).join("")}</div><small id="choice"></small>`,
+    `<div id="result">${win ? "You won" : `${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map((upgrade, i) => button(`pick${i}`, upgradeCard(upgrade, i), "perk")).join("")}</div><small id="choice"></small>`,
   );
   const choices = document.querySelectorAll(".perk");
 
   const select = (i: number) => {
     pick = i;
-    sound("nova", 0.25);
+    cue("pick");
 
     for (const [j, node] of choices.entries()) {
       node.classList.toggle("chosen", i === j);
@@ -1024,15 +1171,33 @@ const results = (s: Game) => {
 
   for (const [i, choice] of choices.entries()) {
     choice.setAttribute("aria-pressed", "false");
-    choice.addEventListener("click", () => {
+    press(choice, () => {
       select(i);
     });
   }
 };
 
-const changed = () =>
-  phase !== state.phase ||
-  (online && phase === "end" && Boolean(document.querySelector("#again")) !== net?.isHost);
+const changed = () => phase !== state.phase;
+
+let shownAt = Infinity;
+
+let offered: boolean | undefined;
+
+let hurried = false;
+
+let closing = false;
+
+const announce = (s: Game) => {
+  const won = s.win === me;
+
+  if (s.phase === "ready" || s.phase === "fight") {
+    cue(s.phase);
+  } else if (s.phase === "pick") {
+    cue(won ? "won" : "lost");
+  } else if (s.phase === "end") {
+    cue(won ? "victory" : "defeat");
+  }
+};
 
 const updatePanel = (s: Game) => {
   const player = at(s.p, me);
@@ -1044,26 +1209,33 @@ const updatePanel = (s: Game) => {
   }
 
   setText(heroName, heroFor(player.kit).name);
+  face.style.cssText = painting(player.kit);
   hud.style.setProperty("--own", at(colors, me));
   const n = at(s.score, me);
-  setText(wins, `${"◆".repeat(n)}${"◇".repeat(3 - n)}`);
+  setText(wins, pips(n));
   setText(round, `Round ${s.round}`);
-  jumpCount = at(buttons, codes.length).parentElement?.querySelector("em");
 
   for (const { slot, rank } of upgradesFor(player)) {
-    const label = at(buttons, slot).parentElement?.querySelector("em");
+    at(slots, slot).mark(rank > 1 ? `+${rank - 1}` : "");
+  }
 
-    if (label) {
-      setText(label, rank > 1 ? `+${rank - 1}` : "");
-    }
+  if (phase !== s.phase) {
+    announce(s);
   }
 
   ({ phase } = s);
   pick = -1;
+  offered = undefined;
+
+  if (phase !== "fight") {
+    arming.clear();
+  }
 
   if (phase === "pick" || phase === "end") {
     resumeGame();
-    results(s);
+    panel.hidden = true;
+    shownAt = performance.now() + (hurried ? 400 : 2200);
+    hurried = false;
   } else if (!paused) {
     panel.hidden = true;
   }
@@ -1071,14 +1243,10 @@ const updatePanel = (s: Game) => {
 
 const danger = (h: number, target: number, out: boolean) => {
   if (h <= 0) {
-    return target < 0 ? "DRAW" : `OUT · WATCHING P${target + 1}`;
+    return target < 0 && state.phase === "draw" ? "Draw" : "";
   }
 
-  if (out) {
-    return "Get back inside the ring!";
-  }
-
-  return h < 35 ? "HIGH KNOCKBACK" : "";
+  return out ? "Get back inside the ring!" : "";
 };
 
 const colors = [
@@ -1100,12 +1268,12 @@ const round = $("#round");
 const heroName = $("#name");
 const vitals = $("#vitals");
 const reticle = $("#sight");
-const rangeLabel = $("#range");
 const warning = $("#danger");
 const escapeHint = $("#escape");
 const reserve = $("#reserve");
+
 const orb = $("#orb");
-let jumpCount: HTMLElement | null | undefined;
+const face = $("#orb div");
 
 const dots = colors.map((color) => {
   const dot = document.createElement("span");
@@ -1153,6 +1321,21 @@ const radar = (s: Game) => {
   }
 };
 
+const showHand = (a: Game["p"][number]) => {
+  const spell = inHand();
+  const trouble = spell ? troubleWith(spell, a, aimAt(a)) : "";
+  reticle.toggleAttribute("hidden", !canAim() || spell !== undefined);
+
+  const how =
+    spell && trouble === "Out of range" ? `${Math.round(sight.range)} of ${spell.range} m` : "";
+
+  drawHand(spell, [trouble, how].filter((part) => part !== "").join(" · "), arming.waiting);
+
+  for (const [i, slot] of slots.entries()) {
+    slot.arm(spell !== undefined && i === arming.held);
+  }
+};
+
 const ui = () => {
   const s = state;
   const a = at(s.p, me);
@@ -1163,10 +1346,19 @@ const ui = () => {
     updatePanel(s);
   }
 
-  if (phase === "pick") {
+  const moved = phase === "end" && offered !== undefined && offered !== hosting();
+
+  if (moved || performance.now() > shownAt) {
+    shownAt = Infinity;
+    results(s);
+  }
+
+  const choice = document.querySelector<HTMLElement>("#choice");
+
+  if (phase === "pick" && choice) {
     const spell = at(spellsFor(a.kit), at(upgradeSlots, Math.max(0, pick)));
     setText(
-      $("#choice"),
+      choice,
       `${pick < 0 ? "Auto-pick" : "Selected"} · ${spell.name} · ${Math.ceil(s.time)}s`,
     );
   }
@@ -1184,8 +1376,7 @@ const ui = () => {
 
   setText(alive, `${living} left`);
   vitals.toggleAttribute("hidden", a.h <= 0);
-  reticle.toggleAttribute("hidden", !canAim());
-  setText(rangeLabel, `${sight.range.toFixed(1)} m`);
+  showHand(a);
   reticle.classList.toggle("focus", sight.focus);
 
   if (a.h <= 0) {
@@ -1194,11 +1385,20 @@ const ui = () => {
 
   if (out && a.h > 0 && s.phase === "fight" && s.t - burnTime > 0.8) {
     burnTime = s.t;
-    sound("burn", 0.9);
+    cue("lava");
   }
 
+  const shrinking = s.phase === "fight" && s.time < closingTime;
+
+  if (shrinking && !closing) {
+    cue("closing");
+  }
+
+  closing = shrinking;
+
   drawClock(s, sight.yaw);
-  drawCombat(s, me, sight.yaw);
+  drawCombat(s, me, sight.yaw, slots);
+  drawDefeat(s, me, !online, view.mourns());
   const message = danger(a.h, a.target, out);
   setText(warning, message);
   refreshTips(s, a, message !== "");
@@ -1208,20 +1408,20 @@ const ui = () => {
 const jumpTimer = (a: Game["p"][number]) => {
   const second = a.air > 0 && !a.doubleJumped;
   const jumpCd = second ? 0 : a.jumpCd;
-  const jump = at(buttons, codes.length).parentElement;
-
-  if (jumpCount) {
-    setText(jumpCount, jumpCd > 0 ? "" : `×${second ? 1 : 2}`);
-  }
-
-  jump?.classList.toggle("second", second);
+  const jump = at(slots, codes.length);
+  jump.mark(jumpCd > 0 ? "" : `×${second ? 1 : 2}`);
+  jump.node.classList.toggle("second", second);
 
   return jumpCd;
 };
 
 const mobilityHud = (s: Game, a: Game["p"][number]) => {
   const escape =
-    a.recovery > 0 && (a.escapeCd === 0 || at(a.cd, 1) === 0) && a.h > 0 && s.phase === "fight";
+    a.recovery > 0 &&
+    a.root === 0 &&
+    (a.escapeCd === 0 || at(a.cd, 1) === 0) &&
+    a.h > 0 &&
+    s.phase === "fight";
 
   escapeHint.toggleAttribute("hidden", !escape);
 
@@ -1230,11 +1430,7 @@ const mobilityHud = (s: Game, a: Game["p"][number]) => {
   }
 
   if (escape) {
-    const [, { name }] = spellsFor(a.kit);
-    setText(
-      escapeHint,
-      touchLayout.matches ? `Tap ${name} to escape` : `Shift · ${name} to escape`,
-    );
+    setText(escapeHint, touchLayout.matches ? "Tap Dodge to escape" : "Shift to escape");
   }
 
   const remaining = Math.ceil(a.escapeCd * 10) / 10;
@@ -1246,12 +1442,13 @@ const mobilityHud = (s: Game, a: Game["p"][number]) => {
   }
 
   const jumpCd = jumpTimer(a);
-  at(buttons, 1).parentElement?.classList.toggle("escape", escape);
+  const spells = spellsFor(a.kit);
+  at(slots, 1).node.classList.toggle("escape", escape);
 
-  for (const [i, node] of buttons.entries()) {
-    const time = i === codes.length ? jumpCd : at(a.cd, i);
-    const cooling = time > 0 && !(i === 1 && escape);
-    setText(node, cooling ? (Math.ceil(time * 10) / 10).toFixed(1) : "");
+  for (const [i, slot] of slots.entries()) {
+    const jump = i === codes.length;
+    const time = jump ? jumpCd : at(a.cd, i);
+    slot.cool(i === 1 && escape ? 0 : time, jump ? jumpCooldown : at(spells, i).cooldown);
   }
 };
 
@@ -1291,7 +1488,7 @@ const tick = (t: number) => {
     return;
   }
 
-  const dt = Math.min(0.25, (t - prev) / 1000);
+  const dt = Math.min(net?.isHost === true ? 1.1 : 0.25, (t - prev) / 1000);
   prev = t;
 
   if (!playing && !net) {
@@ -1353,7 +1550,8 @@ const frame = (t: number) => {
       ? presentGuest(state, guest.playback, me, sight.yaw)
       : present(previous, state, acc * 60, me, sight.yaw);
 
-  view.draw(scene, me, t / 1000, dt, sound, sight);
+  const player = at(scene.p, me);
+  view.draw(scene, me, t / 1000, dt, hear, { look: sight, aim: aimAt(player), spell: inHand() });
   ui();
 };
 
