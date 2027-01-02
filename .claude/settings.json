@@ -6,7 +6,7 @@
       "Bash(pnpm db:local:*)",
       "Bash(pnpm db:push:*)",
       "Bash(pnpm db:seed-local:*)",
-      "Bash(pnpm dogfood:*)",
+      "Bash(node scripts/dogfood.ts:*)",
       "Bash(pnpm e2e:*)",
       "Bash(pnpm smoke:*)",
       "Bash(pnpm typecheck *)",
@@ -34,8 +34,8 @@
       "Bash(*push:remote*)",
       "Bash(*cf d1 *)",
       "Bash(*wrangler *--remote*)",
-      "Bash(*admin:create*--remote*)",
-      "Bash(*invite:create*--remote*)",
+      "Bash(*create-admin*--remote*)",
+      "Bash(*create-invite*--remote*)",
       "Bash(*d1-execute*--remote*)",
       "Read(.env.production*)"
     ]

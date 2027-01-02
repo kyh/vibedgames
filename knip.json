@@ -28,7 +28,7 @@
       "ignoreDependencies": ["vibedgames", "wrangler"]
     },
     "packages/evals": {
-      "entry": ["src/vg-shim.ts"]
+      "entry": ["src/run.ts", "src/vg-shim.ts"]
     },
     "packages/recipes": {
       "ignoreBinaries": ["ruff"]

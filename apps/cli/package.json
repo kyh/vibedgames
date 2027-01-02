@@ -21,7 +21,7 @@
     "build": "node scripts/build.ts",
     "dev": "node scripts/build.ts --watch",
     "clean": "rm -rf .turbo dist node_modules",
-    "test": "NODE_USE_ENV_PROXY=0 node --import @repo/recipes/python-text-hooks --test \"test/*.test.ts\" \"src/**/*.test.ts\" \"scripts/*.test.ts\"",
+    "test": "NODE_USE_ENV_PROXY=0 node --import @repo/recipes/python-text-hooks --test \"test/*.test.ts\" \"src/**/*.test.ts\"",
     "typecheck": "tsrs --noEmit && tsrs --noEmit -p templates/none && tsrs --noEmit -p templates/phaser && tsrs --noEmit -p templates/react-r3f && tsrs --noEmit -p templates/threejs",
     "vendor:rebuild-object": "node scripts/vendor-rebuild-object.ts"
   },

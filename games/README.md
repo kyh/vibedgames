@@ -75,8 +75,11 @@ up by the repo-wide `pnpm test`.
 
 ## Deploying them
 
+A push to `main` deploys the games it changed (`.github/workflows/deploy-games.yml`).
+To deploy one by hand:
+
 ```sh
-pnpm deploy:games   # builds every game + vg deploy each one
+pnpm -F @repo/<name> build && vg deploy games/<name>
 ```
 
 Platform workers deploy on push to `main` — never `cf deploy` locally.

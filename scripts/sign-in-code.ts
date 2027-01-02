@@ -1,9 +1,9 @@
-import { createDb } from "@repo/db/drizzle-client";
-import { D1_DATABASE_ID, LOCAL_STATE } from "@repo/db/local-d1";
 import { Miniflare } from "miniflare";
 
-import type { Email } from "../src/email/mailer.ts";
-import { createAuth } from "../src/identity/auth.ts";
+import { D1_DATABASE_ID, LOCAL_STATE } from "../packages/db/local-d1.ts";
+import { createDb } from "../packages/db/src/drizzle-client.ts";
+import type { Email } from "../packages/service/src/email/mailer.ts";
+import { createAuth } from "../packages/service/src/identity/auth.ts";
 import { betterAuthSecret } from "./env.ts";
 
 const email = (process.argv[2] ?? "user@vibedgames.com").toLowerCase();
