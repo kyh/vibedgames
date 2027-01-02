@@ -43,7 +43,10 @@ export interface Sample {
 
 const BLANK_LOOKS = 4;
 const BLANK_LOOK_GAP_MS = 1500;
-const TIMED_OUT = /timed out/iu;
+const NO_ANSWER = /no response came back/u;
+
+const TOO_SLOW =
+  "the browser stopped answering while the game drew: the game is too heavy for this machine. Play it on a computer with a graphics card: `vg playtest run` there, without `--where cloud`.";
 
 interface GpuInfo {
   renderer: string | null;
@@ -74,8 +77,7 @@ export class GameBrowser {
     this.session = session;
   }
 
-  /** Run one agent-browser command in this session. */
-  run(args: string[]) {
+  private spawn(args: string[]) {
     const res = spawnSync(this.bin, ["--session", this.session, ...args], {
       encoding: "utf-8",
       maxBuffer: 64 * 1024 * 1024,
@@ -87,6 +89,27 @@ export class GameBrowser {
     }
 
     return { status: res.status ?? 1, stderr: res.stderr ?? "", stdout: res.stdout ?? "" };
+  }
+
+  /**
+   * Run one agent-browser command in this session. A heavy game on a machine with no GPU can hold
+   * the page longer than agent-browser waits, so a command that got no answer is sent once more:
+   * every command sent here must be safe to repeat.
+   */
+  run(args: string[]) {
+    const first = this.spawn(args);
+
+    if (!NO_ANSWER.test(`${first.stderr}${first.stdout}`)) {
+      return first;
+    }
+
+    const second = this.spawn(args);
+
+    if (NO_ANSWER.test(`${second.stderr}${second.stdout}`)) {
+      throw new HarnessError(TOO_SLOW);
+    }
+
+    return second;
   }
 
   /**
@@ -232,29 +255,12 @@ export class GameBrowser {
   }
 
   private picture(file: string) {
-    const canvas = this.run(["screenshot", "canvas", file]);
+    const taken = [
+      ["screenshot", "canvas", file],
+      ["screenshot", file],
+    ].some((args) => this.spawn(args).status === 0);
 
-    if (canvas.status === 0) {
-      return readFileSync(file);
-    }
-
-    if (TIMED_OUT.test(`${canvas.stderr}${canvas.stdout}`)) {
-      return null;
-    }
-
-    const page = this.run(["screenshot", file]);
-
-    if (page.status === 0) {
-      return readFileSync(file);
-    }
-
-    const said = page.stderr.trim() || page.stdout.trim();
-
-    if (TIMED_OUT.test(said)) {
-      return null;
-    }
-
-    throw new HarnessError(`couldn't take a picture of the game: ${said}`);
+    return taken ? readFileSync(file) : null;
   }
 
   /**
@@ -300,7 +306,7 @@ export class GameBrowser {
       }
 
       if (seen === "unseen") {
-        return "the game draws too slowly here to take a picture, so a blank screen was not ruled out";
+        return "the browser couldn't take a picture of the game, usually because it draws too slowly on this machine, so a blank screen was not ruled out";
       }
     } finally {
       rmSync(scratch, { force: true, recursive: true });
@@ -317,9 +323,9 @@ export class GameBrowser {
     throw new BrokenGameError("the screen is blank: the game loop runs but draws nothing");
   }
 
-  /** Evaluate the injected agent's source in the page. */
+  /** Evaluate the injected agent's source in the page, unless an agent is already playing there. */
   inject(source: string) {
-    this.evaluate(source);
+    this.evaluate(`window.__PLAYTEST_AGENT__ ? true : (${source}, true)`);
   }
 
   /** Whether the agent has finished, and why if it stopped early. Null if the page lost it. */
@@ -416,6 +422,6 @@ export class GameBrowser {
   }
 
   close() {
-    this.run(["close"]);
+    this.spawn(["close"]);
   }
 }
