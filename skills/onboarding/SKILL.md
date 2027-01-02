@@ -56,6 +56,9 @@ skill to stay in the flow channel.
   drive until it lights up, let go. Use that in the first challenge at most, then take it
   away. A marker that lights up as soon as the player is near teaches the wrong thing. The
   first challenge that needs the good version asks for nothing else.
+- **A prompt goes away once the player has done the thing**, and doesn't come back in the
+  next round. A banner that names every move makes them obey instead of aim. Don't set up
+  the first try so that it succeeds without them: it teaches nothing.
 - **Name things as the player sees them.** "Get out of the red circle", and not the name
   the design document gave it. Two things on screen that look alike, such as two rings,
   never share a word in a hint. A hint never points at something the player can't see.
