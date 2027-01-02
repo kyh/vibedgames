@@ -1,6 +1,6 @@
 ---
 name: blender
-description: "Create, edit, inspect, animate and export game assets in Blender: the one on this computer, free, or persistent cloud scenes through Vibedgames MCP. Use when a game needs custom geometry, organic shapes, worn materials, lighter meshes, rigs or an editable 3D scene."
+description: "Create, edit, inspect, animate and export game assets in Blender: the one on this computer, free, or persistent cloud scenes through Vibedgames MCP. Use when a game needs custom geometry, organic shapes, worn materials, lighter meshes, rigs, an editable 3D scene, or 2D sprites rendered from a 3D character."
 ---
 
 # Use Blender for game assets
@@ -15,6 +15,7 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 
 - [`references/building.md`](references/building.md): before modelling anything by hand. What to measure, real sizes, which technique suits which part, pivots and attachment points, pose checks, and what changed in Blender 5.
 - [`references/character.md`](references/character.md): **a person, robot or other two-legged character, built in code from pictures**, painted and rigged, without a 3D generator. The `parts` helpers it teaches also suit props and machines.
+- [`references/sprites.md`](references/sprites.md): **a 2D sprite sheet from a rigged model**, any clip and any direction in one transparent picture, for the pre-rendered look.
 - [`references/local.md`](references/local.md): working with the Blender on this computer, without a sign-in or credits.
 - [`modules/melt.md`](modules/melt.md): organic shapes from balls and sticks, and what Geometry Nodes are good for.
 - [`modules/building-kit.md`](modules/building-kit.md): a street of buildings from parameters, whole or ruined, in pieces that can collapse.
