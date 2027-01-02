@@ -15,7 +15,8 @@ silhouettes. API details (shadow maps, acne, bias) are in `threejs` →
   everything (`layers` don't limit it to one object), so at that strength it
   also washes the floor towards the camera. Use a real one in cutscenes, menus
   and dark scenes, and in play the rim on the material, 0.2–0.4, which touches
-  only the character (`art-style` → `modules/realism.md`, `rim`).
+  only the character (`threejs` → `references/graphics-recipes.md`, "Fresnel rim glow";
+  in the realistic style, `rim` in `art-style` → `modules/realism.md`).
 - **Light about the line to the eye.** Under a wide lens a figure at the frame
   edge must show a lit side and a shade side just like one at the centre. A
   key that only works from the default camera angle fails at the edges.
@@ -36,7 +37,8 @@ silhouettes. API details (shadow maps, acne, bias) are in `threejs` →
 - **A fixed pool of real lights.** The number of point/spot lights never
   changes during play (adding or removing lights recompiles shaders mid-game).
   Keep N lights in the scene and move them to the lamps that matter most near
-  the camera, fading intensity rather than swapping.
+  the camera, fading intensity rather than swapping. Size each by how far it must
+  reach, the sun's intensity × metres² (`threejs` → "Lighting").
 - **Emissive is not a light.** Anything that looks like it lights its
   surroundings does, through a pool light or baked light. Otherwise it reads
   as a sticker.
@@ -81,6 +83,9 @@ silhouettes. API details (shadow maps, acne, bias) are in `threejs` →
   that stood in for the bounce. Bake during loading, and again when a wall goes.
   In real time on WebGPU: `art-style` → `modules/webgpu-frame.md`, tier `high`.
 
+- **A level made from a grid** (maze, tiles, blocks) can have its floor darkened along
+  every wall from the map itself, in one draw and with no shadow pass, so phones get it
+  too: `threejs` → `references/graphics-recipes.md`, "Floor shade from a grid map".
 - **Reflections show something real**: an environment map from the sky or a
   probe of the place (`PMREMGenerator`), never a default studio HDR in a cave.
   The web's hybrid reflection is screen-space reflections (`SSRPass` /

@@ -254,10 +254,16 @@ No light = black screen (except BasicMaterial/NormalMaterial).
 
 **Light types**:
 
-- `AmbientLight(intensity)` - Base illumination everywhere. Use 0.3-0.5
+- `AmbientLight(color, intensity)` - Base illumination everywhere. Use 0.3-0.5
 - `DirectionalLight(color, intensity)` - Sun-like, parallel rays. Cast shadows
-- `PointLight(color, intensity, distance)` - Light bulb, emits in all directions
-- `SpotLight(color, intensity, angle, penumbra)` - Flashlight, cone of light
+- `PointLight(color, intensity, distance, decay)` - Light bulb, emits in all directions
+- `SpotLight(color, intensity, distance, angle, penumbra, decay)` - Flashlight, cone of light. The angle is fourth: an angle passed third becomes a reach of half a metre, and the light is gone
+
+**Point and spot lights fade with the square of the distance**, like real ones, and their intensity is in candela, so it is not on the sun's scale. At intensity 1 a lamp 3 m up gives the floor a ninth of what a `DirectionalLight` of 1 gives it, and 5 m up a twenty-fifth. To light something `d` metres away as brightly as a sun of intensity `S`, use **`S × d²`**: 27 for a lamp 3 m up beside a sun of 3, 75 at 5 m. That assumes one unit is one metre.
+
+- Leave `decay` at 2. Setting it to 0 or 1 to "fix" a dark lamp lights the whole room evenly, and it stops looking like a lamp.
+- `distance` cuts the light to nothing there, and saves no time by itself. Set it to 3 × the distance you sized it for or more (3% darker at 3×, 12% at 2×), so the cut can't be seen.
+- Right next to the bulb the light blows out. Keep the light 0.3 m or more off its lamp, wall or ceiling, and let the lamp's own surface be emissive.
 
 **A quick setup for a first test.** It is not a look: `art-style` and `art-direction` replace the ambient and fill light with a sky and bounced light.
 
@@ -274,7 +280,7 @@ fillLight.position.set(-5, 0, -5);
 scene.add(fillLight);
 ```
 
-In a game, add a rim/back light behind the player (opposite the camera) — it separates the character's silhouette from a busy background, which matters more than a prettier key light.
+In a game, separate the character's silhouette from a busy background before you make the key light prettier: a rim in the character's material (`references/graphics-recipes.md` → "Fresnel rim glow"), or in menus and dark scenes a real light behind them (`art-direction` → `references/lighting.md`).
 
 **Shadows** (advanced, use when needed):
 

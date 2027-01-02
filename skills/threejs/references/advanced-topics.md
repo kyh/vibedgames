@@ -21,8 +21,9 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 // r152+: output is sRGB by default, but be explicit in code that may meet an older three
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-// Tone mapping maps HDR lighting into displayable range. ACESFilmic is the
-// safe cinematic default; without it, bright/PBR scenes blow out to white.
+// Tone mapping maps HDR lighting into displayable range. ACESFilmic suits
+// realistic scenes. It greys pastels and flat colours: use NeutralToneMapping for those.
+// With no curve at all, bright/PBR scenes blow out to white.
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0; // raise/lower overall brightness
 ```
@@ -199,7 +200,7 @@ window.addEventListener("click", (event) => {
 
 **Metals and glossy surfaces render flat gray without an environment map** — there's nothing to reflect. This is the usual cause of "my metal doesn't look metallic."
 
-Default: `RoomEnvironment` — a neutral studio IBL with **zero external assets**, so it always works in a generated game:
+To start with: `RoomEnvironment`, a neutral studio with **zero external assets**, so metal reads from the first run. Before the look is done, replace it with the game's own place: pass `fromScene` a small scene of a box in the room's wall, floor and ceiling colours with a bright panel where each window or lamp is (raise the blur, its second argument, until no panel shows as a hard square), or the sky.
 
 ```javascript
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
