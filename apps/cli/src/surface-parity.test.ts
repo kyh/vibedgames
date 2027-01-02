@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, globSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { CommandDef, Resolvable } from "citty";
@@ -106,6 +106,115 @@ test("the README lists every command beside its tool, and nothing else", () => {
 });
 
 const PARSED_FLAGS = new Map([["asset render-model", Object.keys(RENDER_MODEL_OPTIONS)]]);
+
+const SKILLS_ROOT = path.join(PACKAGE_ROOT, "../../skills");
+
+const skillTexts = globSync("**/*.md", { cwd: SKILLS_ROOT }).map((file) => ({
+  file,
+  text: readFileSync(path.join(SKILLS_ROOT, file), "utf-8").replaceAll(/\\\n\s*/gu, " "),
+}));
+
+const codeIn = (text: string) => [
+  ...[...text.matchAll(/^ *```[^\n]*\n(?<code>.*?)^ *```/gmsu)].flatMap(
+    ({ groups }) => groups?.code?.split("\n") ?? [],
+  ),
+  ...[...text.replaceAll(/^ *```.*?^ *```/gmsu, "").matchAll(/`(?<code>[^`]+)`/gu)].map(
+    ({ groups }) => groups?.code?.replaceAll(/\s+/gu, " ") ?? "",
+  ),
+];
+
+const vgCallsBarBrowserSteps = (text: string) =>
+  codeIn(text)
+    .flatMap((code) =>
+      [...code.matchAll(/(?<![\w./@-])vg (?<call>[a-z][^|;&#)]*)/gu)].map(
+        ({ groups }) => groups?.call?.trim() ?? "",
+      ),
+    )
+    .filter((call) => !/^playtest(?! run\b)/u.test(call));
+
+const commandOf = (call: string) =>
+  commands
+    .filter(({ name }) => call === name || new RegExp(`^${name}(?![\\w-])`, "u").test(call))
+    .toSorted((a, b) => b.name.length - a.name.length)
+    .at(0);
+
+const sourceOf = (name: string, call: string) => {
+  const [, tool = ""] = name.split(" ");
+  const step = call.slice(name.length).trim().split(" ", 1)[0] ?? "";
+
+  const files =
+    tool === "rebuild-object"
+      ? globSync(`assets/rebuild-object/forge/**/${step.replaceAll("-", "_")}.py`, {
+          cwd: PACKAGE_ROOT,
+        })
+      : [`src/commands/asset/${tool}.ts`, `assets/${tool}.py`];
+
+  return files
+    .flatMap((file) => {
+      const full = path.join(PACKAGE_ROOT, file);
+
+      return existsSync(full) ? [readFileSync(full, "utf-8")] : [];
+    })
+    .join("\n");
+};
+
+const unknownFlagsIn = (call: string) => {
+  const command = commandOf(call);
+
+  if (command === undefined || command.name === "generate run") {
+    return [];
+  }
+
+  const { name, typed } = command;
+  const known = new Set([...(PARSED_FLAGS.get(name) ?? typed), "help"]);
+  const source = name.startsWith("asset ") ? sourceOf(name, call) : "";
+
+  return [...call.replaceAll(/"[^"]*"/gu, "").matchAll(/ --(?<flag>[a-z][\w-]*)/gu)].flatMap(
+    ({ groups }) => {
+      const flag = groups?.flag ?? "";
+      const isKnown = known.has(flag) || known.has(flag.replace(/^no-/u, ""));
+
+      return isKnown || source.includes(flag) ? [] : [flag];
+    },
+  );
+};
+
+test("every vg command and flag the skills name exists", () => {
+  const groups = new Set(names.flatMap((name) => name.split(" ").slice(0, -1)));
+
+  const wrong = skillTexts.flatMap(({ file, text }) =>
+    vgCallsBarBrowserSteps(text).flatMap((call) => {
+      const isCommand = commandOf(call) !== undefined || groups.has(call.replace(/ [<…].*$/u, ""));
+
+      return [
+        ...(isCommand ? [] : [`${file}: vg ${call}`]),
+        ...unknownFlagsIn(call).map((flag) => `${file}: vg ${call} has no --${flag}`),
+      ];
+    }),
+  );
+
+  assert.deepEqual(wrong, []);
+});
+
+test("every tool the skills name exists", () => {
+  const tools = Object.entries(CAPABILITIES).flatMap(([name, { noTool }]) =>
+    noTool === undefined ? [toolName(name)] : [],
+  );
+
+  const groups = new Set(tools.filter((tool) => tool.includes("_")).map((t) => t.split("_", 1)[0]));
+  const fields = new Set([...Object.values(CAPABILITIES).flatMap(inputFields), "generate_audio"]);
+
+  const wrong = skillTexts.flatMap(({ file, text }) =>
+    [...text.matchAll(/`(?<tool>[a-z]+_[a-z0-9_]+)`/gu)].flatMap(({ groups: found }) => {
+      const tool = found?.tool ?? "";
+      const isToolLike = groups.has(tool.split("_", 1)[0]) && !fields.has(tool);
+
+      return isToolLike && !tools.includes(tool) ? [`${file}: ${tool}`] : [];
+    }),
+  );
+
+  assert.deepEqual(wrong, []);
+});
 
 test("every flag is lowercase words joined with dashes", () => {
   assert.deepEqual(

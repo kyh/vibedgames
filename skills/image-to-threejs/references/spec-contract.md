@@ -118,12 +118,9 @@ pulled is unverified.
 | `check-part-coverage`       | before each pass credit           | `--manifest runs/<pass>/parts.json` — `vg asset render-model` writes it on every run (nothing upstream produces one); `--warn-only` at blockout (meso parts are correctly absent and hard-fail otherwise); `mapsTo` must target component ids — material-id refs validate clean but dangle here; a hand-authored hinge carrier reports as `part-not-specified`, which is correct |
 | `diagnose-render`           | before `orchestrate-passes check` | see the framing trap below; blockout hard-requires `--map-stripped-render`                                                                                                                                                                                                                                                                                                       |
 
-There is **no recipe-propagation script** (do not look for `propagate_recipes.py`
-— it doesn't exist): after extracting one `colorMaterialRecipe` per material,
-propagation is a hand edit of the spec's same-material components. Likewise
-`vg asset export-mesh-geometry`, which upstream's docs cite for
-`meshes.json`, is not in the repo — `vg asset render-model --export-meshes` is the
-exporter.
+After extracting one `colorMaterialRecipe` per material, copy it by hand to the
+spec's other components of that material. `vg asset render-model --export-meshes`
+writes `meshes.json`.
 
 Crop-zoom 2–4 ambiguous regions of the reference (the detail-inventory crops
 do this) and verify part adjacency **before** authoring — it is the only
