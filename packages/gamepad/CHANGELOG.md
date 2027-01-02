@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 — 2027-01-02
+
+- Added: any number of sticks, by name. Each floats or sits at a `position`, and
+  has its own `region`, `hint`, sizes, `scale` and `label`.
+- Added: `releasedStick(id)` reports how a stick was held when its finger lifted,
+  and `dragged` on the reading tells a tap from a drag.
+- Added: `travelX` / `travelY` on a stick's reading, for turning a camera.
+- Added: `render.sticks` gives each stick its own look, or `false` for none.
+- Added: `overElement(element)` in the DOM adapter, a `region` that covers an
+  HTML button.
+- Added: `pointerCancel(id)` on the core. A touch the browser takes away, and
+  `reset()`, no longer count as a release, so they fire nothing.
+- **Breaking:** `sticks: [{ id: "move", … }]` replaces `stick: { … }`, and
+  `sticks: []` replaces `stick: false`. `getStick()` still reads the first one.
+- **Breaking:** aim buttons are gone: use a stick with a `position`. `getAim(id)`
+  is `getStick(id)` and `releasedAim(id)` is `releasedStick(id)`.
+- **Breaking:** `getStickLayout()` returns a list.
+
 ## 0.2.0 — 2027-01-02
 
 - Added: a faint stick shows until the first use, then nothing is drawn unless a

@@ -66,9 +66,9 @@ Evading briefly avoids weapon damage, with a 2.4-second cooldown. Poison gas sti
 
 The manifest in `src/controls.ts` feeds the start-screen legend, the pause overlay
 and the web app's controls panel; a pad also walks the brawler cards (d-pad or
-stick) and presses PLAY with A / START. Touch keeps its own two-thumb sticks
-because the game needs a drag-to-aim, release-to-fire right stick that the
-shared virtual pad's single stick cannot express.
+stick) and presses PLAY with A / START. Touch has three sticks from
+`@vibedgames/gamepad`: move, attack (drag to aim, lift to fire, tap to auto-aim)
+and the super button, which aims the same way.
 
 Escape, controller START and the page's Pause button open the same pause overlay.
 Solo freezes; online play continues with your controls released. Resuming clears held and queued

@@ -92,7 +92,7 @@ A game installs only the packages it needs, in any engine:
 | Package                                                 | What it adds                                             | Skill           |
 | ------------------------------------------------------- | -------------------------------------------------------- | --------------- |
 | [`@vibedgames/multiplayer`](./packages/multiplayer)     | online rooms on our servers, host-authoritative state    | `multiplayer`   |
-| [`@vibedgames/gamepad`](./packages/gamepad)             | touch stick and buttons, physical controllers            | `gamepad`       |
+| [`@vibedgames/gamepad`](./packages/gamepad)             | touch sticks and buttons, physical controllers           | `gamepad`       |
 | [`@vibedgames/playtest`](./packages/playtest)           | the diagnostics and test hooks `vg playtest` reads       | `playtest`      |
 | [`@vibedgames/animation-lab`](./packages/animation-lab) | a `?viewer=1` page that plays, checks and captures clips | `animation-lab` |
 

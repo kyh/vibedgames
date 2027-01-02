@@ -1,11 +1,11 @@
 ---
 name: gamepad
-description: "Add touch controls (floating virtual joystick with 4/8-way snapping, action buttons) and physical gamepad support to a browser game with @vibedgames/gamepad. Use when a game has to work on phones or with a controller."
+description: "Add touch controls (any number of floating or fixed virtual joysticks with 4/8-way snapping, drag-to-aim, action buttons) and physical gamepad support to a browser game with @vibedgames/gamepad. Use when a game has to work on phones or with a controller."
 ---
 
 # Add touch and gamepad controls
 
-Add on-screen touch controls — a floating analog joystick plus action buttons — and physical controller input to any browser game with `@vibedgames/gamepad`. Framework-agnostic core, with drop-in adapters that wire the input and render the overlay for you: one for Phaser, one for the DOM (Three.js, canvas, anything else).
+Add on-screen touch controls — as many analog sticks as the game needs plus action buttons — and physical controller input to any browser game with `@vibedgames/gamepad`. Framework-agnostic core, with drop-in adapters that wire the input and render the overlay for you: one for Phaser, one for the DOM (Three.js, canvas, anything else).
 
 ## Install
 
@@ -23,22 +23,24 @@ npm install @vibedgames/gamepad
 
 ## Core concepts
 
-- **Floating stick** — the first free touch anchors a virtual analog stick wherever the finger lands; dragging from the anchor steers. Reads back as `angle` + `magnitude` (0–1 thrust after a dead zone). The base stays where the thumb landed until it lifts, even past its edge: a base that follows the thumb leaves the player stuck at full push.
-- **The stick stays out of the way** — it draws only under a thumb. Until the player first drags it, a faint hint sits bottom-left. Check that corner for HUD: move the hint with `stick: { hint: (viewport) => ({ x, y }) }` or drop it with `hint: false`.
+- **Sticks are a list, and you say what each one does** — `sticks: [{ id: "move" }, { id: "aim" }]`, read with `getStick("aim")`. There is no built-in left or right. Leave `sticks` out for a single `"move"` stick.
+- **Floating by default** — the base appears where the finger lands and stays there until it lifts, even past its edge: a base that follows the thumb leaves the player stuck at full push. Give a stick a `position` to keep it at one spot instead. Reads back as `angle` + `magnitude` (0–1 after a dead zone).
+- **Floating sticks stay out of the way** — they draw only under a finger. Until the player first drags it, the first stick hints faintly bottom-left. Check that corner for HUD: move the hint with `hint: (viewport) => ({ x, y })` or drop it with `hint: false`.
+- **One stick, many jobs** — move with `getStick`, fire or cast on lift with `releasedStick(id)` (`dragged` false is a tap: auto-aim), turn a camera with `travelX`/`travelY`. Recipes in [references/recipes.md](references/recipes.md).
 - **Hide the overlay on menus** — on phones it shows before the first touch, so call `setVisible(false)` on the title, pause and results screens and `setVisible(true)` in play.
-- **Action buttons** — either **fixed** (a circle pinned on-screen, e.g. a bottom-right bomb/jump button) or **"rest"** (no position — catches _any_ touch that isn't the stick or a fixed button; this is the "any second finger fires" model).
+- **Action buttons** — either **fixed** (a circle pinned on-screen, e.g. a bottom-right bomb/jump button) or **"rest"** (no position — catches _any_ touch that isn't on a stick or a fixed button; this is the "any second finger fires" model).
 - **Touch is the overlay.** The adapter ignores the mouse, so a desktop game keeps whatever controls it already had. `isTouch` flips true the first time a finger lands — use it to switch control schemes or swap an on-screen hint.
 - **`update()` once per frame is mandatory** (either adapter). It reconciles touches whose `up` was lost (finger slid off-canvas) and publishes `justPressed`/`justReleased` edges. Skip it and the joystick sticks on.
 - **Held vs edge:** movement and continuous fire read `isButtonDown(id)` / `getStick()` each frame; one-shot actions (bomb, jump) use `onButtonDown(id)` or `justPressed(id)` after `update()`.
 
 ### Touch routing
 
-Each touch-down is routed in order: **fixed buttons → the stick → a "rest" button**. This one model covers both common layouts — a stick + rest "fire" button (twin-stick: move one thumb, any other finger fires), and a stick + fixed action button (grid/platformer: move with the stick, tap to bomb/jump). Both recipes are in [references/recipes.md](references/recipes.md).
+Each touch-down is routed in order: **fixed buttons → the first free stick, in list order, whose `region` holds it → a "rest" button**. That covers twin sticks (each with its half of the screen), a stick + rest "fire" button (any other finger fires), and a stick + fixed action button (grid/platformer: move with the stick, tap to bomb/jump). Recipes are in [references/recipes.md](references/recipes.md).
 
-A thumb that misses a fixed button by a few px falls through to the stick and silently becomes movement. Fence the stick off the action cluster with `stick.region`, `(point, viewport) => boolean` in screen-space px (default: anywhere). A touch outside it skips the stick and goes to the rest button, or does nothing when there is none:
+A thumb that misses a fixed button by a few px falls through to a stick and silently becomes movement. Fence the stick off the action cluster with its `region`, `(point, viewport) => boolean` in screen-space px (default: anywhere). A touch outside it skips that stick and goes to the rest button, or does nothing when there is none:
 
 ```ts
-stick: { region: ({ x }, { width }) => x < width * 0.5 }, // only the left half anchors the stick
+sticks: [{ id: "move", region: ({ x }, { width }) => x < width * 0.5 }], // only the left half takes it
 ```
 
 Button size and spacing against fat-fingering: `game-ui` → Touch controls.

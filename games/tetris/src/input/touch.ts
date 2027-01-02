@@ -127,7 +127,7 @@ export class TouchControls {
       ],
       render: { tint: "#8ea2ff" },
       root: this.root,
-      stick: { deadZone: 10, radius: 56 },
+      sticks: [{ id: "move", deadZone: 10, radius: 56 }],
       visible: "coarse",
     });
     window.addEventListener("pointerdown", this.onPointerDown);

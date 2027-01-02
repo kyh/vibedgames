@@ -1,6 +1,6 @@
 # Recipes
 
-## Phaser quickstart (twin-stick shooter)
+## Phaser quickstart (one stick, any other finger fires)
 
 ```ts
 import { attachVirtualGamepad } from "@vibedgames/gamepad/phaser";
@@ -61,9 +61,56 @@ if (dir) this.step(dir);
 - Held (movement, continuous fire): read `isButtonDown(id)` / `getStick()` each frame.
 - Edge (place a bomb, jump once per tap): use the `onButtonDown(id)` / `onButtonUp(id)` callbacks, or poll `justPressed(id)` / `justReleased(id)` after `update()` — polling fits fixed-timestep sims where input is sampled once per tick.
 
+## Two sticks: move, and drag to aim
+
+Either adapter. The aim stick fires when the finger lifts, like Brawl Stars.
+
+```ts
+const half = (x: number, width: number) => x < width / 2;
+
+const gamepad = attachDomGamepad({
+  sticks: [
+    { id: "move", region: ({ x }, { width }) => half(x, width) },
+    {
+      id: "aim",
+      region: ({ x }, { width }) => !half(x, width),
+      hint: ({ width, height }) => ({ x: width - 110, y: height - 120 }),
+    },
+  ],
+  render: { sticks: { aim: { knob: "background:#ff5533" } } },
+});
+
+// each frame, after gamepad.update():
+const aim = gamepad.getStick("aim");
+if (aim.active && !aim.inDeadZone) showAimGuide(aim.angle, aim.magnitude);
+
+const shot = gamepad.releasedStick("aim"); // only on the frame the finger lifts
+if (shot && !shot.dragged) fireAtNearest(); // a tap
+else if (shot && !shot.inDeadZone) fire(shot.angle); // dragged back to the middle: cancelled
+```
+
+Hold to fire instead: shoot while `aim.active && !aim.inDeadZone`.
+
+**Looking around in a 3D game:** the finger's movement turns the camera, not how
+far the stick is pushed. Draw nothing for it:
+
+```ts
+sticks: [{ id: "move", region: leftHalf }, { id: "look" }],
+render: { sticks: { look: false } },
+
+const { travelX, travelY } = gamepad.getStick("look"); // px since the last frame
+yaw -= travelX * 0.005;
+pitch -= travelY * 0.005;
+```
+
+**Abilities that aim:** one fixed stick each, with `position` and `label`. They
+go before the floating sticks in the list, so they win the touch. To aim from an
+HTML button you already have, use `region: overElement(button)` and let the
+button through `ignore`.
+
 ## DOM adapter (Three.js / canvas / vanilla)
 
-`attachDomGamepad` renders the stick + buttons as DOM elements in a
+`attachDomGamepad` renders the sticks + buttons as DOM elements in a
 `pointer-events: none` overlay and listens on `window` for touch pointers
 (mouse is ignored, same as Phaser). Taps on interactive elements (`button`,
 `a`, inputs, `[data-gamepad-ignore]`) are left to the page, so it won't

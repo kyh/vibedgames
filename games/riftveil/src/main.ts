@@ -2,7 +2,16 @@ import { arenaRadius, cover } from "./arena.ts";
 import { selectKit, icon } from "./select.ts";
 import { spellsFor, heroFor, kitCount } from "./heroes.ts";
 import { z as schema } from "zod";
-import { aimAt, bindAim, freePointer, lookKeys, lookStick, resetSight, sight } from "./aim.ts";
+import {
+  aimAt,
+  bindAim,
+  freePointer,
+  lookDrag,
+  lookKeys,
+  lookStick,
+  resetSight,
+  sight,
+} from "./aim.ts";
 import { createMute, enableAudio, sound, windVolume } from "./audio.ts";
 import { GuestMotion } from "./prediction.ts";
 import { worldPacket, inputPacket, snapshot, latchInput } from "./wire.ts";
@@ -70,7 +79,14 @@ const loadAssets = async () => {
 };
 
 const assets = loadAssets();
-const pad = attachDomGamepad({ buttons: [], stick: { region: ({ x }) => x < innerWidth / 2 } });
+
+const pad = attachDomGamepad({
+  render: { sticks: { aim: false } },
+  sticks: [
+    { id: "move", region: ({ x }, { width }) => x < width / 2 },
+    { id: "aim", region: ({ x }, { width }) => x >= width / 2 },
+  ],
+});
 
 const controller = new PhysicalGamepad({
   bindings: { dodge: ["b", "lb"], fire: ["rt"], first: ["x"], second: ["y", "rb"] },
@@ -856,7 +872,7 @@ const controls: (dt: number) => Input = (dt) => {
   pad.setVisible(playing && !paused);
   pad.update();
   readController(dt);
-  const stick = pad.getStick();
+  const stick = pad.getStick("move");
   let x = Number(Boolean(keys.KeyD)) - Number(Boolean(keys.KeyA));
   let z = Number(Boolean(keys.KeyS)) - Number(Boolean(keys.KeyW));
 
@@ -877,6 +893,8 @@ const controls: (dt: number) => Input = (dt) => {
   }
 
   if (canAim()) {
+    const thumb = pad.getStick("aim");
+    lookDrag(thumb.travelX, thumb.travelY);
     lookKeys(keys, dt);
   }
 

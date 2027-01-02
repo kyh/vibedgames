@@ -9,8 +9,6 @@ export { safeAreaInset } from "./safe-area.ts";
 export type { PadButton, PhysicalGamepadOptions } from "./physical.ts";
 
 export type {
-  AimOptions,
-  AimState,
   ButtonLayout,
   ButtonOptions,
   Dir4,
@@ -19,6 +17,7 @@ export type {
   StickLayout,
   StickOptions,
   StickState,
+  TouchStickState,
   Vec2,
   VirtualGamepadOptions,
   Viewport,

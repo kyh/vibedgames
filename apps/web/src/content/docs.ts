@@ -133,7 +133,7 @@ export const docsDoc: Doc = {
             {
               title: "@vibedgames/gamepad",
               href: "https://www.npmjs.com/package/@vibedgames/gamepad",
-              text: `On-screen joystick and buttons, plus physical controller input, so a desktop-built game works on a phone. [Source](${siteConfig.repository}/tree/main/packages/gamepad).`,
+              text: `On-screen joysticks and buttons, plus physical controller input, so a desktop-built game works on a phone. [Source](${siteConfig.repository}/tree/main/packages/gamepad).`,
             },
             {
               title: "@vibedgames/playtest",

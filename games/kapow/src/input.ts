@@ -68,12 +68,15 @@ export class Input {
         },
       ],
       render: { tint: "#ffd23c" },
-      stick: {
-        deadZone: 8,
-        hint: (v) => ({ x: v.inset.left + 93, y: v.height - v.inset.bottom - 190 }),
-        radius: 58,
-        region: (point, v) => point.x < v.width * 0.6,
-      },
+      sticks: [
+        {
+          id: "move",
+          deadZone: 8,
+          hint: (v) => ({ x: v.inset.left + 93, y: v.height - v.inset.bottom - 190 }),
+          radius: 58,
+          region: (point, v) => point.x < v.width * 0.6,
+        },
+      ],
       visible: "coarse",
     });
   }

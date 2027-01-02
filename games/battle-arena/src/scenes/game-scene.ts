@@ -440,6 +440,7 @@ export class GameScene {
     const frameDt = Math.min(elapsed, MAX_VISUAL_DT);
     this.guide.update(this.localUnit());
     this.controls.update(this.controlsPaused || this.guide.open ? 0 : frameDt);
+    this.touch?.update();
     this.readMenus();
     this.introTime += frameDt;
 

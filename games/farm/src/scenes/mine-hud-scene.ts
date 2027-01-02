@@ -128,7 +128,7 @@ export class MineHudScene extends Scene {
 
     this.gamepad = attachVirtualGamepad(this, {
       render: { blendMode: BlendModes.NORMAL, depth: 40 },
-      stick: { hint: stickHint },
+      sticks: [{ id: "move", hint: stickHint }],
       visible: "coarse",
     });
     this.mine.gamepad = this.gamepad;
