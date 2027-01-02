@@ -17,7 +17,20 @@ export const emit = (
   }
 };
 
-/** A blow this strong throws its victim off the feet. */
+const flare = { damage: 14, force: 11, speed: 22 };
+
+const bolts = new Map([
+  ["flare", flare],
+  ["salvo", { damage: 6, force: 6, speed: 22 }],
+  ["shard", { damage: 12, force: 17, speed: 30 }],
+  ["spark", { damage: 7, force: 7, speed: 24 }],
+  ["gale", { damage: 17, force: 23, speed: 21 }],
+  ["lance", { damage: 14, force: 11, speed: 34 }],
+]);
+
+/** What an attack does when it lands, and its speed in metres a second. */
+export const boltFor = (kind: string) => bolts.get(kind) ?? flare;
+
 const heavyForce = 26;
 const reelTime = 0.9;
 const tossTime = 0.5;
@@ -31,6 +44,7 @@ export const interrupt = (a: Fighter) => {
   }
 };
 
+/** Nothing strikes a fighter who is out, dodging, leaping or made of smoke. */
 export const untouchable = (a: Fighter) =>
   a.h <= 0 || a.dash > 0 || a.ward > 0 || a.leap > 0 || a.aura === "shroud";
 
@@ -69,7 +83,7 @@ export const strike = (s: Game, i: number, { owner, spell, damage, force, x, z, 
   const shelled = a.aura === "shell";
   const l = Math.hypot(x, z) || 1;
   const power = force * (1 + (100 - a.h) * 0.012) * (shelled ? 0.25 : 1);
-  const taken = Math.min(a.h, damage * (shelled ? 0.3 : 1));
+  const taken = Math.min(a.h, damage * (shelled ? 0.15 : 1));
   const heavy = force >= heavyForce && !shelled && a.reel === 0;
   const pushX = (x / l) * power;
   const pushZ = (z / l) * power;

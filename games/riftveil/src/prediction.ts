@@ -9,6 +9,19 @@ import type { Fighter, Game, Input } from "./state.ts";
 const dt = 1 / 60;
 const tickMs = 1000 * dt;
 
+const cooled = ({ dashTap, keys }: Input) =>
+  dashTap === true || keys?.some((down, slot) => down && slot > 0) === true;
+
+const leeway = (input: Input) => {
+  if (cooled(input)) {
+    return tickMs * -2;
+  }
+
+  return input.jump === true ? 0 : tickMs / 2;
+};
+
+const unseen = (t: number, input: Input, ack: number) => t > ack + leeway(input);
+
 export class GuestMotion {
   private readonly correction = new Reconciler({
     deadZone: 0.035,
@@ -63,7 +76,7 @@ export class GuestMotion {
     const replay = { ...player, cd: [...player.cd] };
 
     for (const sample of this.history) {
-      if (sample.t > ack + tickMs / 2) {
+      if (unseen(sample.t, sample.input, ack)) {
         predictMotion(replay, sample.input, dt, world.coverHp);
       }
     }
@@ -137,7 +150,6 @@ export class GuestMotion {
 
     const players = [...world.p];
     const host = at(world.p, seat);
-    // The host decides on health and blows. Everything else follows the player's own hands.
     players[seat] = { ...host, ...body, cd: host.cd, h: host.h, kit: host.kit, up: host.up };
 
     return { ...world, p: players };

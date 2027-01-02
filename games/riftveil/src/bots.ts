@@ -1,5 +1,6 @@
-import { strikesIn } from "./abilities.ts";
+import { landsIn, strikesIn } from "./abilities.ts";
 import { altitude, cover, obstruction } from "./arena.ts";
+import { boltFor } from "./combat.ts";
 import { spellsFor } from "./heroes.ts";
 import type { Spell } from "./heroes.ts";
 import { at } from "./state.ts";
@@ -7,6 +8,7 @@ import type { Fighter, Game, Input } from "./state.ts";
 
 const len = Math.hypot;
 
+/** Seat of the nearest foe still standing, or -1. Nobody chases smoke while there is anyone else. */
 export const closest = (s: Game, i: number) => {
   const a = at(s.p, i);
   let best = -1;
@@ -17,8 +19,8 @@ export const closest = (s: Game, i: number) => {
       continue;
     }
 
-    // Nobody chases smoke while there is anyone else to fight.
-    const d = len(a.x - b.x, a.z - b.z) + (b.aura === "shroud" ? 100 : 0);
+    const smoke = b.aura === "shroud" ? 100 : 0;
+    const d = len(a.x - b.x, a.z - b.z) + smoke;
 
     if (d < min) {
       best = j;
@@ -68,18 +70,19 @@ const leapOverAttack = (s: Game, a: Fighter, i: number) => {
 
 interface Sense {
   distance: number;
-  danger: boolean;
+  threats: number;
   blocked: boolean;
+  screened: boolean;
 }
 
-const wants = (spell: Spell, a: Fighter, { distance, danger, blocked }: Sense) => {
+const wants = (spell: Spell, a: Fighter, { distance, threats, blocked, screened }: Sense) => {
   switch (spell.kind) {
     case "mirror": {
-      return danger;
+      return threats > 0;
     }
 
     case "shell": {
-      return danger || distance < 4;
+      return threats > 0 || distance < 4;
     }
 
     case "jade": {
@@ -87,98 +90,129 @@ const wants = (spell: Spell, a: Fighter, { distance, danger, blocked }: Sense) =
     }
 
     case "shroud": {
-      return a.h < 55 && (danger || distance < 5);
+      return threats > (a.h < 50 ? 0 : 1);
     }
 
     case "daybreak": {
       return a.h <= 78 || distance < 6;
     }
 
+    case "bloom": {
+      return threats > 0 || (distance < spell.radius && !screened);
+    }
+
     default: {
       if (spell.shape === "self") {
-        return distance < spell.radius - 0.4 || (danger && spell.kind === "bloom");
+        return distance < spell.radius && !screened;
       }
 
-      return distance < spell.range - 0.6 && (spell.shape === "point" || !blocked);
+      const open = spell.shape === "cone" ? !screened : !blocked;
+
+      return distance < spell.range - 0.3 && (spell.shape === "point" || open);
     }
   }
 };
 
-/** Seconds from the key press until the spell lands `distance` metres away. */
-const travel = (spell: Spell, distance: number) => {
-  const late = new Map([
-    ["meteor", 0.7],
-    ["zenith", 0.55],
-    ["zero", 0.5],
-    ["bladefall", 0.5],
-    ["quake", 0.4],
-    ["ravens", 0.4],
-  ]).get(spell.kind);
+const comfort = (a: Fighter, spell: Spell | undefined) => {
+  if (a.h < 35) {
+    return 12;
+  }
 
-  return spell.windup + (late ?? (spell.shape === "lane" ? distance / 24 : 0));
+  if (spell?.shape === "cone") {
+    return spell.range - 1.5;
+  }
+
+  return spell?.shape === "self" && spell.radius > 0 ? spell.radius - 1.2 : 7;
 };
 
-/** Each bot thinks of one spell at a time and takes them in turn, so a fight has a rhythm. */
+const foresight = 0.5;
+
 const consider = (s: Game, i: number) => {
   const beat = (s.t + i * 0.43) / 1.15;
 
-  return beat % 1 < 0.5 ? 2 + ((Math.floor(beat) + i * 3) % 4) : -1;
+  return { slot: 2 + ((Math.floor(beat) + i * 3) % 4), ripe: beat % 1 > 0.5 };
 };
 
-export const ai = (s: Game, i = 1): Input => {
-  const target = closest(s, i);
-  const pick = (s.round + i) % 5;
+const look = (s: Game, i: number, target: number) => {
   const a = at(s.p, i);
+  const b = at(s.p, target);
+  const barrier = obstruction(a, b, s.coverHp, 0.4);
 
-  if (target < 0 || a.h <= 0) {
-    return { pick };
+  const sense: Sense = {
+    distance: len(b.x - a.x, b.z - a.z) || 1,
+    threats:
+      s.shots.filter((q) => q.i !== i && len(q.x - a.x, q.z - a.z) < 3.4).length +
+      s.zones.filter((q) => q.i !== i && (strikesIn(q, a) ?? 1) < 0.5).length,
+    blocked: barrier >= 0 && !at(cover, barrier).crystal,
+    screened: barrier >= 0,
+  };
+
+  return sense;
+};
+
+const mark = (a: Fighter, b: Fighter, distance: number, spell: Spell | undefined) => {
+  if (spell?.kind === "daybreak" && a.h <= 78) {
+    const near = 0.5 / distance;
+
+    return { x: a.x + (b.x - a.x) * near, z: a.z + (b.z - a.z) * near };
   }
 
-  const b = at(s.p, target);
-  const x = b.x - a.x;
-  const z = b.z - a.z;
-  const l = len(x, z) || 1;
-  const edge = len(a.x, a.z) > s.r - 2;
-  const barrier = obstruction(a, b, s.coverHp, 0.4);
-  const side = Math.sin(s.t * 1.9 + i * 2) > 0.25 ? 1 : -1;
-  const attack = s.phase === "fight" && s.time < 74 - (i % 4) * 0.3 && b.aura !== "shroud";
-  const danger = s.shots.some((q) => q.i !== i && len(q.x - a.x, q.z - a.z) < 3.4);
-  const caught = s.zones.some((q) => q.i !== i && (strikesIn(q, a) ?? 1) < 0.5);
-  const blocked = barrier >= 0 && !at(cover, barrier).crystal;
-  const pursuit = l > 7 ? 1 : -0.45;
-  const advance = blocked ? 0.35 : pursuit;
+  const time = spell
+    ? spell.windup + landsIn(spell, distance)
+    : distance / boltFor(spellsFor(a.kit)[0].kind).speed;
 
-  const slot = attack ? consider(s, i) : -1;
-  const spell: Spell | undefined = spellsFor(a.kit)[slot];
+  const lead = Math.min(foresight, time);
+  const x = b.x + lead * b.dx - a.x;
+  const z = b.z + lead * b.dz - a.z;
+  const range = spell && spell.shape !== "self" ? spell.range - 0.1 : Infinity;
+  const limit = Math.min(1, range / (len(x, z) || 1));
+
+  return { x: a.x + x * limit, z: a.z + z * limit };
+};
+
+const fend = (s: Game, i: number, target: number) => {
+  const a = at(s.p, i);
+  const b = at(s.p, target);
+  const sense = look(s, i, target);
+  const { distance, threats, blocked } = sense;
+  const attack = s.phase === "fight" && s.time < 74 - (i % 4) * 0.3 && b.aura !== "shroud";
+  const { slot, ripe } = consider(s, i);
+  const thought: Spell | undefined = at(a.cd, slot) === 0 ? spellsFor(a.kit)[slot] : undefined;
 
   const casts =
-    spell !== undefined &&
+    attack &&
+    ripe &&
+    thought !== undefined &&
     a.castSlot < 0 &&
-    at(a.cd, slot) === 0 &&
     altitude(a) < 0.1 &&
-    wants(spell, a, { distance: l, danger, blocked });
+    wants(thought, a, sense);
 
-  const lead = casts ? travel(spell, l) : Math.min(0.28, l / 34);
-  let aim = { x: b.x + lead * b.dx * 0.8, z: b.z + lead * b.dz * 0.8 };
+  const edge = len(a.x, a.z) > s.r - 2;
+  const x = (b.x - a.x) / distance;
+  const z = (b.z - a.z) / distance;
+  const side = Math.sin(s.t * 1.9 + i * 2) > 0.25 ? 1 : -1;
+  const pursuit = distance > comfort(a, thought) ? 1 : -0.45;
+  const advance = blocked ? 0.35 : pursuit;
 
-  if (casts && spell.kind === "daybreak" && a.h <= 78) {
-    aim = { x: a.x + (x / l) * 0.5, z: a.z + (z / l) * 0.5 };
-  } else if (casts && spell.shape !== "self") {
-    const far = len(aim.x - a.x, aim.z - a.z);
-    const limit = Math.min(1, (spell.range - 0.1) / far);
-    aim = { x: a.x + (aim.x - a.x) * limit, z: a.z + (aim.z - a.z) * limit };
-  }
-
-  return {
+  const input: Input = {
     jump: leapOverAttack(s, a, i),
-    x: edge ? -a.x : (x / l) * advance + (z / l) * side,
-    z: edge ? -a.z : (z / l) * advance - (x / l) * side,
+    x: edge ? -a.x : x * advance + z * side,
+    z: edge ? -a.z : z * advance - x * side,
     keys: [
-      attack && !blocked && l < 22 && Math.sin(s.t * 2.6 + i * 5) > 0.36,
-      edge || ((danger || caught) && Math.sin(s.t * 5 + i) > 0.4),
+      attack && !blocked && distance < 22 && Math.sin(s.t * 2.6 + i * 5) > 0.2,
+      edge || (threats > 0 && Math.sin(s.t * 5 + i) > 0.4),
       ...[2, 3, 4, 5].map((k) => casts && k === slot),
     ],
-    aim,
-    pick,
+    aim: mark(a, b, distance, casts ? thought : undefined),
   };
+
+  return input;
+};
+
+/** What a bot presses. It sees only what a player could see. */
+export const ai = (s: Game, i = 1) => {
+  const target = closest(s, i);
+  const input = target < 0 || at(s.p, i).h <= 0 ? {} : fend(s, i, target);
+
+  return { ...input, pick: (s.round + i) % 5 };
 };

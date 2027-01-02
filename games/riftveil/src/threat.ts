@@ -1,4 +1,4 @@
-import { strikesIn } from "./abilities.ts";
+import { ceilingOf, strikesIn } from "./abilities.ts";
 import { jumpHeight } from "./arena.ts";
 import type { Game, Zone } from "./state.ts";
 
@@ -10,6 +10,8 @@ export const groundThreat = (game: Game, me: number) => {
     return null;
   }
 
+  const smoke = player.aura === "shroud" ? player.auraT : 0;
+  const safe = Math.max(player.ward, player.dash, player.leap, smoke);
   let first: { zone: Zone; until: number } | null = null;
 
   for (const zone of game.zones) {
@@ -22,9 +24,9 @@ export const groundThreat = (game: Game, me: number) => {
     const until = Math.ceil(time * 60) / 60;
 
     if (
-      until < Math.max(player.ward, player.dash) ||
+      until < safe ||
       (first && first.until <= until) ||
-      jumpHeight(Math.max(0, player.air - until), player.airStart) >= 0.85
+      jumpHeight(Math.max(0, player.air - until), player.airStart) >= ceilingOf(zone.kind)
     ) {
       continue;
     }

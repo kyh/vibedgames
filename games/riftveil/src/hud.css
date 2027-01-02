@@ -4,8 +4,9 @@
 #hud {
   pointer-events: none;
   color: #fffae7;
-  font-size: clamp(13px, 1.2vw, 22px);
+  font-size: clamp(13px, min(1.28vw, 2.3vh), 24px);
   --margin: max(2.25vw, 16px);
+  --foot: max(4.6vh, 30px);
 }
 #wound {
   position: absolute;
@@ -27,11 +28,6 @@
   translate: -50% -50%;
   width: clamp(128px, 29vh, 228px);
   filter: drop-shadow(0 1px 2px #381221bb);
-}
-@media (prefers-reduced-motion: reduce) {
-  #wound {
-    display: none;
-  }
 }
 #hud button {
   pointer-events: auto;
@@ -212,10 +208,10 @@
 #threat:not([data-dodge]) strong {
   display: none;
 }
-#threat[data-dodge]:not([hidden]) ~ #vitals #spells button:nth-child(2) {
-  filter: drop-shadow(0 0 0.27em #ffaf38);
+#threat[data-dodge]:not([hidden]) ~ #spells button:nth-child(2) .tile {
+  filter: drop-shadow(0 0 0.35em #ffaf38);
 }
-#threat[data-dodge]:not([hidden]) ~ #vitals #spells button:nth-child(2)::after {
+#threat[data-dodge]:not([hidden]) ~ #spells button:nth-child(2) .tile::after {
   background: #ffdb73;
 }
 #threat i {
@@ -238,15 +234,57 @@
 #sight.focus svg {
   scale: 0.75;
 }
-#range {
+#hand {
   position: absolute;
-  left: 50%;
-  translate: -50%;
-  padding: 0.07em 0.44em;
-  background: #140f24b5;
-  border-radius: 0.24em;
-  font-size: 0.86em;
+  left: 50.5%;
+  top: 68%;
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  padding: 0.3em 1.5em 0.42em 1.1em;
+  isolation: isolate;
+  white-space: nowrap;
   text-shadow: var(--shadow);
+}
+#hand::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: #1c121ce0;
+  border-left: 0.5em solid var(--wash);
+  clip-path: var(--swipe);
+}
+#hand svg {
+  display: none;
+  width: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+}
+#hand b {
+  font:
+    400 1.45em/1.2 Brush,
+    cursive;
+  color: color-mix(in srgb, var(--wash), #fff 45%);
+}
+#hand span {
+  font-size: 0.94em;
+  font-variant-numeric: tabular-nums;
+}
+#hand.far {
+  color: #fff;
+  font-weight: 700;
+}
+#hand.far::before {
+  background: #a51f12f2;
+  border-color: #ffb3a1;
+}
+#hand.far svg {
+  display: block;
+}
+#hand.far b {
+  color: #ffe0d4;
 }
 .enemy {
   position: absolute;
@@ -345,48 +383,43 @@
 }
 #vitals {
   position: absolute;
-  left: var(--margin);
-  bottom: 5.6%;
+  left: calc(var(--margin) + env(safe-area-inset-left, 0px));
+  bottom: calc(var(--foot) + 4.5em);
   display: grid;
-  grid-template-columns: 4em 1fr;
+  grid-template-columns: 3.7em 15.5em;
   gap: 0.2em 0.75em;
   align-items: center;
 }
 #orb {
-  width: 3.9em;
-  aspect-ratio: 1;
-  border-radius: 48% 50% 51% 47%;
-  background: conic-gradient(#e99450 var(--charge), #412a2c var(--charge));
-  border: 2px solid var(--ink);
-  box-shadow: 0 2px 1px #201216aa;
+  grid-row: 1/3;
   display: grid;
   place-items: center;
-  grid-row: 2 / 4;
-}
-#orb div {
-  border: 2px solid #281720;
-  width: 87%;
+  width: 3.7em;
   aspect-ratio: 1;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 41% 35%, #fff 0 6%, transparent 10%),
-    radial-gradient(
-      circle at 48% 47%,
-      color-mix(in srgb, var(--own), #fff 20%) 0%,
-      color-mix(in srgb, var(--own), #162138 55%) 27%,
-      #112137 35%,
-      #211723 48%,
-      #463333 53%,
-      #2f1d24 68%
-    );
+  background: conic-gradient(#ffb43f var(--charge, 100%), #412a2c 0);
+  border: 2px solid var(--ink);
+  box-shadow: 0 2px 2px #201216aa;
+}
+/* The whole painting, drawn in to the face. */
+#orb div {
+  width: 84%;
+  aspect-ratio: 1;
+  scale: 1.9;
+  translate: 0 32%;
+  clip-path: circle(26.3% at 50% 33%);
 }
 #identity {
-  grid-column: 2;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   text-shadow: var(--shadow);
   font-size: 0.96em;
+}
+#name {
+  font:
+    400 1.3em/1 Brush,
+    cursive;
 }
 #reserve {
   font-size: 0.8em;
@@ -397,107 +430,189 @@
   position: relative;
   background: #261822eb;
   clip-path: var(--edge);
-  height: 1.03em;
+  height: 1.25em;
   padding: 2px;
 }
 #lost {
   position: absolute;
   inset: 2px;
-  background: #ffe8a0;
+  background: #fff0b8;
   transform-origin: left;
 }
 #bar i {
   position: relative;
   display: block;
   height: 100%;
-  background: linear-gradient(#ffad33, #f56512 26%, #f77e11);
-  transition: width 0.15s;
+  background: linear-gradient(#ffc04a, #f9861c 30%, #f56512);
   clip-path: var(--edge);
+}
+.low #bar i {
+  background: linear-gradient(#ff7a5c, #e0301c 30%, #c4160f);
+}
+.low #bar {
+  animation: alarm 0.9s ease-in-out infinite alternate;
+}
+@keyframes alarm {
+  to {
+    filter: brightness(1.45);
+  }
 }
 #mine {
   position: absolute;
   inset: 0 auto 0 0.68em;
-  font-size: 0.74em;
-  line-height: 1.4;
+  display: grid;
+  align-items: center;
+  font-size: 0.84em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   text-shadow: var(--shadow);
 }
 #spells {
+  position: absolute;
+  left: calc(var(--margin) + env(safe-area-inset-left, 0px));
+  bottom: var(--foot);
   display: flex;
-  gap: 0.85em;
-  margin-top: 0.55em;
+  align-items: flex-end;
+  gap: 0.5em;
 }
 #spells button {
-  color: var(--ink);
+  --size: 2.5em;
+  width: var(--size);
+  height: var(--size);
   min-height: 0;
-  width: 2.65em;
-  aspect-ratio: 1;
-  padding: 0.4em;
-  rotate: 2deg;
-}
-#spells button:nth-child(odd) {
-  rotate: -3deg;
-}
-#spells button::after {
-  inset: 1.7px;
-  background: linear-gradient(var(--paper) 86%, #fc761f 86%);
-}
-#spells button.second::after,
-#spells button.escape::after {
-  background: #ffd473;
-}
-#spells svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(2px 2px 0 var(--spell));
-}
-#spells svg path {
-  fill: color-mix(in srgb, var(--spell) 60%, transparent);
-}
-#spells span,
-#spells em {
-  position: absolute;
-  right: -0.4em;
-  bottom: -0.5em;
-  padding: 0.06em 0.26em;
-  font:
-    0.75em Lora,
-    serif;
-  rotate: -6deg;
-  background: var(--paper);
+  padding: 0;
   color: var(--ink);
-  border: 1px solid;
-  line-height: 1.22;
+  filter: none;
+  transform: none;
 }
-#spells em {
-  right: -0.5em;
-  top: -0.5em;
-  bottom: auto;
-  background: #ffca51;
-  font-size: 0.66em;
+#spells button::before,
+#spells button::after {
+  display: none;
 }
-#spells u:not(:empty) {
-  display: grid;
-  place-items: center;
+/* Reading order on a desk: attack, the four spells, then the two ways to move. */
+#spells button:nth-child(n + 3) {
+  --size: 3.2em;
+  order: 1;
+}
+#spells button:nth-child(2) {
+  order: 2;
+}
+#spells button:last-child {
+  --size: 2.5em;
+  order: 3;
+}
+.tile {
   position: absolute;
   inset: 0;
-  color: var(--paper);
-  background: #231b23d6;
+  isolation: isolate;
+  filter: drop-shadow(0 2px 1px #1a0f16b0);
+  transition:
+    scale 0.14s cubic-bezier(0.2, 1.6, 0.5, 1),
+    translate 0.14s cubic-bezier(0.2, 1.6, 0.5, 1);
+}
+.tile::before,
+.tile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: var(--ink);
   clip-path: var(--edge);
-  text-decoration: none;
+}
+.tile::after {
+  inset: 2px;
+  z-index: -1;
+  background: var(--paper);
+}
+.tile i {
+  position: absolute;
+  inset: 13%;
+}
+.tile u {
+  display: none;
+  position: absolute;
+  inset: 0;
+  clip-path: var(--edge);
+  background: conic-gradient(#0000 calc(100% - var(--left)), #1c121ce0 0);
+}
+.tile b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-bottom: 0.12em;
+  font-size: 1.15em;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  -webkit-text-stroke: 0.22em #1c121c;
+  paint-order: stroke fill;
+}
+.cooling .tile::after {
+  background: #b5a48d;
+}
+.cooling .tile u {
+  display: block;
+}
+.cooling .tile i {
+  opacity: 0.6;
+}
+#spells .cap {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 78%;
+  z-index: 1;
+}
+#spells em {
+  position: absolute;
+  right: -0.35em;
+  top: -0.45em;
+  padding: 0 0.3em;
+  font: 700 0.72em/1.4 Lora;
+  color: var(--ink);
+  background: #ffca51;
+  border: 1.5px solid var(--ink);
 }
 #spells em:empty {
   display: none;
 }
-#spells small {
-  position: absolute;
-  top: 116%;
-  left: 50%;
-  translate: -50%;
-  font-size: 0.72em;
-  color: var(--paper);
-  text-shadow: var(--shadow);
-  rotate: 0deg;
+#spells button:active .tile {
+  scale: 0.92;
+  transition-duration: 0.06s;
+}
+#spells .escape .tile::after,
+#spells .second .tile::after {
+  background: #ffd473;
+}
+/* The spell in hand: its tile steps out of the row, soaked in its color, and the rest stand back. */
+#spells:has(.armed) .tile {
+  filter: brightness(0.72) saturate(0.7);
+}
+#spells .armed {
+  z-index: 2;
+}
+#spells .armed .tile {
+  scale: 1.2;
+  translate: 0 -24%;
+  filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 0.5em var(--wash));
+}
+#spells .armed .tile::before {
+  inset: -4px;
+  background: #fff;
+}
+#spells .armed .tile::after {
+  inset: 0;
+  background: color-mix(in srgb, var(--wash), #fff 12%);
+}
+#spells .armed .wash {
+  fill: #fffdf4;
+}
+#spells .armed .cap {
+  background: #fff;
+  color: var(--ink);
+}
+#pause {
+  display: none;
 }
 #style {
   position: absolute;
@@ -545,152 +660,21 @@
 #style small {
   font-size: 0.92em;
 }
-@media (max-height: 600px), (max-width: 970px) {
+@media (max-height: 620px), (max-width: 1030px) {
   #hud {
-    font-size: 12px;
-  }
-  #vitals {
-    bottom: 7%;
-    grid-template-columns: 3.25em 1fr;
-  }
-  #orb {
-    width: 3.25em;
-  }
-  #notice,
-  #escape {
-    bottom: 9%;
-    font-size: 0.95em;
+    font-size: 13px;
+    --foot: 30px;
   }
   #clock {
-    width: 20%;
+    width: 22%;
   }
   #style b {
     font-size: 2.8em;
   }
-  #location {
-    top: 16%;
-  }
 }
-@media (pointer: fine) and (min-width: 681px) and (max-width: 930px) {
-  #notice {
-    left: 66%;
-  }
-}
-@media (pointer: coarse), (max-width: 680px) {
-  #spells {
-    position: fixed;
-    right: var(--margin);
-    bottom: 6%;
-    gap: 1em;
-  }
-  #spells button {
-    width: clamp(40px, 6.5vw, 60px);
-  }
-  #spells span {
-    display: none;
-  }
-  #spells small {
-    font-size: 0.88em;
-    top: 100%;
-  }
-  #vitals {
-    grid-template-columns: 3.3em min(30vw, 190px);
-    bottom: auto;
-    top: 13%;
-  }
-  #orb {
-    width: 3em;
-    grid-row: 1/3;
-  }
-  #identity {
-    grid-column: 2;
-  }
-  #style {
-    bottom: 26%;
-    font-size: 10px;
-  }
-  #location {
-    top: 30%;
-  }
-  #notice,
-  #escape {
-    bottom: 26%;
-  }
-}
-@media (max-width: 680px) {
-  #clock {
-    width: 24%;
-    top: 4%;
-  }
-  #intel {
-    padding: 0.3em;
-    gap: 0.4em;
-  }
-  #wins {
-    display: none;
-  }
-  #reserve {
-    font-size: 0.78em;
-  }
-  #vitals {
-    top: 9%;
-    grid-template-columns: 2.8em min(33vw, 180px);
-  }
-  #orb {
-    width: 2.75em;
-  }
-  #location {
-    top: 20%;
-  }
-  #location div {
-    font-size: 24px;
-  }
-  #hud #style {
-    bottom: 20%;
-  }
-  #style strong {
-    font-size: 1.6em;
-  }
-  #notice,
-  #escape {
-    bottom: calc(6% + min(13vw, 58px));
-  }
-  #hud #spells {
-    bottom: 5%;
-    gap: clamp(5px, 1.65vw, 12px);
-  }
-  #spells button {
-    width: min(13vw, 58px);
-  }
-  #roster {
-    min-width: 156px;
-  }
-}
-@media (max-width: 500px) {
-  #clock {
-    width: 28%;
-    top: 3.4%;
-    left: 56%;
-  }
-  #intel svg {
-    width: 1em;
-  }
-  #hud header {
-    left: 8px;
-  }
-}
-@media (orientation: landscape) and (pointer: coarse),
-  (orientation: landscape) and (max-width: 680px) {
-  #notice,
-  #escape {
-    left: 22%;
-    bottom: 8%;
-  }
-}
-
 #conditions {
   position: absolute;
-  bottom: calc(100% + 0.56em);
+  bottom: calc(100% + 0.5em);
   display: flex;
   gap: 0.26em;
   white-space: nowrap;
@@ -725,13 +709,6 @@
 .signs .shock {
   color: #e7beff;
 }
-@media (pointer: coarse), (max-width: 680px) {
-  #conditions {
-    top: calc(100% + 0.26em);
-    bottom: auto;
-  }
-}
-
 .signs {
   display: inline-flex;
   position: absolute;
@@ -770,30 +747,188 @@
   color: #8dffb8;
   font-size: 26px;
 }
-#hand {
-  position: absolute;
-  left: 50%;
-  top: 62%;
-  translate: -50%;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  color: #fff6de;
-  text-shadow: var(--shadow);
-  white-space: nowrap;
+/* A phone: health moves to the top left, and the right thumb gets its own fan of buttons. */
+@media (pointer: coarse), (max-width: 680px) {
+  #hud {
+    --edge-right: calc(10px + env(safe-area-inset-right, 0px));
+    --edge-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  #hud header {
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    left: calc(10px + env(safe-area-inset-left, 0px));
+  }
+  #intel {
+    min-height: 44px;
+  }
+  #vitals {
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    grid-template-columns: 3.1em 11em;
+  }
+  #orb {
+    width: 3.1em;
+  }
+  #conditions {
+    top: calc(100% + 0.4em);
+    bottom: auto;
+  }
+  #pause {
+    display: block;
+    position: absolute;
+    top: calc(8px + env(safe-area-inset-top, 0px));
+    right: var(--edge-right);
+    width: 44px;
+    height: 44px;
+    min-height: 0;
+    padding: 12px;
+    color: var(--ink);
+  }
+  .embedded #pause {
+    display: none;
+  }
+  #pause svg {
+    display: block;
+    fill: currentColor;
+  }
+  /* Attack in the corner, dodge and jump round it, the spells in an arc a thumb can sweep. */
+  #spells {
+    left: auto;
+    right: var(--edge-right);
+    bottom: var(--edge-bottom);
+    display: block;
+    width: 0;
+    height: 0;
+    font-size: 15px;
+  }
+  #spells button,
+  #spells button:nth-child(n + 3),
+  #spells button:last-child {
+    --size: 52px;
+    --out: 126px;
+    position: absolute;
+    right: calc(36px + var(--out) * cos(var(--turn)) - var(--size) / 2);
+    bottom: calc(36px + var(--out) * sin(var(--turn)) - var(--size) / 2);
+  }
+  #spells button:nth-child(1) {
+    --size: 72px;
+    --out: 0px;
+    --turn: 0deg;
+  }
+  #spells button:nth-child(2) {
+    --size: 48px;
+    --out: 68px;
+    --turn: 19deg;
+  }
+  #spells button:nth-child(3) {
+    --turn: 0deg;
+  }
+  #spells button:nth-child(4) {
+    --turn: 30deg;
+  }
+  #spells button:nth-child(5) {
+    --turn: 60deg;
+  }
+  #spells button:nth-child(6) {
+    --turn: 90deg;
+  }
+  #spells button:last-child {
+    --size: 48px;
+    --out: 68px;
+    --turn: 71deg;
+  }
+  #spells button,
+  #spells .tile::before,
+  #spells .tile::after,
+  #spells .tile u {
+    border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%;
+    clip-path: none;
+  }
+  #spells .tile i {
+    inset: 20%;
+  }
+  #spells em {
+    right: 0;
+    top: -0.2em;
+  }
+  #location {
+    top: 34%;
+  }
+  /* A thumb hides the tile that it took in hand, so the button that casts it lights up too. */
+  #spells:has(.armed) button:first-child .tile {
+    filter: drop-shadow(0 0 0.5em #ffb43f);
+  }
+  #spells:has(.armed) button:first-child .tile::after {
+    background: #ffb43f;
+  }
+  #spells .armed .tile {
+    scale: 1.12;
+    translate: none;
+  }
+  #spells .cap {
+    display: none;
+  }
+  #style {
+    top: 64px;
+    bottom: auto;
+    right: var(--edge-right);
+    font-size: 11px;
+  }
+  #notice,
+  #escape {
+    bottom: 7%;
+  }
 }
-#hand b {
-  font-size: 19px;
+@media (pointer: coarse) and (orientation: landscape),
+  (max-width: 680px) and (orientation: landscape) {
+  #hand {
+    top: 27%;
+    left: 50%;
+    translate: -50%;
+  }
 }
-#hand span {
-  font-size: 14px;
-  opacity: 0.9;
+@media (max-width: 680px) and (orientation: portrait) {
+  #hand {
+    top: 25%;
+    left: 50%;
+    translate: -50%;
+  }
+  #wins,
+  #alive {
+    display: none;
+  }
+  #clock {
+    width: 34%;
+    left: 56%;
+    top: calc(12px + env(safe-area-inset-top, 0px));
+  }
+  #vitals {
+    top: calc(76px + env(safe-area-inset-top, 0px));
+  }
+  #location {
+    top: 22%;
+  }
+  #location div {
+    font-size: 30px;
+  }
+  #notice,
+  #escape {
+    top: 31%;
+    bottom: auto;
+    white-space: normal;
+    width: max-content;
+    max-width: 88vw;
+  }
+  #roster {
+    min-width: 200px;
+  }
+  #radar {
+    left: 0;
+    top: calc(100% + 8px);
+  }
 }
-#hand.far {
-  color: #ff8a78;
-}
-#spells button.armed {
-  outline: 3px solid var(--spell);
-  outline-offset: 2px;
-  translate: 0 -6px;
+@media (prefers-reduced-motion: reduce) {
+  #wound {
+    display: none;
+  }
 }

@@ -56,7 +56,6 @@ const pose = (a: Pose, b: Pose, current: Fighter, k: number, seconds: number, ya
     return current;
   }
 
-  // While a spell is under way the body faces its mark, not the camera.
   const free = current.castSlot < 0 && current.hold === 0 && current.reel === 0 && !current.root;
   const own = free ? yaw : undefined;
   const angle = own ?? lerpAngle(Math.atan2(a.fx, -a.fz), Math.atan2(b.fx, -b.fz), Math.min(1, k));

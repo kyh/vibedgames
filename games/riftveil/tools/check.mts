@@ -154,7 +154,7 @@ const tournament = async (browser: Browser, host: Page) => {
     pages.map(async (page, index) => {
       await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.playing);
       const kit = await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.kit);
-      assert.equal(kit, (index % 6) * 3 + 2);
+      assert.equal(kit, index % 6);
 
       const { me } = await snapshot(page);
 
@@ -245,9 +245,9 @@ const checkUpgrades = async (page: Page) => {
     }
   });
   await page.waitForSelector("#pick1");
-  assert.equal(await page.textContent("#pick1 b"), "Storm");
-  assert.equal(await page.textContent("#pick2 b"), "Nova");
-  assert.equal(await page.textContent("#pick3 b"), "Ward");
+  assert.equal(await page.textContent("#pick1 b"), "Crescent");
+  assert.equal(await page.textContent("#pick2 b"), "Bladefall");
+  assert.equal(await page.textContent("#pick3 b"), "Mirror Guard");
   await page.keyboard.press("4");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.round === 2);
   assert.deepEqual(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.up), [3]);

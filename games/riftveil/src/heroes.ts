@@ -1,12 +1,10 @@
-export type Shape =
-  /** Strikes a circle where the player points, up to `range` metres away. */
-  | "point"
-  /** Strikes a strip from the caster, `range` long and twice `radius` wide. */
-  | "lane"
-  /** Strikes a wedge from the caster, `range` long and `arc` radians to each side. */
-  | "cone"
-  /** Strikes a circle around the caster, or only the caster when `radius` is 0. */
-  | "self";
+/**
+ * A `point` spell strikes a circle where the player points, up to `range` metres away. A `lane` is a
+ * strip from the caster, `range` long and twice `radius` wide. A `cone` is a wedge, `range` long and
+ * `arc` radians to each side. `self` is a circle around the caster, or only the caster when `radius`
+ * is 0.
+ */
+export type Shape = "cone" | "lane" | "point" | "self";
 
 export interface Spell {
   /** Names the ability everywhere: simulation, icon, pose and effect. No two abilities share one. */
@@ -31,19 +29,23 @@ const spell = (
   cooldown: number,
   description: string,
   form: Partial<Pick<Spell, "arc" | "radius" | "range" | "shape" | "windup">> = {},
-): Spell => ({
-  arc: 0,
-  color,
-  cooldown,
-  description,
-  kind,
-  name,
-  radius: 0,
-  range: 0,
-  shape: "self",
-  windup: 0,
-  ...form,
-});
+) => {
+  const ability: Spell = {
+    arc: 0,
+    color,
+    cooldown,
+    description,
+    kind,
+    name,
+    radius: 0,
+    range: 0,
+    shape: "self",
+    windup: 0,
+    ...form,
+  };
+
+  return ability;
+};
 
 /** Every bolt flies this wide a path. */
 export const boltRadius = 0.89;
@@ -92,8 +94,8 @@ export const heroes = [
     title: "Ember knight",
     color: "#ff9c68",
     spells: [
-      spell("salvo", "Salvo", 0xff_86_45, 1.1, "Three bolts burn foes for 1.5s"),
-      spell("charge", "Cinder Rush", 0xff_9a_4a, 4.2, "Surge across a long gap"),
+      spell("salvo", "Salvo", 0xff_86_45, 1, "Three bolts burn foes for 1.5s"),
+      spell("charge", "Cinder Rush", 0xff_9a_4a, 3.2, "Surge across a long gap"),
       spell("cinderwave", "Cinderwave", 0xff_6a_2a, 5.5, "Molten slabs burst up in a line", {
         radius: 1.35,
         range: 12,
@@ -106,11 +108,11 @@ export const heroes = [
         shape: "point",
         windup: 0.34,
       }),
-      spell("shell", "Magma Shell", 0xff_7a_32, 10, "Armor for 1.6s, then it bursts", {
+      spell("shell", "Magma Shell", 0xff_7a_32, 5.5, "Armor for 1.6s, then it bursts", {
         radius: 3.8,
         windup: 0.16,
       }),
-      spell("quake", "Skybreaker", 0xff_54_22, 11, "Leap to the mark and break the ground", {
+      spell("quake", "Skybreaker", 0xff_54_22, 10, "Leap to the mark and break the ground", {
         radius: 4.6,
         range: 11,
         shape: "point",
@@ -142,7 +144,7 @@ export const heroes = [
         windup: 0.2,
       }),
       spell("zero", "Absolute Zero", 0x5f_c4_ff, 12, "Freeze foes solid for 1s", {
-        radius: 3.3,
+        radius: 3.75,
         range: 13,
         shape: "point",
         windup: 0.4,
@@ -173,7 +175,7 @@ export const heroes = [
         windup: 0.3,
       }),
       spell("zenith", "Zenith", 0xff_dc_60, 11, "A pillar of sunlight strikes the mark", {
-        radius: 3.6,
+        radius: 4.1,
         range: 16,
         shape: "point",
         windup: 0.4,
@@ -186,7 +188,7 @@ export const heroes = [
     color: "#75f5bf",
     spells: [
       spell("gale", "Gale", 0x70_ff_b6, 1.06, "Heavy knockback wind palm"),
-      spell("gust", "Gust Step", 0x9c_ff_d2, 3.8, "Ride the wind in any direction"),
+      spell("gust", "Gust Step", 0x9c_ff_d2, 4, "Ride the wind in any direction"),
       spell("thunderclap", "Thunderclap", 0x8a_ff_e0, 5, "Blast foes back and shock them", {
         arc: 0.78,
         range: 6.5,
@@ -199,7 +201,7 @@ export const heroes = [
         shape: "lane",
         windup: 0.34,
       }),
-      spell("jade", "Jade Wind", 0x58_ff_a8, 10, "Heal 16, shed effects and run faster", {
+      spell("jade", "Jade Wind", 0x58_ff_a8, 14, "Heal 13, shed effects and run faster", {
         windup: 0.16,
       }),
       spell("dragon", "Storm Dragon", 0x66_ff_d8, 11, "Become lightning and strike through foes", {
@@ -215,19 +217,19 @@ export const heroes = [
     title: "Dusk reaper",
     color: "#e994ff",
     spells: [
-      spell("lance", "Eclipse", 0xdf_72_ff, 1.18, "Fast high-damage lance"),
+      spell("lance", "Eclipse", 0xdf_72_ff, 1.2, "Fast high-damage lance"),
       spell("shade", "Shadewalk", 0xb0_6a_ff, 4, "Teleport up to 5 m through cover"),
       spell("reap", "Reap", 0xd0_5a_ff, 6, "Scythe all around and drain life", {
         radius: 4.8,
         windup: 0.28,
       }),
-      spell("ravens", "Dusk Ravens", 0xa8_6c_ff, 8.5, "Five ravens hunt foes at the mark", {
+      spell("ravens", "Dusk Ravens", 0xa8_6c_ff, 9.5, "Five ravens hunt foes at the mark", {
         radius: 4.2,
         range: 16,
         shape: "point",
         windup: 0.3,
       }),
-      spell("shroud", "Shroud", 0x8a_5c_ff, 10, "Turn to smoke, untouchable for 1.3s", {
+      spell("shroud", "Shroud", 0x8a_5c_ff, 8.5, "Turn to smoke, untouchable for 1.3s", {
         windup: 0.1,
       }),
       spell("singularity", "Singularity", 0xb8_4c_ff, 12, "A black hole drags foes in, then bursts", {
@@ -240,11 +242,9 @@ export const heroes = [
   },
 ] as const satisfies readonly Hero[];
 
-type Fighter = (typeof heroes)[number];
+export const heroFor = (index: number) => heroes[index] ?? heroes[0];
 
-export const heroFor = (index: number): Fighter => heroes[index] ?? heroes[0];
-
-export const spellsFor = (index: number): Fighter["spells"] => heroFor(index).spells;
+export const spellsFor = (index: number) => heroFor(index).spells;
 
 /** Slots 2 to 5 are the spells on keys 1 to 4. They wait for a click before they are cast. */
 export const isSpellSlot = (slot: number) => slot >= 2;

@@ -1,5 +1,5 @@
 import { cover } from "./arena.ts";
-import { heroes } from "./heroes.ts";
+import { heroes, isSpellSlot } from "./heroes.ts";
 import { z } from "zod";
 import { inputSlots, upgradeSlots } from "./sim.ts";
 import type { Game, Input } from "./state.ts";
@@ -101,7 +101,7 @@ export const worldPacket = z.object({
         duration: z.number().positive(),
         radius: z.number().positive(),
         length: z.number().min(0),
-        hits: z.int(),
+        hits: z.array(seat).max(8),
       }),
     ),
     p: z.array(fighter).length(8),
@@ -130,30 +130,35 @@ export const inputPacket = z.object({
 
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
-/** The same object with its numbers cut to the millimetre and millisecond. */
-const trim = <T extends object>(value: T): { [K in keyof T]: T[K] } => {
-  const copy: { [K in keyof T]: T[K] } = { ...value };
+const trim = <T extends object>(value: T) => {
+  const copy = { ...value };
 
-  for (const key of Object.keys(copy) as (keyof T)[]) {
-    const field: unknown = copy[key];
-
-    if (typeof field === "number" && !Number.isInteger(field)) {
-      Object.assign(copy, { [key]: round(field) });
+  for (const [key, field] of Object.entries(value)) {
+    if (Number.isFinite(field)) {
+      Object.assign(copy, { [key]: round(Number(field)) });
     }
   }
 
   return copy;
 };
 
+/** What the host sends, with its numbers cut to the millimetre and millisecond. */
 export const snapshot = (s: Game) => ({
   ...trim(s),
   coverHp: [...s.coverHp],
   p: s.p.map((a) => ({ ...trim(a), cd: a.cd.map(round) })),
-  events: s.events.slice(-24).map((e) => trim(e)),
-  shots: s.shots.map((q) => trim(q)),
-  zones: s.zones.map((q) => trim(q)),
+  events: s.events.slice(-24).map((e) => ({ ...trim(e) })),
+  shots: s.shots.map((q) => ({ ...trim(q) })),
+  zones: s.zones.map((q) => ({ ...trim(q), hits: [...q.hits] })),
 });
 
+const casts = ({ keys }: Input) =>
+  keys?.some((down, slot) => down && isSpellSlot(slot)) === true;
+
+/**
+ * Joins what was pressed since the last tick, so that no tap is lost. A spell lands where it was aimed
+ * on the click, not where the mouse went since.
+ */
 export const latchInput = (previous: Input | undefined, current: Input) => {
   if (!previous) {
     return current;
@@ -161,14 +166,13 @@ export const latchInput = (previous: Input | undefined, current: Input) => {
 
   const held = (slot: number) => previous.keys?.[slot] === true;
   const dash = held(1) && current.dashTap !== true;
-  // A spell lands where it was aimed on the click, not where the mouse went since.
-  const cast = inputSlots.some((slot) => slot > 1 && held(slot) && current.keys?.[slot] !== true);
+  const earlier = !casts(current) && (dash || casts(previous));
 
   return {
     ...current,
     x: dash ? previous.x : current.x,
     z: dash ? previous.z : current.z,
-    aim: dash || cast ? previous.aim : current.aim,
+    aim: earlier ? previous.aim : current.aim,
     dashTap:
       previous.dashTap === true ||
       current.dashTap === true ||

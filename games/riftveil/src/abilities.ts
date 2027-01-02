@@ -1,5 +1,5 @@
 import { altitude, cover, obstruction } from "./arena.ts";
-import { emit, heal, strike, untouchable } from "./combat.ts";
+import { emit, heal, interrupt, strike, untouchable } from "./combat.ts";
 import { noEffects } from "./elements.ts";
 import { spellsFor } from "./heroes.ts";
 import type { Spell } from "./heroes.ts";
@@ -8,13 +8,20 @@ import type { Aura, Fighter, Game, Point, Zone } from "./state.ts";
 
 const len = Math.hypot;
 
-/** Half the width of a fighter: a blow that reaches this far past its edge still lands. */
 const girth = 0.45;
-
-/** Jumping higher than this clears what runs along the floor. */
 const clearance = 0.85;
 
-/** Seconds a zone lasts. A lane cut short by cover takes less, at the same speed. */
+const ceilings = new Map([
+  ["crescent", 1.4],
+  ["thunderclap", 1.4],
+  ["sunlance", 1.5],
+  ["dragon", 1.5],
+  ["cyclone", 1.5],
+]);
+
+/** A fighter higher off the floor than this is over the blow. */
+export const ceilingOf = (kind: string) => ceilings.get(kind) ?? clearance;
+
 const zoneTime = new Map([
   ["bladefall", 1.35],
   ["riftbreak", 0.3],
@@ -33,26 +40,37 @@ const zoneTime = new Map([
   ["singularity", 1.4],
 ]);
 
-/** Damage and force of what lands on everyone in its area at once. */
-const blows = new Map<string, readonly [damage: number, force: number]>([
-  ["crescent", [16, 22]],
-  ["riftbreak", [25, 27]],
-  ["cinderwave", [17, 26]],
-  ["meteor", [29, 34]],
-  ["shell", [12, 26]],
-  ["quake", [26, 32]],
-  ["glacier", [15, 16]],
+type Force = readonly [damage: number, force: number];
+
+const blows = new Map<string, Force>([
+  ["crescent", [17, 22]],
+  ["riftbreak", [29, 27]],
+  ["cinderwave", [22, 26]],
+  ["meteor", [33, 34]],
+  ["shell", [22, 26]],
+  ["quake", [28, 32]],
+  ["glacier", [25, 16]],
   ["bloom", [11, 24]],
-  ["zero", [20, 4]],
-  ["sunlance", [21, 15]],
-  ["corona", [18, 27]],
-  ["zenith", [25, 28]],
+  ["zero", [28, 4]],
+  ["sunlance", [20, 15]],
+  ["corona", [16, 27]],
+  ["zenith", [34, 28]],
   ["thunderclap", [13, 32]],
-  ["cyclone", [7, 28]],
+  ["cyclone", [18, 28]],
   ["dragon", [23, 26]],
   ["reap", [18, 14]],
-  ["singularity", [22, 29]],
+  ["singularity", [24, 29]],
 ]);
+
+const blade: Force = [11, 5];
+const lastBlade: Force = [14, 24];
+const bite: Force = [4, 0];
+const ray: Force = [4, 0];
+const swirl: Force = [9, 0];
+const peck: Force = [5, 6];
+const lastPeck: Force = [5, 16];
+const warmth = 3;
+const balm = 13;
 
 const blowOf = (kind: string) => blows.get(kind) ?? ([0, 0] as const);
 
@@ -60,7 +78,6 @@ const auraTime: Record<Exclude<Aura, "">, number> = { jade: 3, mirror: 1.1, shel
 
 const isAura = (kind: string): kind is keyof typeof auraTime => Object.hasOwn(auraTime, kind);
 
-/** Seconds the caster lingers in the finish of a spell. */
 const followThrough = new Map([
   ["quake", 0.4],
   ["riftbreak", 0.3],
@@ -69,9 +86,9 @@ const followThrough = new Map([
   ["dragon", 0.2],
 ]);
 
+/** Seconds the caster lingers in the finish of a spell. */
 export const holdFor = (kind: string) => followThrough.get(kind) ?? 0.16;
 
-/** What one rank adds to a spell. The rest gain 2 damage a blow. */
 const gains = new Map([
   ["salvo", 1],
   ["spark", 1],
@@ -91,6 +108,7 @@ const gains = new Map([
   ["jade", 5],
 ]);
 
+/** What one rank adds to a spell. */
 export const gainFor = (kind: string) => gains.get(kind) ?? 2;
 
 const benefits = new Map<string, (gain: number) => string>([
@@ -114,7 +132,15 @@ export const reach = ({ kind, length, life, duration }: Zone) =>
 
 const bladeTimes = Array.from({ length: 6 }, (_, k) => 0.4 + 0.16 * k);
 const ravenTimes = Array.from({ length: 5 }, (_, k) => 0.5 + 0.22 * k);
-const halfSeconds = Array.from({ length: 6 }, (_, k) => 0.5 * (k + 1) - 0.01);
+const pulseTimes = Array.from({ length: 6 }, (_, k) => 0.5 * (k + 1) - 0.01);
+const swirlTimes = [0.3, 0.7, 1.1, 1.5];
+
+const beatTimes = new Map<string, readonly number[]>([
+  ["bladefall", bladeTimes],
+  ["ravens", ravenTimes],
+  ["blizzard", pulseTimes],
+  ["daybreak", pulseTimes],
+]);
 
 /** Where blade `k` of a Bladefall lands. The last and largest takes the middle. */
 export const bladeSpot = ({ id, x, z, radius }: Pick<Zone, "id" | "radius" | "x" | "z">, k: number) => {
@@ -145,7 +171,6 @@ export const laneLength = (from: Point, fx: number, fz: number, range: number, w
   return length;
 };
 
-/** Splinters every crystal a great blow reaches. */
 const smash = (s: Game, i: number, inside: (c: (typeof cover)[number]) => boolean, from: Point) => {
   for (const [k, c] of cover.entries()) {
     if (c.crystal && at(s.coverHp, k) > 0 && inside(c)) {
@@ -159,19 +184,17 @@ const near = (p: Point, radius: number) => (c: Point & { radius: number }) =>
   len(c.x - p.x, c.z - p.z) < radius + c.radius * 0.5;
 
 interface Area extends Point {
-  /** Seat that strikes. */
   i: number;
   kind: string;
   bonus: number;
   radius: number;
 }
 
-/** Strikes everyone standing in a circle away from its middle, or from the caster. */
 const blast = (
   s: Game,
   { i, kind, bonus, radius, x, z }: Area,
-  [damage, force]: readonly [number, number] = blowOf(kind),
-  ceiling = clearance,
+  [damage, force] = blowOf(kind),
+  sheltered = false,
 ) => {
   let taken = 0;
 
@@ -180,7 +203,12 @@ const blast = (
     const dz = a.z - z;
     const d = len(dx, dz);
 
-    if (j === i || altitude(a) >= ceiling || d >= radius + girth) {
+    if (
+      j === i ||
+      altitude(a) >= clearance ||
+      d >= radius + girth ||
+      (sheltered && obstruction({ x, z }, a, s.coverHp) >= 0)
+    ) {
       continue;
     }
 
@@ -197,15 +225,12 @@ const blast = (
   return taken;
 };
 
-const burst = (s: Game, area: Area) => {
+const burst = (s: Game, area: Area, sheltered = false) => {
   emit(s, "strike", area, area.i, { spell: area.kind, radius: area.radius });
-  const taken = blast(s, area);
+  blast(s, area, blowOf(area.kind), sheltered);
   smash(s, area.i, near(area, area.radius), area);
-
-  return taken;
 };
 
-/** Everyone in a wedge in front of the caster with nothing solid between them. */
 const sweep = (s: Game, i: number, spell: Spell, bonus: number) => {
   const a = at(s.p, i);
   const [damage, force] = blowOf(spell.kind);
@@ -221,7 +246,7 @@ const sweep = (s: Game, i: number, spell: Spell, bonus: number) => {
       j !== i &&
       facing &&
       d < spell.range + girth &&
-      altitude(b) < 1.4 &&
+      altitude(b) < ceilingOf(spell.kind) &&
       obstruction(a, b, s.coverHp) < 0
     ) {
       strike(s, j, {
@@ -257,16 +282,14 @@ const open = (s: Game, i: number, spell: Spell, bonus: number) => {
     radius: spell.radius,
     length,
     bonus,
-    hits: 0,
+    hits: [],
   };
 
   s.zones.push(zone);
-
-  return zone;
 };
 
-/** A leap to the mark, or a lunge down the lane. Nothing touches the fighter on the way. */
-export const launch = (a: Fighter, spell: Spell) => {
+/** A leap, a lunge or a cloak: what a release does to the caster's own body. */
+export const launch = (a: Fighter, spell: Spell, bonus: number) => {
   if (spell.kind === "quake") {
     a.leap = zoneTime.get("quake") ?? 0;
     a.dx = (a.castX - a.x) / a.leap;
@@ -282,6 +305,12 @@ export const launch = (a: Fighter, spell: Spell) => {
   } else if (isAura(spell.kind)) {
     a.aura = spell.kind;
     a.auraT = auraTime[spell.kind];
+
+    if (spell.kind === "jade") {
+      Object.assign(a, noEffects);
+    } else if (spell.kind !== "shell") {
+      a.auraT += bonus;
+    }
   }
 };
 
@@ -297,14 +326,11 @@ export const release = (s: Game, i: number, slot: number, bonus: number) => {
   } else if (zoneTime.has(kind)) {
     open(s, i, spell, bonus);
   } else if (isAura(kind)) {
-    if (kind === "mirror" || kind === "shroud") {
-      a.auraT += bonus;
-    } else if (kind === "jade") {
-      Object.assign(a, noEffects);
-      heal(s, i, 16 + bonus, kind);
+    if (kind === "jade") {
+      heal(s, i, balm + bonus, kind);
     }
   } else {
-    const taken = blast(s, { i, kind, bonus, radius, x: a.x, z: a.z });
+    const taken = blast(s, { i, kind, bonus, radius, x: a.x, z: a.z }, blowOf(kind), true);
     smash(s, i, near(a, radius), a);
 
     if (kind === "reap") {
@@ -326,14 +352,16 @@ export const release = (s: Game, i: number, slot: number, bonus: number) => {
 /** An aura has run out. */
 export const endAura = (s: Game, i: number, aura: Aura, bonus: number) => {
   if (aura === "shell") {
-    const a = at(s.p, i);
-    burst(s, { i, kind: "shell", bonus, radius: 3.8, x: a.x, z: a.z });
+    const { kit, x, z } = at(s.p, i);
+    const { radius }: Spell = at(spellsFor(kit), 4);
+    burst(s, { i, kind: aura, bonus, radius, x, z }, true);
   }
 };
 
-/** Numbers of the beats that fall between `age` and the step before it. */
-const beats = (times: readonly number[], age: number, dt: number) =>
-  times.flatMap((time, k) => (time <= age && time > age - dt ? [k] : []));
+const ageOf = (q: Zone) => q.duration - q.life;
+
+const beats = (times: readonly number[], q: Zone, before: number) =>
+  times.flatMap((time, k) => (time > before && time <= ageOf(q) ? [k] : []));
 
 const runLane = (s: Game, q: Zone) => {
   const [damage, force] = blowOf(q.kind);
@@ -346,16 +374,14 @@ const runLane = (s: Game, q: Zone) => {
     return along > -margin && along < front + margin && across < q.radius + margin;
   };
 
-  const ceiling = q.kind === "sunlance" || q.kind === "dragon" ? 1.5 : clearance;
+  const ceiling = ceilingOf(q.kind);
 
   for (const [j, a] of s.p.entries()) {
-    const bit = 1 << j;
-
-    if (j === q.i || (q.hits & bit) !== 0 || altitude(a) >= ceiling || !inside(a, girth)) {
+    if (j === q.i || q.hits.includes(j) || altitude(a) >= ceiling || !inside(a, girth)) {
       continue;
     }
 
-    q.hits |= bit;
+    q.hits.push(j);
     const side = (a.x - q.x) * q.fz - (a.z - q.z) * q.fx;
     strike(s, j, {
       owner: q.i,
@@ -370,11 +396,13 @@ const runLane = (s: Game, q: Zone) => {
   smash(s, q.i, (c) => inside(c, c.radius * 0.5), q);
 };
 
-const runCyclone = (s: Game, q: Zone, dt: number) => {
+const funnelPull = 44;
+const eyePull = 26;
+
+const runCyclone = (s: Game, q: Zone, dt: number, before: number) => {
   const front = reach(q);
   const eye = { x: q.x + q.fx * front, z: q.z + q.fz * front };
-  const age = q.duration - q.life;
-  const bites = beats([0.3, 0.7, 1.1, 1.5], age, dt).length > 0;
+  const bites = beats(swirlTimes, q, before).length > 0;
   const over = q.life <= 0;
 
   for (const [j, a] of s.p.entries()) {
@@ -382,16 +410,15 @@ const runCyclone = (s: Game, q: Zone, dt: number) => {
     const dz = eye.z - a.z;
     const d = len(dx, dz);
 
-    if (j === q.i || d > q.radius + girth || altitude(a) >= 1.5 || untouchable(a)) {
+    if (j === q.i || d > q.radius + girth || altitude(a) >= ceilingOf(q.kind) || untouchable(a)) {
       continue;
     }
 
-    // Keeps pace with the funnel: velocity decays by about 4.8 a second.
-    a.vx += (q.fx * 44 + dx * 26) * dt;
-    a.vz += (q.fz * 44 + dz * 26) * dt;
+    a.vx += (q.fx * funnelPull + dx * eyePull) * dt;
+    a.vz += (q.fz * funnelPull + dz * eyePull) * dt;
 
     if (bites || over) {
-      const [damage, force] = over ? blowOf("cyclone") : ([4, 0] as const);
+      const [damage, force] = over ? blowOf(q.kind) : swirl;
       strike(s, j, {
         owner: q.i,
         spell: q.kind,
@@ -406,44 +433,43 @@ const runCyclone = (s: Game, q: Zone, dt: number) => {
   smash(s, q.i, near(eye, q.radius * 0.6), q);
 };
 
-const runField = (s: Game, q: Zone, dt: number) => {
-  const age = q.duration - q.life;
-
+const runField = (s: Game, q: Zone, dt: number, before: number) => {
   if (q.kind === "bladefall") {
-    for (const k of beats(bladeTimes, age, dt)) {
+    for (const k of beats(bladeTimes, q, before)) {
       const last = k === 5;
       const spot = bladeSpot(q, k);
       const radius = last ? 2.1 : 1.6;
       emit(s, "strike", spot, q.i, { spell: q.kind, radius });
-      blast(s, { ...spot, i: q.i, kind: q.kind, bonus: q.bonus, radius }, last ? [10, 24] : [7, 5]);
+      blast(s, { ...spot, i: q.i, kind: q.kind, bonus: q.bonus, radius }, last ? lastBlade : blade);
     }
   } else if (q.kind === "blizzard") {
-    if (beats(halfSeconds, age, dt).length > 0) {
+    if (beats(pulseTimes, q, before).length > 0) {
       emit(s, "strike", q, q.i, { spell: q.kind, radius: q.radius });
-      blast(s, q, [3, 0]);
+      blast(s, q, bite);
     }
   } else if (q.kind === "daybreak") {
-    if (beats(halfSeconds, age, dt).length > 0) {
+    if (beats(pulseTimes, q, before).length > 0) {
       const a = at(s.p, q.i);
       emit(s, "strike", q, q.i, { spell: q.kind, radius: q.radius });
-      blast(s, q, [3, 0]);
+      blast(s, q, ray);
 
       if (len(a.x - q.x, a.z - q.z) < q.radius + girth) {
-        heal(s, q.i, 4 + q.bonus, q.kind);
+        heal(s, q.i, warmth + q.bonus, q.kind);
       }
     }
   } else if (q.kind === "ravens") {
-    for (const k of beats(ravenTimes, age, dt)) {
+    for (const k of beats(ravenTimes, q, before)) {
       const prey = ravenPrey(s, q, k);
 
       if (prey >= 0) {
         const a = at(s.p, prey);
         const angle = k * 2.3 + q.id;
+        const [damage, force] = k === 4 ? lastPeck : peck;
         strike(s, prey, {
           owner: q.i,
           spell: q.kind,
-          damage: 5 + q.bonus,
-          force: k === 4 ? 16 : 6,
+          damage: damage + q.bonus,
+          force,
           x: k === 4 ? a.x - q.x : Math.sin(angle),
           z: k === 4 ? a.z - q.z : Math.cos(angle),
         });
@@ -466,7 +492,7 @@ export const ravenPrey = (s: Pick<Game, "p">, q: Zone, k: number) => {
 };
 
 const drag = (s: Game, q: Zone, dt: number) => {
-  const pull = 42 * Math.min(1, (q.duration - q.life) * 3);
+  const pull = 42 * Math.min(1, ageOf(q) * 3);
 
   for (const [j, a] of s.p.entries()) {
     const dx = q.x - a.x;
@@ -489,22 +515,22 @@ const freeze = (s: Game, q: Zone) => {
 
     if (caught && len(a.x - q.x, a.z - q.z) < q.radius + girth && a.aura !== "shell") {
       a.root = 1;
-      a.castSlot = -1;
-      a.cast = 0;
+      interrupt(a);
     }
   }
 };
 
 export const runZones = (s: Game, dt: number) => {
   s.zones = s.zones.filter((q) => {
+    const before = ageOf(q);
     q.life -= dt;
 
     if (running.has(q.kind)) {
       runLane(s, q);
     } else if (q.kind === "cyclone") {
-      runCyclone(s, q, dt);
+      runCyclone(s, q, dt, before);
     } else {
-      runField(s, q, dt);
+      runField(s, q, dt, before);
     }
 
     if (q.life <= 0 && landing.has(q.kind)) {
@@ -519,24 +545,39 @@ export const runZones = (s: Game, dt: number) => {
   });
 };
 
-/** Seconds until a zone strikes someone who stays where they are, or undefined when it won't. */
+/** Seconds from the release of a spell until it lands `distance` metres away. */
+export const landsIn = ({ kind, range, shape }: Spell, distance: number) => {
+  const whole = zoneTime.get(kind) ?? 0;
+
+  if (shape === "lane") {
+    return kind === "sunlance" ? 0 : (whole * distance) / range;
+  }
+
+  return landing.has(kind) ? whole : (beatTimes.get(kind)?.[0] ?? 0);
+};
+
+/** Seconds until a zone next strikes someone who stays where they are, or undefined when it won't. */
 export const strikesIn = (q: Zone, a: Point) => {
   const dx = a.x - q.x;
   const dz = a.z - q.z;
+  let time: number | undefined;
 
   if (q.length > 0) {
     const along = dx * q.fx + dz * q.fz;
     const across = Math.abs(dx * q.fz - dz * q.fx);
     const ahead = along - reach(q);
 
-    return ahead > 0 && along < q.length + girth && across < q.radius + girth
-      ? (ahead / q.length) * q.duration
-      : undefined;
+    if (ahead > 0 && along < q.length + girth && across < q.radius + girth) {
+      time = (ahead / q.length) * q.duration;
+    }
+  } else if (len(dx, dz) < q.radius + girth) {
+    const next = beatTimes.get(q.kind)?.find((beat) => beat > ageOf(q));
+    time = next === undefined ? undefined : next - ageOf(q);
+
+    if (landing.has(q.kind)) {
+      time = q.life;
+    }
   }
 
-  if (len(dx, dz) >= q.radius + girth) {
-    return undefined;
-  }
-
-  return landing.has(q.kind) ? q.life : 0;
+  return time;
 };

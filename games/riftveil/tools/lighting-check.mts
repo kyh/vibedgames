@@ -45,16 +45,60 @@ await run(async (browser) => {
 
   const result = await page.evaluate(
     async ({ count, pace }) => {
-      const { ai, at, fresh, step } = await import("../src/sim.ts");
-      const { draw, openStudio } = await import("../src/view.ts");
-      const { renderer } = openStudio();
-      const gl = renderer.getContext();
+      const { ai } = await import("../src/bots.ts");
+      const { fresh, step } = await import("../src/sim.ts");
+      const { at } = await import("../src/state.ts");
+      const { draw } = await import("../src/view.ts");
+      const canvas = document.querySelector<HTMLCanvasElement>("#world");
+      const gl = canvas?.getContext("webgl2");
+
+      if (!canvas || !gl) {
+        throw new Error("Missing arena canvas");
+      }
+
+      const drawn = { calls: 0, triangles: 0 };
+
+      const tally = (kind: number, vertices: number, copies = 1) => {
+        drawn.calls += 1;
+        drawn.triangles += kind === gl.TRIANGLES ? (vertices / 3) * copies : 0;
+      };
+
+      const arrays = gl.drawArrays.bind(gl);
+      const elements = gl.drawElements.bind(gl);
+      const arraysInstanced = gl.drawArraysInstanced.bind(gl);
+      const elementsInstanced = gl.drawElementsInstanced.bind(gl);
+
+      gl.drawArrays = (kind, first, vertices) => {
+        tally(kind, vertices);
+        arrays(kind, first, vertices);
+      };
+
+      gl.drawElements = (kind, vertices, type, offset) => {
+        tally(kind, vertices);
+        elements(kind, vertices, type, offset);
+      };
+
+      gl.drawArraysInstanced = (kind, first, vertices, copies) => {
+        tally(kind, vertices, copies);
+        arraysInstanced(kind, first, vertices, copies);
+      };
+
+      gl.drawElementsInstanced = (kind, vertices, type, offset, copies) => {
+        tally(kind, vertices, copies);
+        elementsInstanced(kind, vertices, type, offset, copies);
+      };
+
       const extension = gl.getExtension("WEBGL_debug_renderer_info");
       const gpu: unknown = extension && gl.getParameter(extension.UNMASKED_RENDERER_WEBGL);
       const pixel = new Uint8Array(4);
-      const state = fresh(8, [2, 5, 8, 11, 14, 17, 2, 8]);
+      const state = fresh(8, [0, 1, 2, 3, 4, 5, 0, 2]);
       let tick = 0;
-      renderer.info.autoReset = false;
+
+      const heard: string[] = [];
+
+      const listen = ({ k }: { k: string }) => {
+        heard.push(k);
+      };
 
       const median = (values: number[]) => {
         const sorted = values.toSorted((a, b) => a - b);
@@ -63,18 +107,18 @@ await run(async (browser) => {
         return (at(sorted, Math.floor(center)) + at(sorted, Math.ceil(center))) / 2;
       };
 
+      const show = (time: number, seconds: number) => {
+        const { fx, fz } = at(state.p, 0);
+        const look = { yaw: Math.atan2(fx, -fz), range: 10, focus: false };
+        Object.assign(drawn, { calls: 0, triangles: 0 });
+        draw(state, 0, time, seconds, listen, { look, aim: { x: 0, z: 0 }, spell: undefined });
+      };
+
       const advance = (until: number) => {
         while (tick < until) {
           step(
             state,
-            state.p.map((_, i) =>
-              i === 0
-                ? {
-                    keys: [true, false, state.t > 3.7, state.t > 3.3, false],
-                    z: state.t > 2.55 ? -0.5 : 0,
-                  }
-                : ai(state, i),
-            ),
+            state.p.map((_, i) => ai(state, i)),
           );
           tick += 1;
         }
@@ -85,7 +129,7 @@ await run(async (browser) => {
         const hud = document.querySelector<HTMLElement>("#hud");
         main?.toggleAttribute("hidden", true);
         hud?.toggleAttribute("hidden", false);
-        advance(142);
+        advance(420);
 
         const frames: {
           tick: number;
@@ -120,14 +164,11 @@ await run(async (browser) => {
               advance(tick + 3);
             }
 
-            renderer.info.reset();
-            draw(state, 0, state.t, i < 0 ? 1 / 60 : Math.min(0.18, ms / 1000), (cue) => {
-              console.debug(cue);
-            });
+            show(state.t, i < 0 ? 1 / 60 : Math.min(0.18, ms / 1000));
 
             if (i >= 0) {
-              const { calls, triangles } = renderer.info.render;
-              frames.push({ tick, width: renderer.domElement.width, calls, triangles, ms: 0 });
+              const { calls, triangles } = drawn;
+              frames.push({ tick, width: canvas.width, calls, triangles, ms: 0 });
             }
 
             i += 1;
@@ -167,16 +208,13 @@ await run(async (browser) => {
         const frames = [];
 
         for (let i = -2; i < count; i += 1) {
-          renderer.info.reset();
           const start = performance.now();
-          draw(state, 0, state.t + Math.max(0, i) / 60, 1 / 60, (cue) => {
-            console.debug(cue);
-          });
+          show(state.t + Math.max(0, i) / 60, 1 / 60);
           gl.readPixels(3, 3, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
           const ms = performance.now() - start;
 
           if (i >= 0) {
-            const { triangles, calls } = renderer.info.render;
+            const { triangles, calls } = drawn;
             frames.push({ ms, triangles, calls });
           }
         }
@@ -193,10 +231,10 @@ await run(async (browser) => {
         gpu,
         scenes: {
           arrival: sample(148),
-          crossfire: sample(176),
-          spells: sample(220),
-          nova: sample(236),
-          impact: sample(254),
+          opening: sample(260),
+          crossfire: sample(420),
+          spells: sample(600),
+          melee: sample(900),
         },
       };
     },

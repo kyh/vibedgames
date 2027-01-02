@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
     <link rel="icon" href="data:," />
     <title>Riftveil • Sky Citadel</title>
     <link rel="stylesheet" href="/src/style.css" />
@@ -63,10 +66,15 @@
             stroke-linecap="round"
             stroke-width="5"
           />
-          <path d="M-16 0H-7M16 0H7M0 -16V-7M0 16V7" stroke="white" stroke-width="2" /></svg
-        ><span id="range"></span>
+          <path d="M-16 0H-7M16 0H7M0 -16V-7M0 16V7" stroke="white" stroke-width="2" />
+        </svg>
       </div>
-      <div id="hand" hidden><b></b><span></span></div>
+      <div id="hand" hidden>
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M10 2A8 8 0 1 1 9.99 2ZM4.5 4.5L15.5 15.5" />
+        </svg>
+        <b></b><span></span>
+      </div>
       <div id="location" hidden>
         <div>Sky Citadel</div>
         <span></span>
@@ -81,7 +89,6 @@
           <div id="lost"></div>
           <i></i><span id="mine"></span>
         </div>
-        <div id="spells"></div>
         <div id="conditions" hidden>
           <span id="burn" hidden>
             <svg viewBox="0 0 20 20">
@@ -106,6 +113,12 @@
           </span>
         </div>
       </section>
+      <div id="spells" role="group" aria-label="Abilities"></div>
+      <button id="pause" aria-label="Pause">
+        <svg viewBox="0 0 20 20" aria-hidden="true">
+          <path d="M5 3h3.5v14H5ZM11.5 3H15v14h-3.5Z" />
+        </svg>
+      </button>
       <div id="style" hidden>
         <div><strong></strong><small></small></div>
         <b></b>

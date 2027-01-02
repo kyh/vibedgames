@@ -21,8 +21,8 @@ export interface Zone extends Point {
   /** How far a lane runs before cover stops it. 0 for the rest. */
   length: number;
   bonus: number;
-  /** One bit for each seat it has already struck. */
-  hits: number;
+  /** Seats a lane has already struck. */
+  hits: number[];
 }
 
 export interface Shot extends Point {

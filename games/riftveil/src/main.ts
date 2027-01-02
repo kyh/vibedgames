@@ -1,7 +1,11 @@
 import { arenaRadius, cover } from "./arena.ts";
 import { createArming } from "./armed.ts";
 import { ai } from "./bots.ts";
-import { selectHero, icon } from "./select.ts";
+import { selectHero } from "./select.ts";
+import { controlsList, touch as touchLayout } from "./keys.ts";
+import { finalStandings, helpText, pips, upgradeCard } from "./panels.ts";
+import { painting } from "./portrait.ts";
+import { createSlot } from "./slots.ts";
 import { spellsFor, heroFor, heroes, isSpellSlot } from "./heroes.ts";
 import type { Spell } from "./heroes.ts";
 import { z as schema } from "zod";
@@ -40,12 +44,12 @@ import { fresh, inReach, roundTime, step, upgradesFor, upgradeSlots } from "./si
 import {
   drawClock,
   drawCombat,
+  drawHand,
   showStandings,
   toggleStandings,
   refreshTips,
   resetCombat,
   setText,
-  touch as touchLayout,
 } from "./hud.ts";
 
 requireWebGL();
@@ -267,10 +271,7 @@ const home = () => {
 const help = () => {
   panelText(
     "How to play",
-    `<p>Be the last one standing. Three rounds win the match. The lower your health, the further a blow throws you, and beyond the edge is lava. Pillars stop bolts. Crystals shatter.</p><p><strong>WASD</strong> · Move. Aim with the mouse or the arrows, and look up to aim further.<br><strong>Left click / F</strong> · Attack<br><strong>1 2 3 4</strong> · Take a spell in hand. The floor shows what it will strike, in red when it is out of reach. <strong>Left click</strong> casts it. The same number, right click or Esc puts it away.<br><strong>Space</strong> · Jump over what runs along the floor, and again in the air<br><strong>Shift</strong> · Dodge. Just after a blow it gets you out even while it recharges, once every 7s.<br><strong>Tab</strong> · Standings and map</p><p>Burn costs 2 health a second. Chill slows you by 30%. Shock halves how fast your attacks recharge.</p><p>On touch, drag left to move and right to aim. Tap a spell to take it in hand, then Attack to cast it.</p>${button(
-      "close",
-      "Back",
-    )}`,
+    `${helpText()}${button("close", "Back")}`,
   );
   click("#close", () => {
     panel.hidden = true;
@@ -648,11 +649,7 @@ const showPause = () => {
   touch = {};
   panelText(
     online ? "Match continues online" : "Paused",
-    `<p>${touchLayout.matches ? "Drag left to move and right to aim. Tap a spell to take it in hand, then Attack to cast it. Tap Jump twice to double jump, and the flag for standings." : "WASD to move · Mouse to aim · Left click or F to attack<br>1 2 3 4 take a spell in hand, left click casts it, right click puts it away<br>Space to jump, twice to double jump · Shift to dodge · Tab for standings"}</p>${button(
-      "resume",
-      "Resume",
-      "primary",
-    )}${button("quit", "Leave match")}`,
+    `${controlsList()}${button("resume", "Resume", "primary")}${button("quit", "Leave match")}`,
   );
   click("#resume", resumeGame);
   click("#quit", home);
@@ -692,35 +689,29 @@ setPauseHandlers({
 
 click("#intel", toggleStandings);
 
+click("#pause", pauseGame);
+
 let keys: Record<string, boolean> = {};
 let taps: Record<string, boolean> = {};
 let touch: Record<string, boolean> = {};
 const codes = ["KeyF", "ShiftLeft", "Digit1", "Digit2", "Digit3", "Digit4"];
-const labels = ["F", "Shift", "1", "2", "3", "4", "Space"];
 
-const buttons: HTMLElement[] = [];
+const jumpCooldown = 1.25;
+
+let slots: ReturnType<typeof createSlot>[] = [];
 
 const equip = (loadout: number) => {
-  $("#spells").replaceChildren();
-  buttons.length = 0;
   touch = {};
   taps = {};
 
-  const timers = [
+  slots = [
     ...spellsFor(loadout),
-    {
-      kind: "jump",
-      name: "Jump",
-      description: "Jump over attacks. Tap again in the air to double jump.",
-      color: 0x9b_ff_dc,
-    },
-  ].map((spell, i) => {
-    const b = document.createElement("button");
-    b.style.setProperty("--spell", `#${spell.color.toString(16).padStart(6, "0")}`);
-    b.innerHTML = `${icon(spell.kind)}<span>${at(labels, i)}</span><u></u><small>${spell.name}</small><em></em>`;
-    b.title = spell.description;
-    b.addEventListener("pointerdown", (e) => {
-      b.setPointerCapture(e.pointerId);
+    { kind: "jump", name: "Jump", color: 0x9b_ff_dc },
+  ].map((ability, i) => {
+    const slot = createSlot(ability, i);
+    const { node } = slot;
+    node.addEventListener("pointerdown", (e) => {
+      node.setPointerCapture(e.pointerId);
 
       if (isSpellSlot(i) && i < codes.length) {
         takeUp(i);
@@ -729,31 +720,20 @@ const equip = (loadout: number) => {
         taps[i] = true;
       }
     });
-    b.addEventListener("lostpointercapture", () => {
+    node.addEventListener("lostpointercapture", () => {
       touch[i] = false;
     });
-    b.setAttribute("aria-label", spell.name);
-    $("#spells").append(b);
-    const timer = b.querySelector("u");
 
-    if (!timer) {
-      throw new Error("Missing cooldown");
-    }
-
-    return timer;
+    return slot;
   });
 
-  buttons.push(...timers);
+  $("#spells").replaceChildren(...slots.map(({ node }) => node));
 };
 
-/** Says why a spell did not come, on its own button and by ear. */
+/** Says why a spell did not come: on its own button, by the crosshair and by ear. */
 const refuse = (slot: number, reason: string) => {
-  const button = at(buttons, slot).parentElement;
-  button?.animate(
-    [{ translate: "0" }, { translate: "-5px" }, { translate: "5px" }, { translate: "0" }],
-    { duration: 170 },
-  );
-  complain(reason);
+  at(slots, slot).refuse();
+  refusal = { slot, reason, until: performance.now() + 700 };
   cue("deny");
 };
 
@@ -954,7 +934,7 @@ const readController = (dt: number) => {
 };
 
 const controls: (dt: number) => Input = (dt) => {
-  pad.setVisible(playing && !paused);
+  pad.setVisible(playing && panel.hidden === true);
   pad.update();
   readController(dt);
   const stick = pad.getStick("move");
@@ -1063,13 +1043,9 @@ const results = (s: Game) => {
   if (s.phase === "end") {
     const rematch = !online || net?.isHost === true;
 
-    const scores = s.score
-      .map((n, i) => `${i === me ? "You" : `P${i + 1}`} · ${n}`)
-      .join(" &nbsp; ");
-
     panelText(
       win ? "Victory" : `Fighter ${winner} wins`,
-      `<p>${scores}</p>${rematch ? button("again", "Rematch", "primary") : "<p>Waiting for host to rematch</p>"}${button("quit", "Main menu")}`,
+      `${finalStandings(s, me, colors)}${rematch ? button("again", "Rematch", "primary") : "<p>Waiting for host to rematch</p>"}${button("quit", "Main menu")}`,
     );
 
     if (rematch) {
@@ -1088,7 +1064,7 @@ const results = (s: Game) => {
   const upgrades = upgradesFor(at(s.p, me));
   panelText(
     "Upgrade a spell",
-    `<div id="result">${win ? "You won" : `Fighter ${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map(({ spell, slot, rank, benefit }, i) => button(`pick${i}`, `<kbd>${i + 1}</kbd>${icon(spell.kind)}<b>${spell.name}</b><small><span class="shortcut">${at(labels, slot)} · </span>Rank ${rank} → ${rank + 1}</small><span>${benefit}</span>`, "perk")).join("")}</div><small id="choice"></small>`,
+    `<div id="result">${win ? "You won" : `Fighter ${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map((upgrade, i) => button(`pick${i}`, upgradeCard(upgrade, i), "perk")).join("")}</div><small id="choice"></small>`,
   );
   const choices = document.querySelectorAll(".perk");
 
@@ -1127,18 +1103,14 @@ const updatePanel = (s: Game) => {
   }
 
   setText(heroName, heroFor(player.kit).name);
+  face.style.cssText = painting(player.kit);
   hud.style.setProperty("--own", at(colors, me));
   const n = at(s.score, me);
-  setText(wins, `${"◆".repeat(n)}${"◇".repeat(3 - n)}`);
+  setText(wins, pips(n));
   setText(round, `Round ${s.round}`);
-  jumpCount = at(buttons, codes.length).parentElement?.querySelector("em");
 
   for (const { slot, rank } of upgradesFor(player)) {
-    const label = at(buttons, slot).parentElement?.querySelector("em");
-
-    if (label) {
-      setText(label, rank > 1 ? `+${rank - 1}` : "");
-    }
+    at(slots, slot).mark(rank > 1 ? `+${rank - 1}` : "");
   }
 
   ({ phase } = s);
@@ -1156,14 +1128,10 @@ const updatePanel = (s: Game) => {
 
 const danger = (h: number, target: number, out: boolean) => {
   if (h <= 0) {
-    return target < 0 ? "DRAW" : `OUT · WATCHING P${target + 1}`;
+    return target < 0 ? "Draw" : `Out · Watching fighter ${target + 1}`;
   }
 
-  if (out) {
-    return "Get back inside the ring!";
-  }
-
-  return h < 35 ? "HIGH KNOCKBACK" : "";
+  return out ? "Get back inside the ring!" : "";
 };
 
 const colors = [
@@ -1185,23 +1153,13 @@ const round = $("#round");
 const heroName = $("#name");
 const vitals = $("#vitals");
 const reticle = $("#sight");
-const rangeLabel = $("#range");
 const warning = $("#danger");
 const escapeHint = $("#escape");
 const reserve = $("#reserve");
-const hand = $("#hand");
-const handName = $("#hand b");
-const handNote = $("#hand span");
-const castHint = () => (touchLayout.matches ? "Attack to cast" : "Left click to cast");
-let complaint = "";
-let complaintEnds = 0;
 
-const complain = (reason: string) => {
-  complaint = reason;
-  complaintEnds = performance.now() + 700;
-};
+let refusal = { slot: 0, reason: "", until: 0 };
 const orb = $("#orb");
-let jumpCount: HTMLElement | null | undefined;
+const face = $("#orb div");
 
 const dots = colors.map((color) => {
   const dot = document.createElement("span");
@@ -1249,6 +1207,19 @@ const radar = (s: Game) => {
   }
 };
 
+const showHand = (a: Game["p"][number], far: boolean) => {
+  const spell = inHand();
+
+  if (spell) {
+    drawHand(spell, far ? `Out of range · ${Math.round(sight.range)} of ${spell.range} m` : "");
+
+    return;
+  }
+
+  const refused = canAim() && performance.now() < refusal.until;
+  drawHand(refused ? at(spellsFor(a.kit), refusal.slot) : undefined, refusal.reason);
+};
+
 const ui = () => {
   const s = state;
   const a = at(s.p, me);
@@ -1290,21 +1261,11 @@ const ui = () => {
   const spell = inHand();
   const far = spell !== undefined && !inReach(spell, a, aimAt(a));
   reticle.toggleAttribute("hidden", !canAim() || spell !== undefined);
-  hand.toggleAttribute("hidden", !canAim() || spell === undefined);
-  setText(rangeLabel, `${sight.range.toFixed(1)} m`);
 
-  if (spell) {
-    setText(handName, spell.name);
-    setText(
-      handNote,
-      far ? `Out of range · ${sight.range.toFixed(0)} / ${spell.range} m` : castHint(),
-    );
-  }
+  showHand(a, far);
 
-  hand.classList.toggle("far", far);
-
-  for (const [i, node] of buttons.entries()) {
-    node.parentElement?.classList.toggle("armed", i === arming.slot && i < codes.length);
+  for (const [i, slot] of slots.entries()) {
+    slot.arm(spell !== undefined && i === arming.slot);
   }
 
   reticle.classList.toggle("focus", sight.focus);
@@ -1320,7 +1281,7 @@ const ui = () => {
 
   drawClock(s, sight.yaw);
   drawCombat(s, me, sight.yaw);
-  const message = danger(a.h, a.target, out) || (performance.now() < complaintEnds ? complaint : "");
+  const message = danger(a.h, a.target, out);
   setText(warning, message);
   refreshTips(s, a, message !== "");
   mobilityHud(s, a);
@@ -1329,13 +1290,9 @@ const ui = () => {
 const jumpTimer = (a: Game["p"][number]) => {
   const second = a.air > 0 && !a.doubleJumped;
   const jumpCd = second ? 0 : a.jumpCd;
-  const jump = at(buttons, codes.length).parentElement;
-
-  if (jumpCount) {
-    setText(jumpCount, jumpCd > 0 ? "" : `×${second ? 1 : 2}`);
-  }
-
-  jump?.classList.toggle("second", second);
+  const jump = at(slots, codes.length);
+  jump.mark(jumpCd > 0 ? "" : `×${second ? 1 : 2}`);
+  jump.node.classList.toggle("second", second);
 
   return jumpCd;
 };
@@ -1354,7 +1311,7 @@ const mobilityHud = (s: Game, a: Game["p"][number]) => {
     const [, { name }] = spellsFor(a.kit);
     setText(
       escapeHint,
-      touchLayout.matches ? `Tap ${name} to escape` : `Shift · ${name} to escape`,
+      touchLayout.matches ? `Tap ${name} to escape` : `Shift: ${name} to escape`,
     );
   }
 
@@ -1367,12 +1324,13 @@ const mobilityHud = (s: Game, a: Game["p"][number]) => {
   }
 
   const jumpCd = jumpTimer(a);
-  at(buttons, 1).parentElement?.classList.toggle("escape", escape);
+  const spells = spellsFor(a.kit);
+  at(slots, 1).node.classList.toggle("escape", escape);
 
-  for (const [i, node] of buttons.entries()) {
-    const time = i === codes.length ? jumpCd : at(a.cd, i);
-    const cooling = time > 0 && !(i === 1 && escape);
-    setText(node, cooling ? (Math.ceil(time * 10) / 10).toFixed(1) : "");
+  for (const [i, slot] of slots.entries()) {
+    const jump = i === codes.length;
+    const time = jump ? jumpCd : at(a.cd, i);
+    slot.cool(i === 1 && escape ? 0 : time, jump ? jumpCooldown : at(spells, i).cooldown);
   }
 };
 

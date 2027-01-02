@@ -3,6 +3,8 @@ import { at } from "./state.ts";
 import type { Game, Fighter } from "./state.ts";
 import { groundThreat } from "./threat.ts";
 import { heroes, spellsFor } from "./heroes.ts";
+import type { Spell } from "./heroes.ts";
+import { castPrompt, touch } from "./keys.ts";
 
 const element = (selector: string) => {
   const node = document.querySelector<HTMLElement>(selector);
@@ -99,6 +101,7 @@ const showEffects = (fighter: Fighter) => {
   conditions.toggleAttribute("hidden", !active);
 };
 
+const vitals = element("#vitals");
 const wound = element("#wound");
 const incoming = element("#incoming");
 const lost = element("#lost");
@@ -110,6 +113,7 @@ let trailHealth = 100;
 const damageFeedback = (s: Game, health: number, yaw: number) => {
   setText(healthLabel, String(Math.ceil(health)));
   healthBar.style.width = `${health}%`;
+  vitals.classList.toggle("low", health > 0 && health < 35);
 
   const event = impact;
   const age = event && s.phase === "fight" ? Math.max(0, s.t - event.t) : 1;
@@ -251,10 +255,25 @@ export const drawCombat = (s: Game, seat: number, yaw: number) => {
   }
 };
 
+const hand = element("#hand");
+const handName = element("#hand b");
+const handNote = element("#hand span");
+
+/** Names the spell in hand under the aim and says how to cast it, or in red why it cannot be. */
+export const drawHand = (spell: Spell | undefined, trouble: string) => {
+  if (hand.toggleAttribute("hidden", spell === undefined) || !spell) {
+    return;
+  }
+
+  setText(handName, spell.name);
+  setText(handNote, trouble || castPrompt());
+  hand.classList.toggle("far", trouble !== "");
+  hand.style.setProperty("--wash", `#${spell.color.toString(16).padStart(6, "0")}`);
+};
+
 const title = element("#location");
 const subtitle = element("#location span");
 const notice = element("#notice");
-export const touch = matchMedia("(pointer: coarse), (max-width: 680px)");
 
 const prompt = (s: Game, a: Fighter, warning: boolean) => {
   if (s.phase === "draw") {
@@ -270,9 +289,7 @@ const prompt = (s: Game, a: Fighter, warning: boolean) => {
       return `${spell.name} · Rank ${a.up.filter((n) => n === upgrade).length + 1}`;
     }
 
-    return touch.matches
-      ? "Drag left to move, right to aim"
-      : "WASD to move · Click to attack · 1 2 3 4 for spells";
+    return touch.matches ? "Drag left to move, right to aim" : "WASD to move · 1 2 3 4 for spells";
   }
 
   if (s.phase !== "fight" || a.h <= 0) {
@@ -314,7 +331,9 @@ const openingHint = (s: Game, a: Fighter, warning: boolean) => {
   }
 
   if (s.time > roundTime - 5) {
-    return touch.matches ? "Tap a spell, then Attack to cast" : "Press 1, then left click to cast";
+    return touch.matches
+      ? "Tap a spell, then tap Attack to cast it"
+      : "Press 1, then left click to cast it";
   }
 
   return touch.matches ? "Tap Jump again in midair" : "Tap Space again in midair";

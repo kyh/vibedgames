@@ -4,7 +4,7 @@ import { at } from "./state.ts";
 import type { CombatEvent, Fighter, Game } from "./state.ts";
 
 const panels = document.querySelectorAll<HTMLElement>(
-  "#spells, #escape, #roster, #radar, #style, #notice, #intel, #threat",
+  "#spells, #vitals, #escape, #roster, #radar, #style, #notice, #intel, #threat",
 );
 
 const bounds: DOMRect[] = [];

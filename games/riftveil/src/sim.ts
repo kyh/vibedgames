@@ -6,7 +6,6 @@ import {
   launch,
   release,
   runZones,
-
 } from "./abilities.ts";
 import {
   altitude,
@@ -19,7 +18,7 @@ import {
   resolveCover,
 } from "./arena.ts";
 import { closest } from "./bots.ts";
-import { emit, interrupt, strike } from "./combat.ts";
+import { boltFor, emit, interrupt, strike, untouchable } from "./combat.ts";
 import { advanceBurn, effectTime, noEffects, recharge } from "./elements.ts";
 import { boltRadius, isSpellSlot, spellsFor } from "./heroes.ts";
 import type { Spell } from "./heroes.ts";
@@ -27,10 +26,12 @@ import { at } from "./state.ts";
 import type { Aura, Fighter, Game, Input, Point, Round, Shot } from "./state.ts";
 
 const spellSlots = [2, 3, 4, 5] as const;
+
 export const inputSlots = [0, 1, ...spellSlots] as const;
 export const upgradeSlots = [0, ...spellSlots] as const;
 const pickDuration = 12;
 export const roundTime = 75;
+
 /** Seconds left when the floor starts to fall away. */
 export const closingTime = 55;
 const walkSpeed = 6.2;
@@ -49,11 +50,11 @@ export const upgradesFor = (a: Fighter) =>
     return { spell, slot, rank: 1 + ranks(a, slot), benefit: benefitFor(spell.kind) };
   });
 
-const start = (roster: Pick<Fighter, "kit" | "up">[]): Round => {
+const start = (roster: Pick<Fighter, "kit" | "up">[]) => {
   const n = roster.length;
   const radius = n === 2 ? 7.5 : 17;
 
-  return {
+  const round: Round = {
     phase: "ready",
     time: 2.5,
     r: arenaRadius,
@@ -107,17 +108,23 @@ const start = (roster: Pick<Fighter, "kit" | "up">[]): Round => {
       };
     }),
   };
+
+  return round;
 };
 
 /** A new match. Seats without a kit play the heroes in turn. */
-export const fresh = (n = 8, kits: readonly number[] = []): Game => ({
-  t: 0,
-  round: 1,
-  score: Array.from({ length: n }, () => 0),
-  id: 0,
-  events: [],
-  ...start(Array.from({ length: n }, (_, i) => ({ kit: kits[i] ?? i % 6, up: [] }))),
-});
+export const fresh = (n = 8, kits: readonly number[] = []) => {
+  const game: Game = {
+    t: 0,
+    round: 1,
+    score: Array.from({ length: n }, () => 0),
+    id: 0,
+    events: [],
+    ...start(Array.from({ length: n }, (_, i) => ({ kit: kits[i] ?? i % 6, up: [] }))),
+  };
+
+  return game;
+};
 
 const face = (a: Fighter, x: number, z: number) => {
   const dx = x - a.x;
@@ -165,7 +172,7 @@ const teleport = (a: Fighter, move: Point, health: readonly number[]) => {
 };
 
 const dodge = (a: Fighter, move: Point, health: readonly number[]) => {
-  const { kind } = spellsFor(a.kit)[1];
+  const [, { kind }] = spellsFor(a.kit);
   const duration = dashTimes.get(kind);
   interrupt(a);
   a.recovery = 0;
@@ -201,7 +208,6 @@ const moveIntent = (u: Input) => {
   return { x: x / l, z: z / l };
 };
 
-/** Leeway for an aim that was rounded on its way to the host. */
 const slack = 0.05;
 
 /** Whether the point a player aims at is within a spell's reach. */
@@ -242,57 +248,68 @@ const wind = (a: Fighter, dt: number) => {
 
 interface Act {
   move: Point;
-  /** The dodge was made, perhaps out of a blow. */
-  dodged?: "dodge" | "escape";
-  jumped?: boolean;
-  /** Slot whose wind-up begins. */
-  begun?: number;
-  /** Slot that takes hold now. */
-  released?: number;
-  ended?: Aura;
+  dodged: "" | "dodge" | "escape";
+  jumped: boolean;
+  begun: number;
+  released: number;
+  ended: Aura;
 }
 
 const evade = (a: Fighter, u: Input, tapped: boolean) => {
+  const [, spell] = spellsFor(a.kit);
+
   if (tapped && a.recovery > 0 && at(a.cd, 1) > 0 && a.escapeCd === 0) {
     a.escapeCd = 7;
 
     return "escape";
   }
 
-  // A teleport held down would flicker. The other dodges repeat.
-  if (u.keys?.[1] === true && at(a.cd, 1) === 0 && (tapped || !teleports(spellsFor(a.kit)[1]))) {
-    a.cd[1] = spellsFor(a.kit)[1].cooldown;
+  if (u.keys?.[1] === true && at(a.cd, 1) === 0 && (tapped || !teleports(spell))) {
+    a.cd[1] = spell.cooldown;
 
     return "dodge";
   }
 
-  return undefined;
+  return "";
+};
+
+const jump = (a: Fighter) => {
+  if (a.air > 0 ? a.doubleJumped : a.jumpCd > 0) {
+    return false;
+  }
+
+  a.doubleJumped = a.air > 0;
+  a.airStart = jumpHeight(a.air);
+  a.air = jumpTime;
+  a.jumpCd = 1.25;
+
+  return true;
 };
 
 const begin = (a: Fighter, u: Input) => {
   const spells = spellsFor(a.kit);
 
-  const slot = [...spellSlots, 0].find((k) => {
-    const spell = at(spells, k);
+  const slot =
+    [...spellSlots, 0].find((k) => {
+      const spell = at(spells, k);
 
-    return (
-      u.keys?.[k] === true && a.cd[k] === 0 && (k === 0 || inReach(spell, a, u.aim ?? a))
-    );
-  });
+      return u.keys?.[k] === true && a.cd[k] === 0 && (k === 0 || inReach(spell, a, u.aim ?? a));
+    }) ?? -1;
 
-  if (slot === undefined) {
-    return undefined;
+  if (slot < 0) {
+    return slot;
   }
 
   const spell: Spell = at(spells, slot);
   a.cd[slot] = spell.cooldown;
 
-  if (slot > 0) {
+  if (isSpellSlot(slot)) {
     const aim = spell.shape === "self" ? undefined : u.aim;
     a.castX = aim?.x ?? a.x;
     a.castZ = aim?.z ?? a.z;
     a.castSlot = slot;
     a.cast = spell.windup;
+    face(a, a.castX, a.castZ);
   }
 
   if (a.aura === "shroud") {
@@ -302,28 +319,61 @@ const begin = (a: Fighter, u: Input) => {
   return slot;
 };
 
-/** One fighter's own step, which a guest also runs ahead of the host. */
-const act = (a: Fighter, u: Input, dt: number, health: readonly number[]): Act => {
+const windUp = (a: Fighter, dt: number) => {
+  const slot = a.castSlot;
+  const spell: Spell = at(spellsFor(a.kit), slot);
+  a.cast = effectTime(a.cast, dt);
+
+  if (spell.shape !== "self" && len(a.castX - a.x, a.castZ - a.z) > 1) {
+    face(a, a.castX, a.castZ);
+  }
+
+  if (a.cast > 0) {
+    return -1;
+  }
+
+  a.castSlot = -1;
+  launch(a, spell, bonusFor(a, slot));
+  a.hold = holdFor(spell.kind) + a.leap;
+
+  return slot;
+};
+
+const fade = (a: Fighter, dt: number) => {
+  const { aura } = a;
+  a.auraT = effectTime(a.auraT, dt);
+
+  if (aura === "" || a.auraT > 0) {
+    return "";
+  }
+
+  a.aura = "";
+  a.auraT = 0;
+
+  return aura;
+};
+
+const still = { x: 0, z: 0 };
+
+const act = (a: Fighter, u: Input, dt: number, health: readonly number[]) => {
   const move = moveIntent(u);
   wind(a, dt);
-  const result: Act = { move };
   const lift = u.jump === true && !a.jumpHeld;
   a.jumpHeld = u.jump === true;
   const tapped = u.keys?.[1] === true && (!a.dashHeld || u.dashTap === true);
   a.dashHeld = u.keys?.[1] === true;
 
-  if (a.aura !== "") {
-    a.auraT = effectTime(a.auraT, dt);
-
-    if (a.auraT <= 0) {
-      result.ended = a.aura;
-      a.aura = "";
-      a.auraT = 0;
-    }
-  }
+  const result: Act = {
+    move,
+    dodged: "",
+    jumped: false,
+    begun: -1,
+    released: -1,
+    ended: fade(a, dt),
+  };
 
   if (a.root > 0) {
-    return { ...result, move: { x: 0, z: 0 } };
+    return { ...result, move: still };
   }
 
   if (a.dash > 0 || a.leap > 0) {
@@ -332,48 +382,15 @@ const act = (a: Fighter, u: Input, dt: number, health: readonly number[]): Act =
 
   result.dodged = evade(a, u, tapped);
 
-  if (result.dodged) {
+  if (result.dodged !== "") {
     dodge(a, move, health);
-
-    return result;
-  }
-
-  if (a.reel > 0) {
-    return { ...result, move: { x: 0, z: 0 } };
-  }
-
-  if (a.castSlot >= 0) {
-    a.cast = effectTime(a.cast, dt);
-
-    if (a.cast === 0) {
-      const slot = a.castSlot;
-      const spell: Spell = at(spellsFor(a.kit), slot);
-      a.castSlot = -1;
-      a.hold = holdFor(spell.kind);
-      launch(a, spell);
-      a.hold += a.leap;
-      result.released = slot;
-    }
-
-    return result;
-  }
-
-  if (a.hold > 0) {
-    return result;
-  }
-
-  if (lift && (a.air > 0 ? !a.doubleJumped : a.jumpCd === 0)) {
-    a.doubleJumped = a.air > 0;
-    a.airStart = jumpHeight(a.air);
-    a.air = jumpTime;
-    a.jumpCd = 1.25;
-    result.jumped = true;
-  }
-
-  result.begun = begin(a, u);
-
-  if (result.begun !== undefined && isSpellSlot(result.begun)) {
-    face(a, a.castX, a.castZ);
+  } else if (a.reel > 0) {
+    result.move = still;
+  } else if (a.castSlot >= 0) {
+    result.released = windUp(a, dt);
+  } else if (a.hold === 0) {
+    result.jumped = lift && jump(a);
+    result.begun = begin(a, u);
   }
 
   return result;
@@ -426,6 +443,7 @@ const moveBody = (a: Fighter, { x, z }: Point, dt: number, health: readonly numb
   a.vz *= 0.923;
 };
 
+/** One fighter's own step, without the blows: a guest runs it ahead of the host. */
 export const predictMotion = (a: Fighter, input: Input, dt: number, health: readonly number[]) => {
   turn(a, input.aim);
   const { move } = act(a, input, dt, health);
@@ -433,25 +451,10 @@ export const predictMotion = (a: Fighter, input: Input, dt: number, health: read
   moveBody(a, move, dt, health);
 };
 
-const boltSpeeds = new Map([
-  ["shard", 30],
-  ["spark", 24],
-  ["gale", 18],
-  ["lance", 34],
-]);
-
-const boltBlows = new Map<string, readonly [number, number]>([
-  ["spark", [6, 7]],
-  ["gale", [10, 23]],
-  ["lance", [14, 11]],
-  ["salvo", [6, 6]],
-  ["shard", [11, 17]],
-]);
-
 const fire = (s: Game, i: number, bonus: number) => {
   const a = at(s.p, i);
-  const { kind } = spellsFor(a.kit)[0];
-  const speed = boltSpeeds.get(kind) ?? 22;
+  const [{ kind }] = spellsFor(a.kit);
+  const { speed } = boltFor(kind);
   emit(s, "fire", a, i, { spell: kind, boltId: s.id + 1 });
 
   for (const angle of kind === "salvo" ? [0, -0.22, 0.22] : [0]) {
@@ -475,22 +478,20 @@ const fire = (s: Game, i: number, bonus: number) => {
   }
 };
 
-const perform = (s: Game, i: number, u: Input, dt: number) => {
+const announce = (s: Game, i: number, from: Point, { dodged, jumped, begun }: Act) => {
   const a = at(s.p, i);
-  const from = { x: a.x, z: a.z };
-  const { move, dodged, jumped, begun, released, ended } = act(a, u, dt, s.coverHp);
   const spells = spellsFor(a.kit);
 
   if (jumped) {
     emit(s, a.doubleJumped ? "doubleJump" : "jump", a, i);
   }
 
-  if (dodged) {
-    const [, spell] = spells;
+  if (dodged === "escape") {
+    emit(s, "escape", from, i);
+  }
 
-    if (dodged === "escape") {
-      emit(s, "escape", from, i);
-    }
+  if (dodged !== "") {
+    const [, spell] = spells;
 
     if (teleports(spell)) {
       emit(s, "blink", from, i, { spell: spell.kind });
@@ -500,30 +501,34 @@ const perform = (s: Game, i: number, u: Input, dt: number) => {
     }
   }
 
-  if (begun === 0) {
+  if (isSpellSlot(begun)) {
+    emit(s, "cast", a, i, { spell: at(spells, begun).kind, tx: a.castX, tz: a.castZ });
+  } else if (begun === 0) {
     fire(s, i, bonusFor(a, 0));
-  } else if (begun !== undefined) {
-    const { kind } = at(spells, begun);
-    emit(s, "cast", a, i, { spell: kind, tx: a.castX, tz: a.castZ });
   }
+};
 
-  if (released !== undefined) {
+const perform = (s: Game, i: number, { released, ended }: Act) => {
+  const a = at(s.p, i);
+
+  if (released >= 0) {
     release(s, i, released, bonusFor(a, released));
   }
 
-  if (ended) {
+  if (ended !== "") {
     endAura(s, i, ended, bonusFor(a, 4));
   }
+};
 
+const smoulder = (s: Game, i: number, dt: number) => {
+  const a = at(s.p, i);
   const owner = a.burnOwner;
   const damage = Math.min(a.h, advanceBurn(a, dt));
 
-  if (damage > 0 && a.ward === 0 && a.dash === 0) {
+  if (damage > 0 && !untouchable(a)) {
     a.h -= damage;
     emit(s, "burn", a, i, { damage, owner });
   }
-
-  return move;
 };
 
 const movePlayer = (s: Game, a: Fighter, move: Point, dt: number) => {
@@ -540,9 +545,9 @@ const ghostly = (a: Fighter) =>
 const separate = (s: Game) => {
   for (const [i, a] of s.p.entries()) {
     for (const b of s.p.slice(0, i)) {
-      const dx = b.x - a.x;
+      const dx = b.x - a.x || 0.001;
       const dz = b.z - a.z;
-      const l = len(dx, dz) || 0.001;
+      const l = len(dx, dz);
 
       if (l < 1.6 && !ghostly(a) && !ghostly(b)) {
         const f = (1.6 - l) / 2 / l;
@@ -575,8 +580,7 @@ const entryFraction = (q: Shot, a: Point, dx: number, dz: number, radius: number
 
 const mirrorRadius = 1.5;
 
-const passes = (a: Fighter) =>
-  a.h <= 0 || a.dash > 0 || a.leap > 0 || a.aura === "shroud" || altitude(a) >= 1.12;
+const passes = (a: Fighter) => untouchable(a) || altitude(a) >= 1.12;
 
 const stopShot = (s: Game, q: Shot, block: number) => {
   const c = at(cover, block);
@@ -635,7 +639,7 @@ const fly = (s: Game, q: Shot, dt: number) => {
       return true;
     }
 
-    const [damage, force] = boltBlows.get(q.kind) ?? [10, 11];
+    const { damage, force } = boltFor(q.kind);
     strike(s, target, {
       owner: q.i,
       spell: q.kind,
@@ -652,7 +656,6 @@ const fly = (s: Game, q: Shot, dt: number) => {
   return q.life > 0;
 };
 
-/** What finished a fighter: the last blow or flame, or the lava beyond the edge. */
 const fell = (s: Game, i: number) => {
   const a = at(s.p, i);
   const last = s.events.findLast((e) => e.i === i && (e.k === "hit" || e.k === "burn"));
@@ -661,7 +664,8 @@ const fell = (s: Game, i: number) => {
   Object.assign(a, noEffects, { castSlot: -1, aura: "", auraT: 0, root: 0, leap: 0, dash: 0 });
 
   if (lava || !last) {
-    emit(s, "ko", a, i, { spell: "lava", owner: last && s.t - last.t < 4 ? last.owner : undefined });
+    const pushed = last !== undefined && s.t - last.t < 4;
+    emit(s, "ko", a, i, { spell: "lava", owner: pushed ? last.owner : undefined });
   } else {
     const { owner, pushX, pushZ, heavy } = last;
     emit(s, "ko", a, i, { spell: last.spell ?? "burn", owner, pushX, pushZ, heavy });
@@ -710,9 +714,30 @@ const fight = (s: Game, inputs: Input[], dt: number) => {
   s.r = Math.max(0.01, arenaRadius - Math.max(0, closingTime - s.time) * 0.3);
   const alive = s.p.map((a) => a.h > 0);
 
+  const acts = s.p.map((a, i) => {
+    if (a.h <= 0) {
+      return null;
+    }
+
+    const from = { x: a.x, z: a.z };
+    const done = act(a, inputs[i] ?? {}, dt, s.coverHp);
+    announce(s, i, from, done);
+
+    return done;
+  });
+
+  for (const [i, done] of acts.entries()) {
+    if (done) {
+      perform(s, i, done);
+    }
+  }
+
   for (const [i, a] of s.p.entries()) {
-    if (a.h > 0) {
-      movePlayer(s, a, perform(s, i, inputs[i] ?? {}, dt), dt);
+    const done = acts[i];
+
+    if (done && a.h > 0) {
+      smoulder(s, i, dt);
+      movePlayer(s, a, done.move, dt);
     }
   }
 
@@ -744,7 +769,35 @@ const choose = (s: Game, inputs: Input[]) => {
   }
 };
 
+const settle = (s: Game, dt: number) => {
+  for (const a of s.p) {
+    if (a.h > 0) {
+      interrupt(a);
+      predictMotion(a, {}, dt, s.coverHp);
+    }
+  }
+
+  s.shots = s.shots.filter((q) => {
+    const end = { x: q.x + q.vx * dt, z: q.z + q.vz * dt };
+    const blocked = obstruction(q, end, s.coverHp, 0.14) >= 0;
+    Object.assign(q, end, { life: q.life - dt });
+
+    return !blocked && q.life > 0;
+  });
+
+  s.zones = s.zones.filter((q) => {
+    q.life -= dt;
+
+    return q.life > 0;
+  });
+};
+
+/** Moves the match on by one tick. Once a round is won, what is still in the air comes to rest. */
 export const step = (s: Game, inputs: Input[], dt = 1 / 60) => {
+  if (s.phase !== "fight" && s.phase !== "ready") {
+    settle(s, dt);
+  }
+
   if (s.phase === "end") {
     return;
   }
