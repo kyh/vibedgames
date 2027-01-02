@@ -85,15 +85,18 @@ export interface Tear {
   color: T.ColorRepresentation;
   life: number;
   delay?: number;
+  /** How strongly its lips are lit. Default 1. */
+  heat?: number;
 }
 
 const tone = new T.Color();
 
 /** A rip in the air: dark inside, ragged pale lips, healed again in `life` seconds. */
-export const tear = (stage: Stage, { at, color, delay = 0, life, long, way, wide }: Tear) => {
+export const tear = (stage: Stage, options: Tear) => {
+  const { at, color, delay = 0, heat = 1, life, long, way, wide } = options;
   const swarm = tears(stage);
   const birth = stage.now + delay;
-  tone.set(color);
+  tone.set(color).multiplyScalar(heat);
   const one = swarm.claim(birth + life);
   swarm.put(one, 0, at.x, at.y, at.z, birth);
   swarm.put(one, 1, long.x, long.y, long.z, wide);
@@ -117,8 +120,8 @@ void main(){
   float rough=.5+texture2D(NOISE,vec2(turn*.35+a0.w,.3)).r;
   // A sheet low over the floor whose front stands up and curls, like the lip of a wave.
   float rise=raise(max(v-.38,0.)/.62,1.9);
-  float r=mix(back,front,min(v*1.25,1.))+rise*rise*.25;
-  vec3 at=vec3(cos(turn)*r,.28+rise*1.75*ends*rough*ramp(0.,.09,age)*(1.-.45*ramp(.15,a2.w-a1.w,age)),sin(turn)*r);
+  float r=mix(back,front,min(v*1.25,1.));
+  vec3 at=vec3(cos(turn)*r,.28+rise*1.15*ends*rough*ramp(0.,.09,age)*(1.-.45*ramp(.15,a2.w-a1.w,age)),sin(turn)*r);
   vAt=vec2(u,v);
   vForm=vec3(own/max(a2.w-a1.w,.01),a1.y*2.*r,fract(a0.w*.37));
   vec4 view=viewMatrix*vec4(a0.xyz+at,1.);
@@ -173,18 +176,20 @@ export interface Wake {
   heading: number;
   arc: number;
   reach: number;
-  /** Seconds the blade took from end to end. */
+  /** Seconds the blade took from end to end, and how long ago it began. */
   sweep: number;
+  since: number;
   color: T.ColorRepresentation;
   life: number;
 }
 
 /** The air behind one huge cut: a low sheet whose front stands up like a wave and blows apart. */
-export const wake = (stage: Stage, { arc, at, color, heading, life, reach, sweep }: Wake) => {
+export const wake = (stage: Stage, options: Wake) => {
+  const { arc, at, color, heading, life, reach, since, sweep } = options;
   const swarm = wakes(stage);
   tone.set(color);
   const one = swarm.claim(stage.now + life);
-  swarm.put(one, 0, at.x, 0, at.z, stage.now);
+  swarm.put(one, 0, at.x, 0, at.z, stage.now - since);
   swarm.put(one, 1, heading, arc, reach, sweep);
   swarm.put(one, 2, tone.r, tone.g, tone.b, life);
 };

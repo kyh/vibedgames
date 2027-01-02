@@ -37,7 +37,8 @@ export interface Shot extends Point {
 
 /**
  * What the picture and the sound react to. `cast` and `release` frame a spell, `fire` a bolt,
- * `strike` a blow to an area, `hit` and `ko` a fighter.
+ * `strike` a blow to an area, `hit` and `ko` a fighter. `fizzle` is a spell broken off by `owner`
+ * before its release.
  */
 export interface CombatEvent extends Point {
   id: number;
@@ -65,6 +66,10 @@ export interface Fighter extends Point, Effects, Aloft {
   kit: number;
   /** Seat a beaten player watches. */
   target: number;
+  /** Seat a bot in this place goes after, or -1. */
+  foe: number;
+  /** No person plays this seat. */
+  bot: boolean;
   h: number;
   vx: number;
   vz: number;
@@ -79,6 +84,11 @@ export interface Fighter extends Point, Effects, Aloft {
   doubleJumped: boolean;
   jumpHeld: boolean;
   jumpCd: number;
+  /** Seconds left in which a press that came too early still counts. */
+  jumpWish: number;
+  dashWish: number;
+  fireWish: number;
+  fireHeld: boolean;
   escapeCd: number;
   recovery: number;
   dashHeld: boolean;

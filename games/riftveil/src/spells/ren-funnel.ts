@@ -5,21 +5,22 @@ import type { Stage } from "../fx/types.ts";
 import { enso } from "./ren-brush.ts";
 import { brush, ink, leafTone, leaves, paper } from "./ren-ink.ts";
 
-const TALL = 5.4;
-const WIDEST = 3.1;
+const TALL = 4.8;
+const WIDEST = 2.3;
+const SEATS = 8;
 const SPIN = 7.4;
 const RISES = 0.42;
 const FALLS = 0.95;
 
-const girth = (y: number) => 0.46 + 0.16 * y + 0.034 * y * y;
+const girth = (y: number) => 0.4 + 0.1 * y + 0.016 * y * y;
 
 const sway = (y: number, t: number, into: T.Vector3) =>
-  into.set(0.1 * y * Math.sin(y * 0.8 - t * 2.3), y, 0.1 * y * Math.cos(y * 0.7 - t * 1.9));
+  into.set(0.085 * y * Math.sin(y * 0.8 - t * 2.3), y, 0.085 * y * Math.cos(y * 0.7 - t * 1.9));
 
 const COLUMN = `
 uniform float age,rise,left_;
-vec2 sway(float y){return .1*y*vec2(sin(y*.8-age*2.3),cos(y*.7-age*1.9));}
-float girth(float y){return .46+.16*y+.034*y*y;}`;
+vec2 sway(float y){return .085*y*vec2(sin(y*.8-age*2.3),cos(y*.7-age*1.9));}
+float girth(float y){return .4+.1*y+.016*y*y;}`;
 
 const VERTEX = `
 varying vec3 vEye,vRay;
@@ -33,6 +34,7 @@ const FRAGMENT = `
 uniform sampler2D noise;
 uniform mat4 modelMatrix,projectionMatrix;
 uniform vec3 dirt,ink,paper,jade,sunlight,sky,sun;
+uniform vec4 seen_[SEATS];
 varying vec3 vEye,vRay;
 ${COLUMN}
 // Read round the axis, so every lump is drawn out into a climbing stroke.
@@ -73,12 +75,21 @@ void main(){
   float stride=min((until-from_)/float(STEPS),.17*30./float(STEPS));
   float t=from_+stride*jitter,seenAt=-1.,clear_=1.;
   vec3 light=vec3(0.),grain,skip;
+  // Whatever of it stands between the eye and a fighter opens up, so that the fighter stays in sight.
+  float veil=1.,behind=-1.;
+  for(int i=0;i<SEATS;i++){
+    vec3 to=seen_[i].xyz-vEye;
+    float deep=dot(to,ray);
+    vec3 miss=(to-ray*deep)*vec3(1.,.62,1.);
+    float open_=mix(1.,ramp(.45,1.05,length(miss)),seen_[i].w);
+    if(open_<1.&&deep>0.)veil=min(veil,open_),behind=max(behind,deep+.5);
+  }
   for(int i=0;i<STEPS*2;i++){
     if(t>until)break;
     vec3 p=vEye+ray*t;
     float outside=length(p.xz-sway(p.y))-(girth(p.y)*1.5+exp(-p.y*2.2)*1.5);
     if(outside>stride){t+=max(stride,outside*.7);continue;}
-    float d=funnel(p,grain);
+    float d=funnel(p,grain)*(t<behind?mix(.07,1.,veil):1.);
     if(d>.005){
       float shade=exp(-funnel(p+sun*.3,skip)*2.1-funnel(p+sun*.85,skip)*1.5);
       float edge=clamp(length(p.xz-sway(p.y))/girth(p.y),0.,1.6),high=p.y/TALL;
@@ -97,10 +108,11 @@ void main(){
     }
     t+=stride;
   }
-  float near_=ramp(.6,3.,length(vEye-vec3(0.,1.5,0.))-1.2);
-  float alpha=(1.-clear_)*mix(.25,1.,near_);
+  // Thin while it is close to the camera, whole from about seven metres on.
+  float near_=mix(.16,1.,ramp(2.6,7.4,length(vEye.xz)));
+  float alpha=(1.-clear_)*near_;
   if(alpha<.004)discard;
-  light*=mix(.25,1.,near_);
+  light*=near_;
   if(seenAt<0.)seenAt=mix(from_,until,.5);
   vec4 spot=projectionMatrix*viewMatrix*modelMatrix*vec4(vEye+ray*seenAt,1.);
   gl_FragDepth=clamp(spot.z/spot.w*.5+.5,0.,1.);
@@ -240,6 +252,14 @@ const spot = new T.Vector3();
 const along = new T.Vector3();
 const up = new T.Vector3(0, 1, 0);
 
+const seated = (stage: Stage, seat: number) => {
+  try {
+    return stage.body(seat);
+  } catch {
+    return null;
+  }
+};
+
 const make = (stage: Stage) => {
   const own = {
     age: { value: 0 },
@@ -249,10 +269,18 @@ const make = (stage: Stage) => {
     left_: { value: 1 },
     paper: { value: new T.Color("#e9dfc6") },
     rise: { value: 0 },
+    seen_: { value: Array.from({ length: SEATS }, () => new T.Vector4()) },
   };
 
   const uniforms = { ...stage.uniforms, ...own };
-  const defines = { STEPS: stage.low ? 14 : 26, TALL: TALL.toFixed(2), WIDEST: WIDEST.toFixed(2) };
+
+  const defines = {
+    SEATS,
+    STEPS: stage.low ? 14 : 26,
+    TALL: TALL.toFixed(2),
+    WIDEST: WIDEST.toFixed(2),
+  };
+
   const object = new T.Group();
 
   const column = new T.Mesh(
@@ -270,7 +298,7 @@ const make = (stage: Stage) => {
   floor.position.y = 0.03;
   floor.renderOrder = 1;
 
-  const stones = carry(stage.low ? 12 : 30, (share) => 0.035 + (1 - share) ** 3 * 0.2, 2.6);
+  const stones = carry(stage.low ? 12 : 30, (share) => 0.03 + (1 - share) ** 3 * 0.13, 1.9);
   const litter = carry(stage.low ? 12 : 34, () => 0.15 + Math.random() * 0.17, 3.6);
 
   const rocks = new T.InstancedMesh(
@@ -322,19 +350,34 @@ const make = (stage: Stage) => {
     mesh.instanceMatrix.needsUpdate = true;
   };
 
+  const look = () => {
+    for (const [i, seat] of own.seen_.value.entries()) {
+      const body = seated(stage, i);
+
+      if (body?.alive !== true) {
+        seat.w = 0;
+        continue;
+      }
+
+      body.chest(spot).sub(object.position);
+      seat.set(spot.x, spot.y - 0.3, spot.z, 1);
+    }
+  };
+
   const shed = () => {
     beat += 1;
     const angle = Math.random() * Math.PI * 2;
     spot.set(Math.cos(angle) * 0.9, 0.12, Math.sin(angle) * 0.9).add(object.position);
-    along.set(-Math.sin(angle), 0.22, Math.cos(angle)).normalize();
+    along.set(-Math.sin(angle), 0.06, Math.cos(angle)).normalize();
 
     dust(stage, {
       at: spot,
       count: 1,
       density: 0.34,
-      life: [0.6, 1.2],
-      size: [0.5, 1],
-      speed: [3, 5.5],
+      life: [0.4, 0.8],
+      rise: 0,
+      size: [0.28, 0.5],
+      speed: [2, 3.6],
       spread: 0.3,
       way: along,
     });
@@ -364,7 +407,7 @@ const make = (stage: Stage) => {
         flat: true,
         from: angle,
         life: 3.4,
-        radius: 0.9 + Math.random() * 1.1,
+        radius: 0.8 + Math.random() * 0.8,
         solid: 0.85,
         sweep: 3.6 + Math.random() * 2,
         width: 0.11 + Math.random() * 0.1,
@@ -436,6 +479,7 @@ const make = (stage: Stage) => {
         shed();
       }
 
+      look();
       whirl(rocks, stones, 6);
       whirl(foliage, litter, 1.6);
 

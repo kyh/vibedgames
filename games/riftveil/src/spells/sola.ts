@@ -7,7 +7,6 @@ import {
   flare,
   flash,
   limb,
-  orb,
   rush,
   shards,
   sparks,
@@ -16,8 +15,10 @@ import {
   trail,
 } from "../fx/index.ts";
 import type { Body, Hit, SpellFx, Stage } from "../fx/types.ts";
+import { dissolve, silhouette, spatter, warmBody } from "./sola-body.ts";
 import { pool, tongue } from "./sola-glass.ts";
 import { converge, daylight, loop, shaft, star, warmLight } from "./sola-light.ts";
+import { disc, lance, warmRay } from "./sola-ray.ts";
 
 const gold = "#ffc24a";
 const pale = "#ffe3a6";
@@ -65,12 +66,16 @@ const gather = (stage: Stage, into: T.Vector3, count: number, reach: number, ove
   }
 };
 
-const scald = (stage: Stage, { at, force, victim, way }: Hit) => {
+const scald = (stage: Stage, { at, force, victim, way }: Hit, glows = true) => {
   const own = victim.index === stage.local;
   const far = own ? 0.6 : T.MathUtils.clamp(at.distanceTo(stage.camera.position) / 8, 0.9, 1.7);
   spot.copy(at).addScaledVector(way, -0.15);
   lifted.copy(way).setY(0.35).normalize();
-  touch(stage, victim, gold, 0.35 + 0.6 * force, 0.16 + 0.2 * force);
+
+  if (glows) {
+    touch(stage, victim, gold, 0.35 + 0.6 * force, 0.16 + 0.2 * force);
+  }
+
   flash(stage, { at: spot, color: gold, life: 0.1, size: (0.45 + 1.1 * force) * far, way });
   flare(stage, { at: spot, color: gold, distance: 6, intensity: 8 + 22 * force, life: 0.25 });
 
@@ -136,7 +141,7 @@ const splash = (
 ) => {
   const wide = tall * between(0.17, 0.3);
   tongue(stage, { at, cool: between(0.3, 0.5), lean, tall, wide, ...bend, ...time });
-  middle.copy(at).setY(tall * 0.45);
+  middle.copy(at).setY(Math.min(0.2, tall * 0.45));
 
   shards(stage, {
     at: middle,
@@ -145,9 +150,9 @@ const splash = (
     delay: time.delay + time.hold - 0.02,
     heat: 0.12,
     life: [0.7, 1.3],
-    radius: tall * 0.28,
-    size: [0.02, 0.03 + tall * 0.035],
-    speed: [0.5, 2],
+    radius: Math.min(0.3, tall * 0.28),
+    size: [0.02, 0.03 + Math.min(1, tall) * 0.03],
+    speed: [0.4, 1.4],
     spread: 1.6,
   });
 };
@@ -157,6 +162,8 @@ const warm = (stage: Stage) => {
   pool(stage, { at, life: 0.01, radius: 0.01 });
   tongue(stage, { at, curl: 0, hold: 0.01, lean: 0, tall: 0.01, tilt: 0, wide: 0.01 });
   warmLight(stage);
+  warmBody(stage);
+  warmRay(stage);
 };
 
 const spark: SpellFx = {
@@ -176,121 +183,83 @@ const spark: SpellFx = {
     });
   },
   bolt: (stage) => {
-    const bead = orb(stage, { color: gold, light: 6, size: 0.19, tail: 1.6 });
-    const tail = trail(stage, { color: gold, hot: 0.9, life: 0.17, solid: 0.7, width: 0.11 });
+    const sun = disc(stage, { color: gold, light: 7, size: 0.56 });
+    const heat = trail(stage, { color: gold, hot: 1, life: 0.2, solid: 0.75, width: 0.15 });
+
+    const twine = (stage.low ? [] : [0, Math.PI]).map((turn) => ({
+      turn,
+      wisp: trail(stage, { color: honey, hot: 0.55, life: 0.26, solid: 0.85, width: 0.055 }),
+    }));
+
     const last = new T.Vector3();
-    let since = 0;
+    const across = new T.Vector3();
 
     return {
       end: (at) => {
-        bead.end();
-        tail.end();
-        const place = at ?? last;
+        sun.end();
+        heat.end();
 
-        shards(stage, {
-          at: place,
-          color: "#ffcf70",
-          count: at ? 5 : 2,
-          heat: 0.9,
-          life: [0.35, 0.7],
-          long: [1, 1.8],
-          size: [0.012, 0.03],
-          speed: [1.5, 4],
-          spread: 1.6,
-        });
+        for (const { wisp } of twine) {
+          wisp.end();
+        }
+
+        if (!at) {
+          const fade = { color: pale, cold: honey, count: 8, life: [0.2, 0.5] as const };
+          embers(stage, { ...fade, at: last, speed: [0.4, 1.6] });
+        }
       },
-      update: (at, way, _, dt) => {
+      update: (at, way, age) => {
         last.copy(at);
-        bead.move(at, way);
-        tail.push(at);
-        since += dt;
+        sun.move(at);
+        heat.push(at);
+        across.set(-way.z, 0, way.x);
 
-        if (since > 0.07) {
-          since = 0;
-          flash(stage, { at, color: gold, life: 0.07, size: 0.55, way: up });
-          embers(stage, { at, color: pale, cold: honey, count: 1, life: [0.25, 0.5], speed: 0.4 });
+        for (const { turn, wisp } of twine) {
+          const angle = turn + age * 24;
+          spot.copy(at).addScaledVector(across, Math.cos(angle) * 0.24);
+          spot.y += Math.sin(angle) * 0.24;
+          wisp.push(spot);
         }
       },
     };
   },
   hit: (stage, { at, victim, way }) => {
-    touch(stage, victim, gold, 0.35, 0.12);
-    flash(stage, { at, color: gold, life: 0.08, size: 0.6, way });
+    const own = victim.index === stage.local;
+    touch(stage, victim, gold, 0.5, 0.3);
+    flash(stage, { at, color: gold, life: 0.08, size: own ? 0.5 : 1.1, way });
+    const far = own ? 0.6 : T.MathUtils.clamp(at.distanceTo(stage.camera.position) / 8, 0.9, 1.7);
+    const sun = disc(stage, { color: gold, light: 0, size: 0.4 * far, veil: own ? 0.5 : 1 });
+    sun.move(spot.copy(at).addScaledVector(way, -0.35));
+    sun.burst();
+    spatter(stage, at, way, { count: stage.low || own ? 14 : 30, size: 0.1 * far });
+    lifted.copy(way).setY(0.3).normalize();
+
     sparks(stage, {
       at,
       color: pale,
       cold: honey,
-      count: 11,
-      life: [0.15, 0.4],
-      size: [0.008, 0.016],
-      speed: [2, 8],
-      spread: 0.9,
-      way,
+      count: 18,
+      life: [0.25, 0.6],
+      size: [0.014, 0.032],
+      speed: [3, 9],
+      spread: 0.5,
+      way: lifted,
     });
   },
   warm,
 };
 
-const glideReach = 3.6;
-
 const glide: SpellFx = {
   release: (stage, { body, from: start, way }) => {
-    side.set(-way.z, 0, way.x);
-
-    for (const foot of [-1, 1]) {
-      spot.copy(start).addScaledVector(side, foot * 0.17);
-
-      pool(stage, {
-        at: spot,
-        cool: 0.5,
-        delay: foot > 0 ? 0.03 : 0,
-        length: glideReach - (foot > 0 ? 0 : 0.7),
-        life: 1.2,
-        point: 1,
-        radius: 0.15,
-        spread: 0.13,
-        way,
-      });
-    }
-
-    to.copy(start).addScaledVector(way, 0.5).setY(0.05);
-    from.copy(to).addScaledVector(stage.sun, 7);
-    beam(stage, { color: gold, from, life: 0.36, run: 0.03, solid: 0.55, to, width: 0.24 });
-
-    sparks(stage, {
-      at: to,
-      color: pale,
-      cold: honey,
-      count: 12,
-      life: [0.25, 0.6],
-      size: [0.008, 0.018],
-      speed: [2, 5],
-      spread: 0.7,
-      way,
-    });
-
-    limb(stage, body, "left", 0.22, { color: pale, hot: 0.5, life: 0.26, width: 0.07 });
-    limb(stage, body, "right", 0.22, { color: pale, hot: 0.5, life: 0.26, width: 0.07 });
-    spot.copy(start).setY(1);
-
-    rush(stage, {
-      at: spot,
-      color: pale,
-      count: 9,
-      heat: 1.3,
-      length: [2, glideReach],
-      life: [0.25, 0.45],
-      over: 0.08,
-      radius: 0.5,
-      way,
-      width: [0.01, 0.035],
-    });
+    dissolve(stage, body, way, gold);
+    spot.copy(start).setY(0.9);
+    flare(stage, { at: spot, color: gold, distance: 6, intensity: 14, life: 0.22 });
 
     embers(stage, {
       at: spot,
       color: pale,
       cold: honey,
-      count: 14,
+      count: 12,
       life: [0.6, 1.3],
       radius: 0.5,
       speed: [0.3, 1.4],
@@ -316,11 +285,9 @@ const sunlance: SpellFx = {
     const heading = Math.atan2(way.z, way.x);
     from.copy(start).addScaledVector(way, 0.7).setY(1.25);
     to.copy(start).addScaledVector(way, length).setY(0.75);
-    beam(stage, { color: gold, from, life: 0.5, run: 0.04, to, width: 0.52 });
-    flash(stage, { at: from, color: gold, life: 0.12, size: 1.5, way });
-    from.setY(0.3);
-    to.setY(0.3);
-    beam(stage, { color: gold, from, life: 0.26, run: 0.07, solid: 0.7, to, width: 0.6 });
+    lance(stage, { color: gold, from, life: 0.38, to, wide: radius * 1.05 });
+    const mouth = disc(stage, { color: gold, light: 0, size: 1.35, veil: 0.85 });
+    mouth.move(from);
     spot.copy(start).addScaledVector(way, 0.5);
 
     pool(stage, {
@@ -333,7 +300,7 @@ const sunlance: SpellFx = {
       way,
     });
 
-    const steps = Math.ceil(length * (stage.low ? 0.9 : 1.7));
+    const steps = Math.ceil(length * (stage.low ? 0.6 : 1));
 
     for (let i = 0; i < steps; i += 1) {
       const along = ((i + Math.random()) / steps) * (length - 1.2) + 1;
@@ -342,7 +309,7 @@ const sunlance: SpellFx = {
         .copy(start)
         .addScaledVector(way, along)
         .addScaledVector(side, hand * radius * between(0.35, 0.62));
-      const tall = between(0.35, 0.85) * (Math.random() < 0.3 ? 1.6 : 1);
+      const tall = between(0.3, 0.75);
       const lean = heading + hand * between(0.5, 1.2);
       const bend = { curl: between(0.5, 1.2), tilt: between(0.1, 0.5) };
       const delay = (along / length) * 0.09 + Math.random() * 0.05;
@@ -370,7 +337,7 @@ const sunlance: SpellFx = {
         color: powder,
         count: 1,
         delay: 0.08 + (along / length) * 0.07,
-        density: 0.3,
+        density: 0.14,
         inner: gold,
         life: [0.8, 1.5],
         radius: 0.5,
@@ -395,15 +362,22 @@ const sunlance: SpellFx = {
 
     return {
       end: () => {
+        mouth.end();
         flare(stage, { at: shine.position, color: gold, distance: 10, intensity: 20, life: 0.3 });
       },
       update: ({ duration, life }) => {
+        if (duration - life > 0.16) {
+          mouth.end();
+        }
+
         shine.intensity = 20 + 40 * Math.max(0, life / duration);
         stage.shine(shine);
       },
     };
   },
-  hit: scald,
+  hit: (stage, hit) => {
+    scald(stage, hit);
+  },
   warm,
 };
 
@@ -417,7 +391,7 @@ const corona: SpellFx = {
   },
   release: (stage, { body, from: start }) => {
     body.chest(middle);
-    const many = stage.low ? 7 : 11;
+    const many = stage.low ? 9 : 12;
     const begin = Math.random() * 6.28;
     flash(stage, { at: middle, color: gold, life: 0.1, size: 1.5 });
     flare(stage, { at: middle, color: gold, distance: 12, intensity: 42, life: 0.4 });
@@ -428,7 +402,7 @@ const corona: SpellFx = {
     for (let i = 0; i < many; i += 1) {
       const turn = begin + ((i + between(-0.25, 0.25)) / many) * Math.PI * 2;
       const great = i % 3 === 0;
-      const far = coronaReach * (great ? between(0.9, 1) : between(0.5, 0.88));
+      const far = coronaReach * between(0.96, 1);
       side.set(Math.cos(turn), 0, Math.sin(turn));
       to.copy(start).addScaledVector(side, far).setY(0.05);
       const close = to.distanceTo(stage.camera.position) < 5.5 ? 0.45 : 1;
@@ -453,7 +427,7 @@ const corona: SpellFx = {
         length: far - 0.5,
         life: between(3, 4),
         point: 1,
-        radius: great ? 0.44 : 0.28,
+        radius: great ? 0.56 : 0.4,
         spread: lash,
         way: side,
       });
@@ -508,7 +482,9 @@ const corona: SpellFx = {
     stage.shock(middle, 0.8);
     stage.shake(start, 0.45);
   },
-  hit: scald,
+  hit: (stage, hit) => {
+    scald(stage, hit);
+  },
   warm,
 };
 
@@ -550,6 +526,23 @@ const mend = (stage: Stage, sun: T.Vector3, body: Body) => {
   });
 };
 
+const whip = (stage: Stage, sun: T.Vector3) => {
+  for (let i = 0; i < 3; i += 1) {
+    const turn = Math.random() * 6.28;
+    const far = between(0.7, 1.2);
+    side.set(Math.cos(turn), 0, Math.sin(turn));
+    from
+      .copy(sun).addScaledVector(side, 0.35);
+    over.copy(from).addScaledVector(side, far * 0.5);
+    over.y += far * 0.9;
+    past.copy(from).addScaledVector(side, far);
+    past.y += between(-0.1, 0.5);
+    to.copy(from).addScaledVector(side, far * 0.45);
+    to.y -= 0.55;
+    loop(stage, { color: gold, from, lash: 0.16, life: 0.5, over, past, to, width: 0.13 });
+  }
+};
+
 const daybreak: SpellFx = {
   windup: (stage, { aim, body, spell }) => {
     limb(stage, body, "right", spell.windup + 0.25, { color: pale, hot: 0.7, life: 0.25 });
@@ -562,6 +555,7 @@ const daybreak: SpellFx = {
     const at = new T.Vector3(zone.x, 0.2, zone.z);
     const ball = star(stage, gold, 0.68);
     const day = daylight(stage, floor, gold, zone.radius);
+    const begin = Math.random() * 6.28;
     let beats = 0;
     let since = 0;
     pool(stage, { at: floor, cool: 2.2, life: 6, radius: 0.95, spread: 2.6 });
@@ -589,14 +583,17 @@ const daybreak: SpellFx = {
         const age = duration - life;
         const risen = 1 - (1 - Math.min(1, age / 0.55)) ** 3;
         at.y = 0.2 + (dawnHeight - 0.2) * risen + Math.sin(age * 2.1) * 0.05 * risen;
+        at.x = zone.x + Math.cos(begin + age * 2.4) * 0.45 * risen;
+        at.z = zone.z + Math.sin(begin + age * 2.4) * 0.45 * risen;
         ball.move(at);
-        day.high(1.9 + 0.7 * risen);
+        day.lamp(at.x - zone.x, 1.9 + 0.28 * risen, at.z - zone.z);
         const beat = Math.floor((age + 0.015) / 0.5);
 
         if (beat > beats) {
           beats = beat;
           ball.beat();
           day.beat();
+          whip(stage, at);
         }
 
         since += dt;
@@ -642,23 +639,6 @@ const daybreak: SpellFx = {
     if (body.alive && spot.distanceTo(at) < radius + 0.45) {
       past.copy(from);
       mend(stage, past, body);
-    }
-
-    for (let i = 0; i < 3; i += 1) {
-      const turn = Math.random() * 6.28;
-      const far = between(0.7, 1.2);
-      side.set(Math.cos(turn), 0, Math.sin(turn));
-      from
-        .copy(at)
-        .setY(dawnHeight + 0.1)
-        .addScaledVector(side, 0.35);
-      over.copy(from).addScaledVector(side, far * 0.5);
-      over.y += far * 0.9;
-      past.copy(from).addScaledVector(side, far);
-      past.y += between(-0.1, 0.5);
-      to.copy(from).addScaledVector(side, far * 0.45);
-      to.y -= 0.55;
-      loop(stage, { color: gold, from, lash: 0.16, life: 0.5, over, past, to, width: 0.13 });
     }
   },
   hit: (stage, { at, victim, way }) => {
@@ -738,11 +718,17 @@ const zenith: SpellFx = {
     };
   },
   strike: (stage, { at, radius }) => {
-    shaft(stage, at, gold, radius * 0.97, 0.85);
+    const within =
+      stage.local >= 0 && stage.body(stage.local).foot(spot).distanceTo(at) < radius + 1;
+
+    shaft(stage, at, gold, radius * 0.97, 0.85, within ? 0.45 : 1);
     pool(stage, { at, cool: 0.95, life: 4.6, radius, spread: 0.16 });
     spot.copy(at).setY(0.5);
-    flare(stage, { at: spot, color: gold, distance: 17, intensity: 110, life: 0.7 });
-    flash(stage, { at: spot, color: gold, life: 0.14, size: 2.6 });
+    flare(stage, { at: spot, color: gold, distance: 17, intensity: within ? 45 : 110, life: 0.7 });
+
+    if (!within) {
+      flash(stage, { at: spot, color: gold, life: 0.14, size: 2.6 });
+    }
 
     for (const ring of [
       { from: 0.66, many: 20, tall: 2.3, to: 0.84 },
@@ -801,10 +787,13 @@ const zenith: SpellFx = {
       speed: [0.6, 3],
     });
 
-    stage.shock(spot, 1);
+    stage.shock(spot, within ? 0.4 : 1);
     stage.shake(at, 0.85);
   },
-  hit: scald,
+  hit: (stage, hit) => {
+    scald(stage, hit, false);
+    silhouette(stage, hit.victim);
+  },
   warm,
 };
 

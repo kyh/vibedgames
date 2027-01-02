@@ -6,16 +6,7 @@ import { grain, shelving, toStep, width } from "../src/motion/library.ts";
 import { joints, parents, perJoint } from "../src/motion/skeleton.ts";
 import type { Joint } from "../src/motion/skeleton.ts";
 
-const wanted = new Set([
-  "run",
-  "sprint",
-  "run_lean",
-  "run_heavy",
-  "walk",
-  "death",
-  "death_back",
-  "death_thrown",
-]);
+const wanted = new Set(["run", "sprint", "run_lean", "run_heavy", "walk"]);
 
 const missingFrames = new Map([["run_lean", 3]]);
 

@@ -19,7 +19,7 @@ varying vec3 vFinish;
 `;
 
 const surface = `
-  clearView(vWorld);
+  diffuseColor.a=clearView(vWorld);
   vec4 near=texture2D(quarry,vGrain/3.);
   vec4 wide=texture2D(quarry,vGrain/13.+.3);
   vec2 slope=(near.xy-.5)*.42+(wide.xy-.5)*.12;
@@ -89,6 +89,7 @@ const settle = `
 /** One material for every stone, all its brass and the light in the inlays. */
 export const stoneMaterial = (light: Air, grain: T.Texture) => {
   const material = new T.MeshStandardMaterial({
+    alphaToCoverage: true,
     vertexColors: true,
     roughness: 1,
     metalness: 1,

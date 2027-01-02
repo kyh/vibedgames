@@ -1,8 +1,8 @@
-import { heroFor } from "./heroes.ts";
+import { callsign } from "./callsign.ts";
 import type { Spell } from "./heroes.ts";
 import { icon } from "./icons.ts";
 import { controlsList } from "./keys.ts";
-import { painting } from "./portrait.ts";
+import { face, painting } from "./portrait.ts";
 import { at } from "./state.ts";
 import type { Game } from "./state.ts";
 
@@ -26,9 +26,9 @@ export const finalStandings = (
   const order = [...p.keys()].toSorted((a, b) => at(score, b) - at(score, a));
 
   const rows = order.map((seat) => {
-    const { name } = heroFor(at(p, seat).kit);
+    const own = seat === me;
 
-    return `<li${seat === me ? ' class="own"' : ""} style="--seat:${at(colors, seat)}"><b>${seat === me ? "You" : `Fighter ${seat + 1}`}</b><span>${name}</span><small>${pips(at(score, seat))}</small></li>`;
+    return `<li${own ? ' class="own"' : ""} style="--seat:${at(colors, seat)}">${face(at(p, seat).kit)}<b>${callsign(p, seat)}</b><span>${own ? "You" : ""}</span><small>${pips(at(score, seat))}</small></li>`;
   });
 
   return `<div class="final"><div class="winner"><div style="${painting(at(p, win).kit)}"></div></div><ol>${rows.join("")}</ol></div>`;
@@ -40,6 +40,6 @@ interface Upgrade {
   benefit: string;
 }
 
-/** What is inside one of the five upgrade cards. The number on it picks it. */
+/** What is inside one of the five upgrade cards. It is picked by the key that uses the spell in a fight. */
 export const upgradeCard = ({ spell, rank, benefit }: Upgrade, i: number) =>
-  `<i style="--wash:${hex(spell.color)}">${icon(spell.kind)}</i><kbd class="cap"><span>${i + 1}</span></kbd><b>${spell.name}</b><span>${benefit}</span><small>Rank ${rank} → ${rank + 1}</small>`;
+  `<i style="--wash:${hex(spell.color)}">${icon(spell.kind)}</i><kbd class="cap"><span>${i === 0 ? "F" : i}</span></kbd><b>${spell.name}</b><span>${benefit}</span><small>Rank ${rank} → ${rank + 1}</small>`;

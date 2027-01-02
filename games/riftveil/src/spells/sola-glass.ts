@@ -60,7 +60,7 @@ const POOL_PAINT = `
     float u=vAt.x/long_;
     float side=soft_(vec2(vAt.x*.19+seed,.27+.31*step(0.,vAt.y)+seed*3.));
     float fine=soft_(vec2(vAt.x*.7+seed,.61+.23*step(0.,vAt.y)));
-    float half_=wide*mix(1.,raise(max(1.-u,0.),.8)*ramp(-.12,.1,u),vForm.y)*clamp(.3+.62*side+.22*fine,.2,.96);
+    float half_=wide*mix(1.,raise(max(1.-u,0.),.4)*ramp(-.12,.22,u),vForm.y)*clamp(.3+.62*side+.22*fine,.2,.96);
     half_*=min(1.,.25+t*7.);
     float off=vAt.y-(soft_(vec2(vAt.x*.13+seed,.9))-.5)*wide*.3;
     float front=run*long_-vAt.x,near_=min(vAt.x,front);
@@ -109,6 +109,8 @@ const POOL_PAINT = `
   vec2 rimWorld=vec2(rim.x*vForm.z-rim.y*vForm.w,rim.x*vForm.w+rim.y*vForm.z);
   // Sunlight gathers in the brim on its far side, as in any lens.
   light+=vTone.rgb*sunlight*exp(-raise((inside-.07)/.035,2.))*max(dot(rimWorld,-to),0.)*.32;
+  // The brim keeps its heat long after the middle has set.
+  light+=vTone.rgb*vec3(1.,.78,.4)*exp(-raise((inside-.045)/.04,2.))*(.2+.95*exp(-cool*.55))*(1.-craze*.5);
   light+=vec3(.9,.7,.42)*craze*.16;
   float glass=step(0.,inside)*there;
   float cover=max(glass*mix(.95,.66,thin),singe*.5*there);
@@ -201,13 +203,15 @@ vec3 place(){
   float t=now-a0.w,seed=a2.z,u=position.y/float(RINGS),turn=position.x/float(SIDES)*6.28318;
   float up=t<0.?0.:(1.-exp(-t*13.))*(1.+.16*exp(-t*7.)*sin(t*26.));
   float gone=clamp((t-a2.y)/.14,0.,1.);
-  float tall=a1.x*up,curl=a1.w*(.35+.65*up)+.03,a=a1.z,b=a+curl*u;
+  // It was thrown, not grown: within half a second it slumps to below the knee.
+  float sunk=ramp(.16,.52,t),low_=min(1.,.36/max(a1.x,.01));
+  float tall=a1.x*up*mix(1.,low_,sunk),curl=a1.w*(.35+.65*up)*(1.+.5*sunk)+.03,a=a1.z,b=a+curl*u;
   vec2 spine=tall*vec2(cos(a)-cos(b),sin(b)-sin(a))/curl;
   vec2 face=vec2(cos(b),-sin(b));
   // Thrown glass: a broad skirt, a thin neck and a drop that did not quite let go.
   float drop=exp(-raise((u-.9)/.07,2.));
   float wide=a1.y*(mix(1.,.12,ramp(0.,.74,u))+.55*exp(-u*13.)+(.14+.2*rnd(seed,3.))*drop);
-  wide*=sqrt(max(1.-raise(u,16.),0.))*(1.-gone*.8);
+  wide*=sqrt(max(1.-raise(u,16.),0.))*(1.-gone*.8)*mix(1.,max(.45,low_),sunk);
   float flat_=mix(.34,1.,ramp(.35,.82,u));
   float cup=cos(turn)*cos(turn)*.6*(1.-u)*a1.y;
   float sway=(sin(u*4.+seed*9.)-sin(seed*9.))*.16*a1.y*3.*u;

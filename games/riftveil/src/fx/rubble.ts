@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Burst } from "./aim.ts";
 import { scatter, throwAlong } from "./aim.ts";
+import { CLEAR } from "./clear.ts";
 import type { Range } from "./noise.ts";
 import { pick } from "./noise.ts";
 import { solid, STONE } from "./solid.ts";
@@ -10,6 +11,7 @@ import type { Stage } from "./types.ts";
 
 const FLIGHT = `
 uniform float now;
+${CLEAR}
 attribute vec4 a0,a1,a2,a3; // origin birth | velocity life | size long seed gravity | color glow
 varying vec3 vBit;
 varying vec4 vTone;
@@ -32,6 +34,7 @@ vec3 flight(vec3 at,float rest){
   float sink=ramp(a1.w-.55,a1.w,t);
   at=turned(at,axis,spin)*(1.-sink*.6);
   vec3 to=vec3(a0.x+a1.x*across,rest+max(moving?y+up*left_-.5*g*left_*left_:0.,0.)-sink*rest*3.,a0.z+a1.z*across);
+  at*=mix(.1,1.,clearOf(to,a2.x));
   vUp=at.y+to.y;
   vTone=a3;
   return now<a0.w||t>=a1.w?vec3(a0.x,-9.,a0.z):to+at;
@@ -128,7 +131,12 @@ const chunks = (stage: Stage) =>
     ...solid({
       head: CHUNK_HEAD,
       paint: CHUNK_PAINT,
-      uniforms: { noise: uniforms.noise, now: uniforms.now },
+      uniforms: {
+        eye: uniforms.eye,
+        noise: uniforms.noise,
+        now: uniforms.now,
+        watched: uniforms.watched,
+      },
       vertex: CHUNK,
     }),
     capacity: low ? 140 : 420,
@@ -146,11 +154,13 @@ const splinters = (stage: Stage) =>
       paint: SHARD_PAINT,
       roughness: 0.2,
       uniforms: {
+        eye: uniforms.eye,
         noise: uniforms.noise,
         now: uniforms.now,
         sky: uniforms.sky,
         sun: uniforms.sun,
         sunlight: uniforms.sunlight,
+        watched: uniforms.watched,
       },
       vertex: SHARD,
     }),
@@ -168,10 +178,12 @@ export interface RubbleOptions extends Burst {
   long?: Range;
   /** Stones: veins that still glow. Shards: light of their own. Default 0. */
   heat?: number;
-  /** Default 14, which falls fast enough to look heavy. */
+  /** Left out: 14, or more for what would still fly above the knee after half a second. */
   gravity?: number;
 }
 
+const KNEE = 0.4;
+const DOWN = 0.55;
 const from = new T.Vector3();
 const way = new T.Vector3();
 const tone = new T.Color();
@@ -193,10 +205,12 @@ const hurl = (stage: Stage, kind: typeof chunks, options: RubbleOptions, long: R
     from.copy(scatter()).multiplyScalar(radius).add(at);
     throwAlong(way, options.way, spread).multiplyScalar(pick(options.speed));
     const one = swarm.claim(birth + lasts);
+    const falls = (from.y - KNEE + way.y * DOWN) / (DOWN ** 2 / 2);
+    const gravity = options.gravity ?? Math.max(14, falls);
     const shade = 0.8 + Math.random() * 0.4;
     swarm.put(one, 0, from.x, Math.max(from.y, 0.02), from.z, birth);
     swarm.put(one, 1, way.x, way.y, way.z, lasts);
-    swarm.put(one, 2, pick(options.size), pick(long), Math.random(), options.gravity ?? 14);
+    swarm.put(one, 2, pick(options.size), pick(long), Math.random(), gravity);
     swarm.put(one, 3, tone.r * shade, tone.g * shade, tone.b * shade, heat);
   }
 };

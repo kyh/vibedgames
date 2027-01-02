@@ -35,7 +35,6 @@ export const createStage = (options: StageOptions) => {
   const kept = new Map<string, Kept[]>();
   const shared = new Map<string, Shared>();
   const lamps = createLamps(low ? 1 : 3);
-  const chest = new T.Vector3();
   const sway = new T.Euler();
   const turn = new T.Quaternion();
   const sun = options.sun.clone().normalize();
@@ -111,12 +110,14 @@ export const createStage = (options: StageOptions) => {
       finish?.wound(power);
     },
     uniforms: {
+      eye: { value: new T.Vector3() },
       ground,
       noise: { value: noiseTexture() },
       now: { value: 0 },
       sky: { value: sky },
       sun: { value: sun },
       sunlight: { value: sunlight },
+      watched: { value: new T.Vector3() },
     },
   };
 
@@ -172,8 +173,12 @@ export const createStage = (options: StageOptions) => {
       finish?.advance(dt);
       rock(dt);
 
-      if (finish && stage.local >= 0) {
-        finish.follow(body(stage.local).chest(chest));
+      const { eye, watched } = stage.uniforms;
+      eye.value.copy(camera.position);
+      watched.value.copy(camera.position);
+
+      if (stage.local >= 0) {
+        finish?.follow(body(stage.local).chest(watched.value));
       }
     },
     clear: () => {
@@ -194,34 +199,25 @@ export const createStage = (options: StageOptions) => {
     warm: async (renderer: T.WebGLRenderer) => {
       const target = finish?.target ?? null;
       const bound = renderer.getRenderTarget();
-      const hidden: T.Object3D[] = [];
+      const shown: { part: T.Object3D; visible: boolean; frustumCulled: boolean }[] = [];
       renderer.setRenderTarget(target);
       const ready = renderer.compileAsync(scene, camera);
       renderer.setRenderTarget(bound);
       await ready;
 
-      const reveal = (object: T.Object3D) => {
-        object.traverse((part) => {
-          if (!part.visible) {
-            hidden.push(part);
-            part.visible = true;
-          }
-
-          if (part instanceof T.Mesh && part.geometry instanceof T.InstancedBufferGeometry) {
-            part.geometry.instanceCount = Math.max(1, part.geometry.instanceCount);
-          }
-        });
-      };
-
-      for (const pool of kept.values()) {
-        for (const { effect } of pool) {
-          reveal(effect.object);
+      scene.traverse((part) => {
+        if (part instanceof T.Light) {
+          return;
         }
-      }
 
-      for (const { object } of shared.values()) {
-        reveal(object);
-      }
+        shown.push({ frustumCulled: part.frustumCulled, part, visible: part.visible });
+        part.visible = true;
+        part.frustumCulled = false;
+
+        if (part instanceof T.Mesh && part.geometry instanceof T.InstancedBufferGeometry) {
+          part.geometry.instanceCount = Math.max(1, part.geometry.instanceCount);
+        }
+      });
 
       const scissor = renderer.getScissor(new T.Vector4());
       const tested = renderer.getScissorTest();
@@ -235,8 +231,9 @@ export const createStage = (options: StageOptions) => {
       renderer.setScissorTest(tested);
       renderer.setRenderTarget(bound);
 
-      for (const part of hidden) {
-        part.visible = false;
+      for (const { frustumCulled, part, visible } of shown) {
+        part.visible = visible;
+        part.frustumCulled = frustumCulled;
       }
 
       finish?.render(0);

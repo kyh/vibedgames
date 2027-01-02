@@ -449,6 +449,7 @@ article:not(#loadout) .perk {
 .winner {
   container-type: size;
   display: grid;
+  grid-template: 100% / 100%;
   place-items: center;
   overflow: hidden;
   min-height: 15em;
@@ -467,19 +468,15 @@ article:not(#loadout) .perk {
 }
 .final li {
   display: grid;
-  grid-template-columns: 0.9em 1fr 3.6em 3.4em;
+  grid-template-columns: 2.2em 1fr 2.6em 3.4em;
   align-items: center;
   gap: 0.5em;
   padding: 0.22em 0.5em;
   border-bottom: 1px solid #ae6e3440;
 }
-.final li::before {
-  content: "";
-  width: 0.8em;
-  aspect-ratio: 1;
-  background: var(--seat);
-  border: 1.5px solid var(--ink);
-  border-radius: 50%;
+.final .face {
+  border-color: var(--seat);
+  box-shadow: 0 0 0 1.5px var(--ink);
 }
 .final b {
   font-weight: 500;
@@ -644,6 +641,7 @@ article:not(#loadout) .perk {
     grid-template-columns: 1fr;
   }
   .winner {
+    place-items: start center;
     min-height: 0;
     height: 34vw;
   }
@@ -686,6 +684,10 @@ article:not(#loadout) .perk {
   .final {
     margin-block: 0.5em;
     grid-template-columns: 30% 1fr;
+  }
+  .final li {
+    grid-template-columns: 1.75em 1fr 2.6em 3.4em;
+    padding-block: 0.1em;
   }
   .winner {
     min-height: 0;

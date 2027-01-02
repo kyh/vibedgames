@@ -1,5 +1,5 @@
 import { altitude, cover, obstruction } from "./arena.ts";
-import { emit, heal, interrupt, strike, untouchable } from "./combat.ts";
+import { breakOff, emit, heal, strike, untouchable } from "./combat.ts";
 import { noEffects } from "./elements.ts";
 import { spellsFor } from "./heroes.ts";
 import type { Spell } from "./heroes.ts";
@@ -46,31 +46,31 @@ const blows = new Map<string, Force>([
   ["crescent", [17, 22]],
   ["riftbreak", [29, 27]],
   ["cinderwave", [22, 26]],
-  ["meteor", [33, 34]],
+  ["meteor", [35, 34]],
   ["shell", [22, 26]],
   ["quake", [28, 32]],
-  ["glacier", [25, 16]],
-  ["bloom", [11, 24]],
-  ["zero", [28, 4]],
+  ["glacier", [28, 16]],
+  ["bloom", [12, 24]],
+  ["zero", [32, 4]],
   ["sunlance", [20, 15]],
   ["corona", [16, 27]],
-  ["zenith", [34, 28]],
+  ["zenith", [35, 28]],
   ["thunderclap", [13, 32]],
-  ["cyclone", [18, 28]],
+  ["cyclone", [20, 28]],
   ["dragon", [23, 26]],
   ["reap", [18, 14]],
-  ["singularity", [24, 29]],
+  ["singularity", [25, 29]],
 ]);
 
-const blade: Force = [11, 5];
-const lastBlade: Force = [14, 24];
+const blade: Force = [13, 5];
+const lastBlade: Force = [16, 24];
 const bite: Force = [4, 0];
 const ray: Force = [4, 0];
 const swirl: Force = [9, 0];
 const peck: Force = [5, 6];
 const lastPeck: Force = [5, 16];
 const warmth = 3;
-const balm = 13;
+const balm = 11;
 
 const blowOf = (kind: string) => blows.get(kind) ?? ([0, 0] as const);
 
@@ -342,7 +342,7 @@ export const release = (s: Game, i: number, slot: number, bonus: number) => {
     smash(s, i, near(a, radius), a);
 
     if (kind === "reap") {
-      heal(s, i, taken * 0.5, kind);
+      heal(s, i, taken * 0.35, kind);
     } else if (kind === "bloom") {
       s.shots = s.shots.filter((q) => {
         const caught = q.i !== i && len(q.x - a.x, q.z - a.z) < radius;
@@ -359,10 +359,11 @@ export const release = (s: Game, i: number, slot: number, bonus: number) => {
 
 /** An aura has run out. */
 export const endAura = (s: Game, i: number, aura: Aura, bonus: number) => {
-  if (aura === "shell") {
-    const { kit, x, z } = at(s.p, i);
-    const { radius }: Spell = at(spellsFor(kit), 4);
-    burst(s, { i, kind: aura, bonus, radius, x, z }, true);
+  const { kit, x, z } = at(s.p, i);
+  const shell = spellsFor(kit).find(({ kind }) => kind === "shell");
+
+  if (aura === "shell" && shell) {
+    burst(s, { i, kind: aura, bonus, radius: shell.radius, x, z }, true);
   }
 };
 
@@ -441,6 +442,16 @@ const runCyclone = (s: Game, q: Zone, dt: number, before: number) => {
   smash(s, q.i, near(eye, q.radius * 0.6), q);
 };
 
+const ravenPrey = (s: Game, q: Zone, k: number) => {
+  const prey = s.p.flatMap((a, j) =>
+    j !== q.i && a.h > 0 && a.aura !== "shroud" && len(a.x - q.x, a.z - q.z) < q.radius + 0.8
+      ? [j]
+      : [],
+  );
+
+  return prey[k % Math.max(1, prey.length)] ?? -1;
+};
+
 const runField = (s: Game, q: Zone, dt: number, before: number) => {
   if (q.kind === "bladefall") {
     for (const k of beats(bladeTimes, q, before)) {
@@ -488,17 +499,6 @@ const runField = (s: Game, q: Zone, dt: number, before: number) => {
   }
 };
 
-/** Seat that raven `k` dives at, or -1. The birds share out everyone in the circle. */
-export const ravenPrey = (s: Pick<Game, "p">, q: Zone, k: number) => {
-  const prey = s.p.flatMap((a, j) =>
-    j !== q.i && a.h > 0 && a.aura !== "shroud" && len(a.x - q.x, a.z - q.z) < q.radius + 0.8
-      ? [j]
-      : [],
-  );
-
-  return prey[k % Math.max(1, prey.length)] ?? -1;
-};
-
 const drag = (s: Game, q: Zone, dt: number) => {
   const pull = 42 * Math.min(1, ageOf(q) * 3);
 
@@ -523,7 +523,7 @@ const freeze = (s: Game, q: Zone) => {
 
     if (caught && len(a.x - q.x, a.z - q.z) < q.radius + girth && a.aura !== "shell") {
       a.root = 1;
-      interrupt(a);
+      breakOff(s, j, q.i);
     }
   }
 };

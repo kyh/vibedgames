@@ -177,12 +177,12 @@ test("a spell winds up, takes hold where it was aimed, and recharges from the pr
   }
 });
 
-test("a spell aimed past its range is refused and costs nothing", () => {
+test("a spell aimed well past its range is refused and costs nothing", () => {
   for (const kind of ability) {
     const { slot, spell, kit } = find(kind);
     const s = duel(5, kit);
     const a = at(s.p, 0);
-    const beyond = { x: a.x + spell.range + 0.2, z: a.z };
+    const beyond = { x: a.x + spell.range + 1.3, z: a.z };
     step(s, [press(slot, { aim: beyond })]);
     const allowed = spell.area === "self";
     assert.equal(a.castSlot === slot, allowed);
@@ -191,6 +191,17 @@ test("a spell aimed past its range is refused and costs nothing", () => {
     assert.equal(a.castSlot === slot, allowed);
     step(s, [press(slot, { aim: { x: a.x + spell.range, z: a.z } })]);
     assert.equal(a.castSlot, slot);
+  }
+});
+
+test("a mark just past the rim, as the host sees a guest who backs away, lands on the rim", () => {
+  for (const kind of ability) {
+    const { slot, spell, kit } = find(kind);
+    const s = duel(5, kit);
+    const a = at(s.p, 0);
+    step(s, [press(slot, { aim: { x: a.x + spell.range + 1, z: a.z } })]);
+    assert.equal(a.castSlot, slot);
+    near(a.castX - a.x, spell.area === "self" ? 0 : spell.range);
   }
 });
 
@@ -488,6 +499,165 @@ test("a fighter on the ground is not thrown a second time", () => {
   assert.equal(hit.heavy, false);
 });
 
+test("a cast broken by a foe is told, one given up for a dodge is not", () => {
+  for (const [kind, lock] of [
+    ["riftbreak", "reel"],
+    ["zero", "root"],
+  ] as const) {
+    const { s, foe } = cast(kind, 4);
+
+    while (foe[lock] === 0) {
+      if (foe.castSlot < 0) {
+        foe.cd[5] = 0;
+      }
+
+      step(s, [{}, press(5, { aim: { x: -5, z: 8 } })]);
+      foe.cast = 0.3;
+    }
+
+    const told = heard(s, "fizzle").map((e) => [e.i, e.owner, e.spell]);
+    assert.deepEqual(told, [[1, 0, "riftbreak"]]);
+  }
+
+  const { s } = cast("riftbreak", 4);
+  step(s, [press(1, { z: 1 })]);
+  assert.equal(heard(s, "fizzle").length, 0);
+});
+
+test("a held spell begins on the first free frame after a throw, a freeze, a cast or a leap", () => {
+  const aim = { x: -1, z: 8 };
+
+  for (const bond of [
+    { reel: 0.5 },
+    { root: 0.5 },
+    { hold: 0.3 },
+    { leap: 0.4 },
+    { dash: 0.1 },
+    { castSlot: 5, cast: 0.2, castX: -1, castZ: 8 },
+  ]) {
+    const s = duel(14);
+    const a = at(s.p, 0);
+    Object.assign(a, bond);
+    let free = false;
+
+    for (let n = 0; n < 60 && !free; n += 1) {
+      step(s, [press(3, { aim })]);
+      free = a.castSlot === 3;
+      const bound = a.reel + a.root + a.leap + a.dash + a.hold > 0 || a.castSlot === 5;
+      assert.ok(free || bound);
+    }
+
+    assert.ok(free);
+  }
+});
+
+test("an attack, a dash or a jump pressed 150 ms too early comes on the first ready frame", () => {
+  const early = Math.round(0.15 * 60);
+
+  for (const [slot, wait, heardAs] of [
+    [0, 0.15, "fire"],
+    [1, 0.15, "dash"],
+  ] as const) {
+    const s = duel(14);
+    at(s.p, 0).cd[slot] = wait;
+    step(s, [press(slot)]);
+    run(s, (early - 2) * dt);
+    assert.equal(heard(s, heardAs).length, 0);
+    run(s, 2 * dt);
+    assert.equal(heard(s, heardAs).length, 1);
+    run(s, 2);
+    assert.equal(heard(s, heardAs).length, 1);
+  }
+
+  const s = duel(14);
+  const a = at(s.p, 0);
+  step(s, [{ jump: true }]);
+  step(s, []);
+  step(s, [{ jump: true }]);
+
+  while (a.air > 0.15) {
+    step(s, []);
+  }
+
+  step(s, [{ jump: true }]);
+  run(s, 0.25);
+  assert.equal(heard(s, "jump").length, 2);
+});
+
+test("a press much too early is forgotten, and a jump is ready again at once after landing", () => {
+  const s = duel(14);
+  const a = at(s.p, 0);
+  a.cd[0] = 0.4;
+  step(s, [press(0)]);
+  run(s, 1);
+  assert.equal(heard(s, "fire").length, 0);
+  step(s, [{ jump: true }]);
+
+  while (a.air > 0) {
+    step(s, []);
+  }
+
+  assert.ok(a.jumpCd <= 0.15);
+  run(s, 0.1);
+  step(s, [{ jump: true }]);
+  assert.equal(a.air, jumpTime);
+});
+
+test("a jump falls one and a half to two times as steeply as it rises", () => {
+  const top = Array.from({ length: 65 }, (_, k) => k / 100).toSorted(
+    (a, b) => jumpHeight(b) - jumpHeight(a),
+  );
+
+  const fall = at(top, 0);
+  const steeper = (jumpTime - fall) / fall;
+  assert.ok(steeper >= 1.5 && steeper <= 2);
+  near(jumpHeight(fall), 1.68, 0.01);
+  near(jumpHeight(0), 0);
+  near(jumpHeight(jumpTime), 0);
+});
+
+test("everyone starts face to face with one rival, and can back away for two seconds", () => {
+  for (const seats of [2, 8]) {
+    for (let i = 0; i < seats; i += 1) {
+      const s = fresh(seats);
+      s.phase = "fight";
+      s.time = roundTime;
+      const a = at(s.p, i);
+      const b = at(s.p, a.foe);
+      assert.equal(b.foe, i);
+      near(a.fx, -b.fx);
+      near(a.fz, -b.fz);
+      const away = { x: -a.fx, z: -a.fz };
+      const inputs = s.p.map((_, j) => (j === i ? away : {}));
+
+      for (let n = 0; n < 120; n += 1) {
+        step(s, inputs);
+        assert.ok(Math.hypot(a.x, a.z) < s.r);
+      }
+
+      assert.equal(a.h, 100);
+    }
+  }
+});
+
+test("a seat that changes hero drops the old aura and strikes nobody with it", () => {
+  for (const { kit, slot } of ["mirror", "shell", "jade", "shroud"].map(find)) {
+    for (const next of heroes.keys()) {
+      const s = duel(3, kit);
+      const a = at(s.p, 0);
+      step(s, [press(slot)]);
+      run(s, 0.2);
+      assert.notEqual(a.aura, "");
+      a.kit = next;
+      step(s, []);
+      assert.equal(a.aura !== "", next === kit);
+      run(s, 3.5);
+      assert.ok(heard(s, "strike").every(({ radius = 0 }) => radius > 0));
+      assert.equal(heard(s, "strike").length, next === kit && slot === 4 && kit === 1 ? 1 : 0);
+    }
+  }
+});
+
 test("a dodge breaks off a spell, which is then ready again soon", () => {
   const { s, slot, caster } = cast("riftbreak", 4);
   run(s, 0.2);
@@ -539,14 +709,14 @@ test("Daybreak heals its caster only on the warm ground", () => {
   }
 });
 
-test("Reap gives back half of what it takes, and Frost Bloom erases enemy bolts only", () => {
+test("Reap gives back a third of what it takes, and Frost Bloom erases enemy bolts only", () => {
   const { kit, slot } = find("reap");
   const s = duel(3, kit);
   const a = at(s.p, 0);
   a.h = 50;
   step(s, [press(slot)]);
   run(s, 0.3);
-  near(a.h - 50, (100 - at(s.p, 1).h) / 2);
+  near(a.h - 50, (100 - at(s.p, 1).h) * 0.35);
 
   const bloom = duel(6, 2);
   step(bloom, [press(4), {}]);
@@ -957,6 +1127,22 @@ test("input that no player could send is refused", () => {
   }
 });
 
+test("a world with endless lists or names is refused", () => {
+  const { world } = relay(fresh());
+  const shot = { id: 1, i: 0, x: 0, z: 0, vx: 0, vz: 0, life: 1, kind: "flare", bonus: 0 };
+  const event = { id: 1, i: 0, x: 0, z: 0, t: 0, k: "hit" };
+  assert.ok(worldPacket.safeParse(world).success);
+
+  for (const wrong of [
+    { shots: Array.from({ length: 200 }, () => shot) },
+    { events: Array.from({ length: 200 }, () => event) },
+    { events: [{ ...event, spell: "x".repeat(999) }] },
+    { events: [{ ...event, k: "strike", radius: 0 }] },
+  ]) {
+    assert.equal(worldPacket.safeParse({ ...world, s: { ...world.s, ...wrong } }).success, false);
+  }
+});
+
 test("a zone tells how long a fighter has to leave it", () => {
   const { s, foe } = cast("meteor", 8);
   run(s, 0.5);
@@ -1039,6 +1225,86 @@ test("bots lead a moving foe, jump over what they see coming, and leave the edge
   Object.assign(a, { x: 21, z: 2 });
   const { x = 0, keys } = ai(s, 0);
   assert.ok(x < 0 && keys?.[1] === true);
+});
+
+const newcomer = (match: number, idle: boolean) => {
+  const s = fresh(
+    8,
+    Array.from({ length: 8 }, (_, i) => (i + match) % 6),
+  );
+
+  const seat = match % 8;
+  const me = at(s.p, seat);
+  s.t = match * 1.37;
+  let crowd = 0;
+
+  for (let n = 0; me.h > 0 && (s.phase === "ready" || s.phase === "fight"); n += 1) {
+    const slow = Math.floor(n / 30) / 2;
+    const { aim } = ai(s, seat);
+
+    const novice = {
+      aim,
+      x: Math.sin(slow * 0.9),
+      z: -0.6 * Math.cos(slow * 0.7) * (Math.sign(me.z) || 1),
+      keys: [n % 60 < 40, false, ...[0, 1, 2, 3].map((k) => n % 180 === 100 && n % 4 === k)],
+    };
+
+    const person = idle ? {} : novice;
+    step(
+      s,
+      s.p.map((_, i) => (i === seat ? person : ai(s, i))),
+    );
+    crowd = Math.max(crowd, s.p.filter((a) => a.bot && a.h > 0 && a.foe === seat).length);
+  }
+
+  return {
+    crowd,
+    lasted: me.h > 0 ? Infinity : roundTime - s.time,
+    first: me.h <= 0 && s.p.filter((a) => a.h > 0).length === 7,
+  };
+};
+
+test("in round one a single bot goes after a person, who lasts and is seldom out first", () => {
+  for (const [idle, least] of [
+    [true, 12],
+    [false, 18],
+  ] as const) {
+    const games = Array.from({ length: 24 }, (_, match) => newcomer(match, idle));
+    const lasted = games.map((game) => game.lasted).toSorted((a, b) => a - b);
+    assert.ok(at(lasted, 12) >= least, `${at(lasted, 12)} s`);
+    assert.ok(games.filter(({ first }) => first).length <= 6);
+    assert.ok(games.every(({ crowd }) => crowd <= 1));
+  }
+});
+
+test("no more than two bots go after the same fighter, and a hurt bot turns on who hurt it", () => {
+  const s = fresh();
+  s.round = 3;
+
+  for (let n = 0; n < 60 * 25 && s.phase !== "pick"; n += 1) {
+    step(
+      s,
+      s.p.map((_, i) => (i === 0 ? {} : ai(s, i))),
+    );
+
+    for (const i of s.p.keys()) {
+      assert.ok(s.p.filter((a) => a.bot && a.h > 0 && a.foe === i).length <= 2);
+    }
+  }
+
+  const three = fresh(3);
+  three.phase = "fight";
+  three.time = 60;
+  Object.assign(at(three.p, 0), { x: -5, z: 8, foe: 1 });
+  Object.assign(at(three.p, 1), { x: 0, z: 8 });
+  Object.assign(at(three.p, 2), { x: -5, z: 14 });
+
+  for (let n = 0; n < 120; n += 1) {
+    three.events.push({ id: 0, k: "hit", i: 0, t: three.t, x: 0, z: 0, owner: 2 });
+    step(three, [ai(three, 0)]);
+  }
+
+  assert.equal(at(three.p, 0).foe, 2);
 });
 
 const sound = (s: Game, before: Fighter[]) => {

@@ -61,7 +61,8 @@ vec3 place(){
     vec3 axis=normalize(vec3(rnd(own,6.)-.5,(rnd(own,7.)-.5)*.4,rnd(own,8.)-.5)+1e-3);
     float spin=(rnd(own,9.)-.5)*7.*(min(q,land)+.25*(1.-exp(-6.*max(q-land,0.))));
     arm=arm*cos(spin)+cross(axis,arm)*sin(spin)+axis*dot(axis,arm)*(1.-cos(spin));
-    float left=1.-ramp(.55+.5*own,1.15+.6*own,q);
+    // What stood only for a moment was thin: its pieces are gone as quickly.
+    float left=1.-ramp(.55+.5*own,1.15+.6*own,q/mix(.27,1.,ramp(.36,.5,hold)));
     at=vec3(heart.x+away.x*slide,rest*left+max(y,0.),heart.z+away.y*slide)+arm*left;
     vState.x=1.;
     if(left<=0.)t=-1.;
@@ -75,10 +76,10 @@ const NEEDLE = `
 attribute vec3 edge;
 ${SHOWN}
 vec3 place(){
-  vState=vec4(0.,position.z*.5+.5,0.,.35);
+  vState=vec4(0.,position.z*.5+.5,0.,.12);
   vEdge=edge;
-  vSize=.2;
-  vBit=position*vec3(.13,.13,.8);
+  vSize=.34;
+  vBit=position*vec3(.2,.2,.75);
   vSpot=(modelMatrix*vec4(position,1.)).xyz;
   return position;
 }
@@ -236,11 +237,12 @@ export interface Ice {
   window?: boolean;
 }
 
-/** A faceted block of ice that heaves up, stands, cracks and falls apart into its own pieces. */
+/** A faceted block of ice that heaves up, stands, cracks and falls apart. None beyond the floor's edge, unless it is taken far below it to warm up. */
 export const ice = (stage: Stage, one: Ice) => {
   const { at, tall, tilt = 0, wide } = one;
+  const buried = at.y < -1;
 
-  if (Math.hypot(at.x, at.z) > stage.ground.value - wide) {
+  if (!buried && Math.hypot(at.x, at.z) > stage.ground.value - wide) {
     return;
   }
 
@@ -280,7 +282,7 @@ const makeNeedle = (stage: Stage) => {
       object.position.copy(at);
       object.lookAt(way.x + at.x, way.y + at.y, way.z + at.z);
       object.rotateZ(turn);
-      object.scale.set(0.13 * size, 0.13 * size, 0.8 * size);
+      object.scale.set(0.2 * size, 0.2 * size, 0.75 * size);
     },
     start: () => {
       flying = true;
@@ -290,7 +292,7 @@ const makeNeedle = (stage: Stage) => {
   };
 };
 
-/** A splinter of ice as long as an arm. Held: `move` it every frame, then `end`. */
+/** A spear of ice, 1.5 metres long. Held: `move` it every frame, then `end`. */
 export const needle = (stage: Stage) => {
   const one = stage.take("iria needle", makeNeedle);
   one.start();

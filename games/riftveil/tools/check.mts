@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import type { Browser, Page } from "playwright-core";
+import { heroes, spellsFor } from "../src/heroes.ts";
 import { baseURL, run } from "./browser.mts";
 
 const mode = process.argv[2] ?? "";
@@ -112,6 +113,11 @@ const awaitRound = async (pages: Page[], round: number) => {
       console.log(index, phase, score.join("-"));
 
       if (round < 3) {
+        await page.waitForFunction(
+          () =>
+            document.querySelector("#pick0") !== null ||
+            window.__GAME_DIAGNOSTICS__.state.phase !== "pick",
+        );
         await page.evaluate(() => {
           document.querySelector<HTMLButtonElement>("#pick0")?.click();
         });
@@ -236,125 +242,186 @@ const checkArtwork = async (page: Page, selector: string) => {
   assert.ok(loaded, selector);
 };
 
-const checkUpgrades = async (page: Page) => {
-  await page.evaluate(() => {
+const inTurn = async <Item,>(items: readonly Item[], act: (item: Item) => Promise<void>) => {
+  const queue = items.values();
+
+  const advance = async () => {
+    const { done, value } = queue.next();
+
+    if (done !== true) {
+      await act(value);
+      await advance();
+    }
+  };
+
+  await advance();
+};
+
+const names = (hero: number, from: number) =>
+  spellsFor(hero)
+    .slice(from)
+    .map(({ name }) => name);
+
+const checkSelection = async (page: Page) => {
+  await page.click("#solo");
+  await checkArtwork(page, ".splash div");
+  await checkArtwork(page, "#heroes i");
+  const roster = page.locator("#heroes button");
+  const kit = page.locator("#kit li b");
+  assert.equal(await roster.count(), heroes.length);
+
+  await inTurn([...heroes.entries()], async ([i, { name }]) => {
+    await roster.nth(i).click();
+    assert.deepEqual(await kit.allTextContents(), names(i, 2));
+    assert.equal(await page.textContent("#confirm"), `Fight as ${name}`);
+  });
+
+  await page.keyboard.press("ArrowRight");
+  assert.deepEqual(await kit.allTextContents(), names(0, 2));
+  await page.click("#cancel");
+  assert.ok(await page.isVisible("#solo"));
+  await page.click("#solo");
+  await roster.first().click();
+  await page.click("#confirm");
+};
+
+const lastOneStanding = async (page: Page, rounds: number) => {
+  await page.evaluate((won) => {
     const { state, me } = window.__GAME_DIAGNOSTICS__;
+    state.phase = "fight";
+    state.score[me] = won;
 
     for (const [i, fighter] of state.p.entries()) {
       fighter.h = i === me ? 100 : 0;
     }
+  }, rounds);
+};
+
+const holdFoes = async (page: Page) => {
+  await page.evaluate(() => {
+    const { state } = window.__GAME_DIAGNOSTICS__;
+    state.time = 74;
+
+    for (const [i, fighter] of state.p.entries()) {
+      fighter.root = i === 1 ? 60 : 0;
+      fighter.h = i < 2 ? 100 : 0;
+    }
   });
-  await page.waitForSelector("#pick1");
-  assert.equal(await page.textContent("#pick1 b"), "Crescent");
-  assert.equal(await page.textContent("#pick2 b"), "Bladefall");
-  assert.equal(await page.textContent("#pick3 b"), "Mirror Guard");
+};
+
+const awaitEvent = async (page: Page, kind: string, spell: string) => {
+  await page.waitForFunction(
+    ([k, name]) => {
+      const { state, me } = window.__GAME_DIAGNOSTICS__;
+
+      return state.events.some((e) => e.i === me && e.k === k && e.spell === name);
+    },
+    [kind, spell],
+  );
+};
+
+const countCasts = async (page: Page) =>
+  await page.evaluate(() => {
+    const { state, me } = window.__GAME_DIAGNOSTICS__;
+
+    return state.events.filter((e) => e.i === me && e.k === "cast").length;
+  });
+
+const checkSpells = async (page: Page) => {
+  const slots = page.locator("#spells button");
+
+  assert.deepEqual(
+    await slots.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("aria-label"))),
+    [...names(0, 0), "Jump"],
+  );
+
+  await inTurn(["Escape", "Digit2", "right"], async (away) => {
+    await page.keyboard.press("2");
+    await page.waitForSelector("#spells .armed");
+
+    await (away === "right"
+      ? page.mouse.click(420, 180, { button: "right" })
+      : page.keyboard.press(away));
+
+    await page.waitForFunction(() => document.querySelector("#spells .armed") === null);
+  });
+
+  assert.ok(await page.isHidden("aside"));
+  assert.equal(await countCasts(page), 0);
+
+  await inTurn([...spellsFor(0).slice(2).entries()], async ([i, { kind }]) => {
+    await holdFoes(page);
+    await page.keyboard.press(String(i + 1));
+    await page.waitForSelector(`#spells button:nth-child(${i + 3}).armed`);
+    await page.mouse.click(420, 180);
+    await awaitEvent(page, "release", kind);
+    console.log("Cast", kind);
+    await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.player?.castSlot === -1);
+  });
+
+  await page.screenshot({ path: "/tmp/fight.png" });
+  await page.keyboard.down("f");
+  await awaitEvent(page, "fire", spellsFor(0)[0].kind);
+  await page.keyboard.up("f");
+};
+
+const checkUpgrades = async (page: Page) => {
+  await lastOneStanding(page, 0);
+  await page.waitForFunction(() => {
+    if (window.__GAME_DIAGNOSTICS__.state.phase !== "pick") {
+      return false;
+    }
+
+    for (const code of ["Digit1", "Digit2", "Digit3", "Digit4"]) {
+      window.dispatchEvent(new KeyboardEvent("keydown", { code }));
+    }
+
+    return true;
+  });
+  await page.waitForSelector("#pick4");
+  const [attack, , ...spells] = names(0, 0);
+  assert.deepEqual(await page.locator(".perk b").allTextContents(), [attack, ...spells]);
   await page.keyboard.press("4");
   await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.round === 2);
-  assert.deepEqual(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.up), [3]);
+  assert.deepEqual(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.up), [4]);
   await page.waitForFunction(
-    () => document.querySelector("#spells button:nth-child(5) em")?.textContent === "+1",
+    () => document.querySelector("#spells button:nth-child(6) em")?.textContent === "+1",
   );
+};
+
+const checkResults = async (page: Page) => {
+  await lastOneStanding(page, 2);
+  await page.waitForSelector("#again");
+  assert.equal(await page.textContent("aside h2"), "Victory");
+  assert.equal(await page.locator(".final li").count(), 8);
+  await page.screenshot({ path: "/tmp/results.png" });
+  await page.click("#again");
+  await page.waitForFunction(() => {
+    const { score, round } = window.__GAME_DIAGNOSTICS__.state;
+
+    return round === 1 && score.every((n) => n === 0);
+  });
+  assert.ok(await page.isHidden("aside"));
+  assert.deepEqual(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.up), []);
 };
 
 const practice = async (page: Page) => {
   await checkArtwork(page, "main");
   await page.screenshot({ path: "/tmp/title.png" });
-  await page.click("#solo");
-  await checkArtwork(page, ".splash div");
-  await page.click("#modelView");
-  await page.waitForSelector("#studio #world");
-  await page.click("#dodgeModel");
-  await page.click("#comboModel");
-  await page.waitForSelector('#comboModel[aria-pressed="true"]');
-  await page.waitForSelector('#comboModel[aria-pressed="false"]');
-  await page.click("#runModel");
-  await page.click("#fireModel");
-  await page.click("#jumpModel");
-  await page.click("#runModel");
-  await page.click("#strikeModel");
-  await page.click("#zoomModel");
-  assert.equal(await page.getAttribute("#zoomModel", "aria-pressed"), "true");
-  await page.keyboard.press("Escape");
-  await page.waitForSelector("body > #world");
-  assert.ok(await page.isVisible("#heroes"));
-  await checkArtwork(page, "#choices i");
-  const cards = page.locator("#choices button");
-  const roster = page.locator("#heroes button");
-  const labels = page.locator("#choices kbd");
-  assert.equal(await roster.count(), 6);
-
-  const books = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLButtonElement>("#heroes button")].map((fighter) => {
-      fighter.click();
-      const names = [...document.querySelectorAll("#choices b")].map((n) => n.textContent);
-
-      return {
-        names,
-        equipped: document.querySelectorAll('#choices [aria-pressed="true"]').length,
-        ready: document.querySelector("#confirm:enabled") !== null,
-      };
-    }),
-  );
-
-  for (const book of books) {
-    assert.equal(new Set(book.names).size, 6);
-    assert.equal(book.equipped, 3);
-    assert.ok(book.ready);
-  }
-
-  assert.equal(new Set(books.map((book) => book.names.toSorted().join(","))).size, 6);
-  await roster.first().click();
-  await page.keyboard.press("r");
-  await cards.last().click();
-  assert.deepEqual(await labels.allTextContents(), ["Q", "E", "+", "+", "+", "R"]);
-  await cards.first().click();
-  assert.ok(await page.isDisabled("#confirm"));
-  await roster.nth(1).click();
-  assert.ok(await page.isEnabled("#confirm"));
-  await roster.first().click();
-  assert.ok(await page.isDisabled("#confirm"));
-  assert.deepEqual(await labels.allTextContents(), ["+", "E", "+", "+", "+", "R"]);
-  await cards.nth(1).click();
-  await page.locator("#bindings button").first().click();
-  await cards.nth(1).click();
-  await cards.first().click();
-  assert.deepEqual(await labels.allTextContents(), ["E", "Q", "+", "+", "+", "R"]);
-  await page.click("#confirm");
-  await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 1.6);
+  await checkSelection(page);
+  await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.phase === "fight");
+  await holdFoes(page);
   await page.screenshot({ path: "/tmp/arena.png" });
   await page.keyboard.press("Escape");
   await page.click("#resume");
-  assert.ok(await page.isHidden("#resume"));
-  assert.deepEqual(await page.locator("#spells small").allTextContents(), [
-    "Flare",
-    "Dash",
-    "Storm",
-    "Nova",
-    "Ward",
-    "Jump",
-  ]);
-  await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.phase === "fight");
-  await page.keyboard.press("r");
-  await page.waitForFunction(() =>
-    window.__GAME_DIAGNOSTICS__.state.events.some(
-      (event) => event.i === 0 && event.spell === "ward",
-    ),
-  );
-  assert.equal(await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.air), 0);
-  await page.keyboard.down("f");
-  await page.keyboard.down("e");
-  await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.state.t > 3.9);
-  await page.waitForFunction(() =>
-    window.__GAME_DIAGNOSTICS__.state.events.some((event) => event.i === 0 && event.k === "flare"),
-  );
-  await page.screenshot({ path: "/tmp/fight.png" });
-  await page.keyboard.up("f");
-  await page.keyboard.up("e");
+  assert.ok(await page.isHidden("aside"));
+  await checkSpells(page);
   await page.keyboard.press("Tab");
   assert.ok(await page.isVisible("#radar"));
   await page.keyboard.press("Tab");
   assert.ok(await page.isHidden("#radar"));
   await checkUpgrades(page);
+  await checkResults(page);
   console.log(await snapshot(page));
 };
 

@@ -161,8 +161,10 @@ vec3 place(){
 }
 `;
 
-const CUT = 0.15;
 const LEAVES = 0.2;
+const LASH = 0.065;
+const ENDS = 0.04;
+
 const foot = new T.Vector3();
 const ahead = new T.Vector3();
 
@@ -192,25 +194,19 @@ const makeBlade = (stage: Stage) => {
   let reach = 0;
   let arc = 0;
 
-  const draw = () => {
-    const u = Math.min(1, age / draws);
-    const grown = 1 - (1 - u) ** 3;
-    own.pose.value.set(arc + 0.35 + 0.5 * grown, reach * (0.14 + 0.3 * grown), 0.95, 0);
-    own.roll.value = -0.45;
-
-    return age < draws + 0.02;
-  };
-
-  const cut = () => {
-    const u = Math.min(1, age / CUT);
-    const swept = u * u * (3 - 2 * u);
-    const over = Math.max(0, age - CUT);
-    const turn = T.MathUtils.lerp(arc + 0.35, -arc, swept) - 0.35 * (1 - Math.exp(-over * 9));
-    const long = reach * Math.min(1, 0.55 + u * 1.6);
-    own.pose.value.set(turn, long, 0.95 - 0.35 * swept, Math.min(1, over / LEAVES));
-    own.roll.value = T.MathUtils.lerp(-0.45, 0.16, swept);
-
-    return over < LEAVES;
+  const swung = (t: number) => {
+    const back = Math.min(1, Math.max(0, 1 + (t + LASH) / Math.max(0.01, draws - LASH)));
+    const drawn = draws > 0 ? 1 - (1 - back) ** 3 : 1;
+    const u = T.MathUtils.smoothstep(t, -LASH, ENDS);
+    const over = Math.max(0, t - ENDS);
+    const turn = T.MathUtils.lerp(arc + 0.35 + 0.5 * drawn, -arc, u);
+    own.pose.value.set(
+      turn - 0.08 * (1 - Math.exp(-over * 9)),
+      reach * T.MathUtils.lerp(0.14 + 0.3 * drawn, 1, Math.min(1, u * 2.2)),
+      0.95 - 0.35 * u,
+      Math.min(1, over / LEAVES),
+    );
+    own.roll.value = T.MathUtils.lerp(-0.45, 0.16, u);
   };
 
   return {
@@ -227,12 +223,12 @@ const makeBlade = (stage: Stage) => {
       }
 
       age += dt;
-      const more = draws > 0 ? draw() : cut();
+      swung(age - draws);
       body.forward(ahead);
       own.middle.value.copy(body.foot(foot));
       own.pose.value.x += Math.atan2(ahead.z, ahead.x);
 
-      return more;
+      return draws > 0 ? age < draws + 0.012 : age < ENDS + LEAVES;
     },
   };
 };
@@ -248,7 +244,11 @@ export interface Swing {
   draws?: number;
 }
 
-/** One blade as long as the spell reaches: drawn back at the right, then swept round to the left. */
+/**
+ * One blade as long as the spell reaches: drawn back at the right, then swept round to the left. The
+ * drawn one already lashes out as its time ends, and the cut goes on from the middle of the arc, so
+ * steel, blow and number meet.
+ */
 export const swing = (stage: Stage, options: Swing) => {
   stage.take("cael-blade", makeBlade).start(options);
 };

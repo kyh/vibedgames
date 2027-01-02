@@ -1,46 +1,86 @@
 import * as T from "three";
 import { altitude, obstruction } from "./arena.ts";
+import { nameOf } from "./callsign.ts";
 import { at } from "./state.ts";
 import type { CombatEvent, Fighter, Game } from "./state.ts";
 
 const panels = document.querySelectorAll<HTMLElement>(
-  "#spells, #vitals, #escape, #roster, #radar, #style, #notice, #intel, #threat",
+  "#spells, #vitals, #watch, #roster, #radar, #intel, #clock, #style, #pause, #news > *, .menace",
 );
 
-const bounds: DOMRect[] = [];
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
 
-/** Notes where the interface is, so that names step aside for it. Once a frame. */
+const taken: Box[] = [];
+const fixed: Box[] = [];
+
+const clash = (boxes: readonly Box[], box: Box) =>
+  boxes.find(
+    ({ left, right, top, bottom }) =>
+      box.left < right && box.right > left && box.top < bottom && box.bottom > top,
+  );
+
+/** Notes where the interface is, so that names and numbers step aside for it. Once a frame. */
 export const measurePanels = () => {
-  bounds.length = 0;
+  taken.length = 0;
+  fixed.length = 0;
 
   for (const panel of panels) {
-    if (panel.hidden === false) {
-      bounds.push(panel.getBoundingClientRect());
+    const box = panel.getBoundingClientRect();
+
+    if (box.width > 0) {
+      fixed.push(box);
     }
   }
 };
 
-const covered = (x: number, y: number) =>
-  bounds.some(
-    (rect) =>
-      rect.width > 0 &&
-      x > rect.left - 25 &&
-      x < rect.right + 25 &&
-      y > rect.top - 14 &&
-      y < rect.bottom + 14,
-  );
+const settle = ({ left, right, top, bottom }: Box) => {
+  const height = bottom - top;
+  let foot = bottom;
+
+  for (let tries = 0; tries < 4; tries += 1) {
+    const free = { left, right, top: foot - height, bottom: foot };
+
+    if (clash(fixed, free)) {
+      return null;
+    }
+
+    const other = clash(taken, free);
+
+    if (!other) {
+      taken.push(free);
+
+      return free;
+    }
+
+    foot = other.top - 2;
+  }
+
+  return null;
+};
 
 const conditions = ["burn", "chill", "shock"] as const;
 const anchor = new T.Vector3();
 
-/** The number, health and ailments over an opponent's head. */
+const widths: number[] = [];
+
+let resized = 0;
+
+addEventListener("resize", () => {
+  resized += 1;
+});
+
+/** The name, health and ailments over an opponent's head. The seat color is only the tick on the bar. */
 export const nameplate = (hud: Element, seat: number, color: number, camera: T.Camera) => {
   const tag = document.createElement("div");
   tag.className = "enemy";
   tag.hidden = true;
-  tag.style.color = `#${new T.Color(color).getHexString()}`;
+  tag.style.setProperty("--seat", `#${new T.Color(color).getHexString()}`);
   const badge = document.createElement("b");
-  badge.textContent = String(seat + 1);
   const signs = document.createElement("span");
   signs.className = "signs";
 
@@ -60,11 +100,46 @@ export const nameplate = (hud: Element, seat: number, color: number, camera: T.C
   tag.append(badge, signs);
   hud.append(tag);
   let health = 0;
+  let lift = 0;
+  let name = "";
+  const measured = { name: "", ailing: -1, resized: -1, width: 0, height: 0 };
+
+  const dress = (a: Fighter) => {
+    const next = nameOf(seat);
+    let ailing = 0;
+
+    if (name !== next) {
+      name = next;
+      badge.textContent = next;
+    }
+
+    for (const { name: kind, mark } of marks) {
+      const shown = a[kind] > 0;
+      ailing += Number(shown);
+      mark.toggleAttribute("hidden", !shown);
+    }
+
+    if (health !== a.h) {
+      tag.style.setProperty("--hp", `${a.h}%`);
+      tag.classList.toggle("low", a.h <= 25);
+      health = a.h;
+    }
+
+    if (measured.name !== name || measured.ailing !== ailing || measured.resized !== resized) {
+      Object.assign(measured, { name, ailing, resized });
+      measured.width = tag.offsetWidth;
+      measured.height = tag.offsetHeight;
+    }
+  };
+
+  const hide = () => {
+    tag.toggleAttribute("hidden", true);
+    widths[seat] = 0;
+    lift = 0;
+  };
 
   return {
-    hide() {
-      tag.toggleAttribute("hidden", true);
-    },
+    hide,
     place(a: Fighter, viewer: Fighter, coverHp: readonly number[]) {
       const p = anchor.set(a.x, 2.19 + altitude(a), a.z).project(camera);
       const x = ((1 + p.x) * innerWidth) / 2;
@@ -78,25 +153,31 @@ export const nameplate = (hud: Element, seat: number, color: number, camera: T.C
         Math.abs(p.x) > 1 ||
         p.y > 0.73 ||
         p.y < -1 ||
-        covered(x, y) ||
         obstruction(viewer, a, coverHp) >= 0 ||
         obstruction(camera.position, a, coverHp, 0.15) >= 0;
 
-      if (tag.toggleAttribute("hidden", hidden)) {
+      if (hidden) {
+        hide();
+
         return;
       }
 
-      tag.style.translate = `${x}px ${y}px`;
+      tag.toggleAttribute("hidden", false);
+      dress(a);
+      const { width, height } = measured;
+      const half = width / 2 + 2;
+      const box = settle({ left: x - half, right: x + half, top: y - height, bottom: y });
 
-      for (const { name, mark } of marks) {
-        mark.toggleAttribute("hidden", a[name] <= 0);
+      if (!box) {
+        hide();
+
+        return;
       }
 
-      if (health !== a.h) {
-        tag.style.setProperty("--hp", `${a.h}%`);
-        tag.classList.toggle("low", a.h <= 25);
-        health = a.h;
-      }
+      widths[seat] = width;
+      const raised = y - box.bottom;
+      lift = Math.max(raised, lift + (raised - lift) * 0.4);
+      tag.style.translate = `${x}px ${y - lift}px`;
     },
   };
 };
@@ -104,19 +185,25 @@ export const nameplate = (hud: Element, seat: number, color: number, camera: T.C
 interface Figure {
   node: HTMLElement;
   seat: number;
-  kind: "dealt" | "healed" | "taken";
+  kind: "burn" | "dealt" | "healed" | "taken";
   amount: number;
   age: number;
   life: number;
+  lift: number;
   x: number;
-  y: number;
   z: number;
-  drift: number;
+  text: string;
 }
 
-const followed = new T.Vector3();
+const lives = { burn: 1, dealt: 0.85, healed: 0.8, taken: 0.7 };
+const settled = 0.16;
+const head = 1.72;
+const spot = new T.Vector3();
 
-/** The numbers that fly off a fighter: what you deal, take and heal. Blows in quick succession add up. */
+/**
+ * The numbers beside a fighter's head: what you deal on its right, what burns or heals on its left.
+ * Blows in quick succession add up, and so does a whole burn.
+ */
 export const figures = (hud: Element, camera: T.Camera) => {
   const live: Figure[] = [];
   const spare: HTMLElement[] = [];
@@ -130,11 +217,61 @@ export const figures = (hud: Element, camera: T.Camera) => {
     }
   };
 
-  const write = (one: Figure) => {
-    const amount = Math.max(1, Math.round(one.amount));
-    one.node.textContent = { dealt: "", healed: "+", taken: "−" }[one.kind] + String(amount);
+  const write = (one: Figure, own: boolean) => {
+    const loss = own ? "−" : "";
+    one.text = (one.kind === "healed" ? "+" : loss) + String(Math.max(1, Math.round(one.amount)));
+    one.node.textContent = one.text;
     one.node.className = `figure ${one.kind}`;
     one.node.classList.toggle("great", one.kind === "dealt" && one.amount >= 20);
+  };
+
+  const locate = (one: Figure, a: Fighter, own: boolean) => {
+    const follows = own || one.kind === "burn" || one.kind === "healed";
+    const base = follows ? a : one;
+    spot.set(base.x, head + (follows ? altitude(a) : one.lift), base.z);
+    spot.applyMatrix4(camera.matrixWorldInverse);
+    const depth = -spot.z;
+
+    if (depth < 0.1) {
+      return null;
+    }
+
+    spot.applyMatrix4(camera.projectionMatrix);
+
+    return {
+      x: ((1 + spot.x) * innerWidth) / 2,
+      y: ((1 - spot.y) * innerHeight) / 2,
+      metre: ((innerHeight / 2) * camera.projectionMatrix.elements[5]) / depth,
+    };
+  };
+
+  const beside = (one: Figure, x: number, y: number, metre: number) => {
+    const halfText = one.text.length * (one.amount >= 20 && one.kind === "dealt" ? 12 : 8.5) + 4;
+    const out = Math.max((widths[one.seat] ?? 0) / 2 + 4, metre * 0.42) + halfText;
+    const first = one.kind === "dealt" ? 1 : -1;
+
+    for (const side of [first, -first]) {
+      const middle = x + out * side;
+
+      const box = {
+        left: middle - halfText,
+        right: middle + halfText,
+        top: y - 15,
+        bottom: y + 15,
+      };
+
+      if (box.left < 0 || box.right > innerWidth) {
+        continue;
+      }
+
+      const free = settle(box);
+
+      if (free) {
+        return { x: middle, y: free.bottom - 15 };
+      }
+    }
+
+    return null;
   };
 
   return {
@@ -145,14 +282,16 @@ export const figures = (hud: Element, camera: T.Camera) => {
         return;
       }
 
-      const lost = i === me ? "taken" : "dealt";
-      const kind = healed ? "healed" : lost;
-      const recent = live.find((one) => one.seat === i && one.kind === kind && one.age < 0.34);
+      const struck = i === me ? "taken" : "dealt";
+      const wound = k === "burn" ? "burn" : struck;
+      const kind = healed ? "healed" : wound;
+      const window = kind === "burn" ? lives.burn : 0.34;
+      const recent = live.find((one) => one.seat === i && one.kind === kind && one.age < window);
 
       if (recent) {
         recent.amount += damage;
-        recent.age = Math.min(recent.age, 0.05);
-        write(recent);
+        recent.age = Math.min(recent.age, settled);
+        write(recent, i === me);
 
         return;
       }
@@ -167,15 +306,15 @@ export const figures = (hud: Element, camera: T.Camera) => {
         kind,
         amount: damage,
         age: 0,
-        life: kind === "dealt" ? 0.85 : 0.7,
+        life: lives[kind],
+        lift,
         x,
-        y: 1.75 + lift,
         z,
-        drift: (Math.random() - 0.5) * 70,
+        text: "",
       };
 
       live.push(one);
-      write(one);
+      write(one, i === me);
     },
     update(s: Game, me: number, dt: number) {
       for (let j = live.length - 1; j >= 0; j -= 1) {
@@ -189,14 +328,17 @@ export const figures = (hud: Element, camera: T.Camera) => {
         }
 
         const own = one.seat === me;
-        const a = own ? at(s.p, me) : one;
-        const p = followed.set(a.x, own ? 1.5 : one.y, a.z).project(camera);
-        const side = own ? -74 : one.drift * u;
-        const px = ((1 + p.x) * innerWidth) / 2 + side;
-        const py = ((1 - p.y) * innerHeight) / 2 - 64 * (1 - (1 - u) ** 2.4);
-        const pop = 1 + 0.55 * Math.max(0, 1 - one.age * 9);
-        one.node.style.transform = `translate(${px}px, ${py}px) translate(-50%, -50%) scale(${pop})`;
-        one.node.style.opacity = String(p.z > 1 ? 0 : Math.min(1, (1 - u) * 3));
+        const rise = one.kind === "burn" ? 0 : 30 * (1 - (1 - u) ** 2.4);
+        const spotted = locate(one, at(s.p, one.seat), own);
+        const place = spotted && beside(one, spotted.x, spotted.y - rise, spotted.metre);
+
+        one.node.toggleAttribute("hidden", !place);
+
+        if (place) {
+          const pop = 1 + 0.45 * Math.max(0, 1 - one.age / settled);
+          one.node.style.transform = `translate(${place.x}px, ${place.y}px) translate(-50%, -50%) scale(${pop})`;
+          one.node.style.opacity = String(Math.min(1, (1 - u) * 3));
+        }
       }
     },
     clear() {

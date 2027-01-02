@@ -1,6 +1,6 @@
 # Riftveil
 
-Third-person spell combat for eight fighters. Every seat competes individually. One player hosts the simulation through the Vibedgames party relay. Humans can join an open seat during a match. AI controls unoccupied slots and takes over disconnected fighters. The last surviving fighter wins each round. Win three rounds to take the match.
+Third-person spell combat for eight fighters. Every seat competes individually. One player hosts the simulation through the Vibedgames party relay. Humans can join an open seat during a match. Bots take open seats and take over for anyone who disconnects. The last surviving fighter wins each round. Win three rounds to take the match.
 
 ## Play
 
@@ -9,82 +9,89 @@ Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil 
 - **Practice vs AI** pits you against seven bots.
 - **Create online match** opens the lobby. Copy the invite link (`?room=<code>`), share it, and choose **Start match** when ready. Both players need access to the same game URL. A localhost link only works on that computer.
 - **Portable HTML** runs from a single file with all art and sound embedded. Every participant needs the file. The host selects **Create online match**, copies the code and shares it. Guests select **Join with code** and paste it. The multiplayer relay requires internet. If local HTML is disabled in a managed browser, use the served build.
-- After elimination you can watch a survivor. Choose one spell upgrade between scored rounds. A draw replays the same round. After a match the current host can start a rematch.
-
-Enemy ground spells have inward chevrons. Your own spells have a cyan rim and diamond markings. Watch for a countdown when you stand inside an enemy strike. Your movement skill lights up gold if it is available.
+- After you fall you can watch a survivor. Choose one upgrade between rounds. A draw replays the round. After a match the current host can start a rematch.
 
 ## Choose a fighter
 
-Use **3D view** on the fighter screen to inspect the in-game model. Drag or press the left and right arrows to rotate it. Toggle **Run** and try **Jump**, **Dodge**, **Fire**, **Cast** and **Overhead** to see each motion in place. **Combo** previews an evade, two linked shots and a finishing cast. Click it again to cancel the remaining moves. In combat, firing twice in quick succession alternates a forward palm and a rising sweep. Damage and cooldowns stay the same. Use **Close-up** for detail, then Escape or **Back** to return to the roster.
+Six fighters, each with an attack, a dodge and four spells that no one else has. You bring them all. There is nothing to equip. The screen shows what each spell does, how far it reaches and how long it recharges. `src/heroes.ts` holds the numbers.
 
-In **3D view**, choose one of eight recordings under **Motion study**. Use the replay arrow to repeat the take or switch on **Run** to see the upper body layered over a stride. Fire, Cast or Overhead switches back to game timing. The [motion notes](art/MOTION.md) describe how Riftveil adapts [Magic Animations Pack Vol. 1](https://www.fab.com/listings/75f0d9dd-50e9-4d7a-8cf1-45b785f1a095) by Kolopow Studios, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+| Fighter | Attack   | Dodge       | 1           | 2           | 3            | 4             |
+| ------- | -------- | ----------- | ----------- | ----------- | ------------ | ------------- |
+| Cael    | Flare    | Riftstep    | Crescent    | Bladefall   | Mirror Guard | Riftbreak     |
+| Varr    | Salvo    | Cinder Rush | Cinderwave  | Meteor      | Magma Shell  | Skybreaker    |
+| Iria    | Shard    | Snowdrift   | Glacier     | Blizzard    | Frost Bloom  | Absolute Zero |
+| Sola    | Sunburst | Glide       | Sunlance    | Corona      | Daybreak     | Zenith        |
+| Ren     | Gale     | Gust Step   | Thunderclap | Cyclone     | Jade Wind    | Storm Dragon  |
+| Nyx     | Eclipse  | Shadewalk   | Reap        | Dusk Ravens | Shroud       | Singularity   |
 
-Choose a fighter and equip three of their six spells before practice or joining a room. All three slots start filled. To replace a spell, select its Q, E or R slot, then click an unequipped card. You can also remove a spell by clicking its card. Each fighter keeps their draft while you compare spellbooks. Locking in keeps your kit through rounds and rematches.
-
-| Fighter | Primary  | Mobility | Spell choices                             |
-| ------- | -------- | -------- | ----------------------------------------- |
-| Cael    | Flare    | Dash     | Nova, Storm, Mend, Frost, Vortex, Ward    |
-| Varr    | Salvo    | Rush     | Blast, Meteor, Recoil, Nova, Vortex, Ward |
-| Iria    | Shard    | Blink    | Vortex, Frost, Ward, Blast, Meteor, Mend  |
-| Sola    | Sunburst | Glide    | Blast, Mend, Meteor, Nova, Storm, Recoil  |
-| Ren     | Gale     | Rush     | Vortex, Nova, Recoil, Frost, Storm, Mend  |
-| Nyx     | Eclipse  | Blink    | Storm, Ward, Frost, Blast, Meteor, Recoil |
+A spell takes two steps. Press its number to take it in hand, and the ground shows where it will land. Click to cast it. A right click, Escape or the same number puts it away. Red means out of range. A cast that is refused costs nothing.
 
 ## Sky Citadel
 
-The arena floats above lava. Its reflective stone floor shrinks during the fight. Chain hits within four seconds to raise the letter grade shown at the lower right. Win the round by surviving. Grades are for style and do not affect damage or scoring.
+The arena is a round floor 44 metres across over a lake of lava. Twelve stone pillars stop bolts for good. Five crystals stop them too and shatter on the third hit. Spells that strike a marked place reach behind cover. A round lasts 75 seconds, and after the first 20 the floor falls away from the edge inwards.
 
-A hit knocks the fighter back and scatters sparks. Harder hits add shock arcs and a deeper impact sound. Red numbers beside your fighter show health lost. Gold numbers show damage you dealt. A red marker around the crosshair indicates the direction you were struck from. The system reduced motion preference turns off the camera kick and red screen edges.
+The lower your health, the farther a blow throws you. Heavy blows knock you off your feet. Lava drains health, so get back to the floor. Within half a second of a blow, the dodge breaks you free even while it recharges. That uses an escape charge, which returns after seven seconds.
 
-Upgrade your primary spell or any of your three equipped spells by clicking, tapping or pressing 1 through 4. The cards show the next rank and its benefit. Attack spells gain damage, Mend heals more, Ward lasts longer and Recoil recharges faster. You can upgrade the same spell multiple times. A +1 on an icon indicates one upgrade. Everyone has up to 12 seconds to choose before the primary spell upgrades automatically. A rematch resets all ranks.
+Burn costs two health a second. Chill slows you by 30 %. Shock halves how fast attacks recharge.
+
+Between rounds you choose one upgrade for your attack or a spell, for the rest of the match. Click or tap a card, or press F for the attack and 1 to 4 for the spells. If you don't choose in time, the attack goes up. A rematch starts from scratch.
 
 ## Animation viewer
 
-Open `/?viewer=1` for every fighter's movement, dodges, casts and hit reactions in the [Animation Lab](../../packages/animation-lab/README.md). The viewer records the game's 52-joint poses at 120 steps a second for scrubbing, measurements and comparisons. The sweep checks estimated toe contacts, knee and wrist limits, joint speeds and loop continuity. The portable HTML leaves the viewer out.
+Open `/?viewer=1` for every fighter's movement, casts, hits and deaths in the [Animation Lab](../../packages/animation-lab/README.md). The portable HTML leaves it out. See the [motion notes](art/MOTION.md).
 
 ## Controls
 
-| Input                            | Action                                                  |
-| -------------------------------- | ------------------------------------------------------- |
-| WASD or left-side drag           | Move relative to the camera                             |
-| Mouse, arrows or right-side drag | Turn horizontally and adjust aim distance vertically    |
-| Right mouse button               | Hold for precision aiming                               |
-| Mouse wheel                      | Adjust ground spell distance                            |
-| Hold F or left click             | Fire bolts that strike the first opponent in their path |
-| Space                            | Jump, then tap again in midair for a second lift        |
-| Shift                            | Use your movement skill or break knockback              |
-| Q                                | Cast your first equipped spell                          |
-| E                                | Cast your second equipped spell                         |
-| R                                | Cast your third equipped spell                          |
-| Tab or tap the flag              | Toggle standings and radar                              |
-| Escape                           | Pause practice or open the live match menu              |
+| Action                            | Keyboard and mouse     | Touch                  | Controller   |
+| --------------------------------- | ---------------------- | ---------------------- | ------------ |
+| Move                              | WASD                   | Drag on the left half  | Left stick   |
+| Turn, and set how far you aim     | Mouse, arrows or wheel | Drag on the right half | Right stick  |
+| Attack, or cast the spell in hand | Left click or F        | Attack icon            | RT           |
+| Take a spell in hand              | 1, 2, 3, 4             | Spell icons            | X, Y, RB, LB |
+| Put the spell away                | Right click or Escape  | Its icon again         | LT           |
+| Dodge                             | Shift                  | Dodge icon             | B            |
+| Jump, and again in the air        | Space                  | Jump icon              | A            |
+| Standings and map                 | Tab                    | Flag                   | Back         |
+| Pause, or the online match menu   | Escape                 | Pause                  | Start        |
 
-On a controller, the sticks move and aim. RT fires, A jumps and B dodges. X, Y and RB cast your three spells. Start pauses and Back toggles standings.
+Hold the right button for finer aim. Click the arena to capture the mouse.
 
-The game starts silent. Turn sound on with the speaker on the title screen or the pause menu; your choice is remembered.
-
-On the 28-metre platform, blue obelisks block incoming bolts and shockwaves permanently. Amber crystals lose one glowing band per bolt and shatter on the third hit. Ground spells can strike behind cover. Gain enough height to clear a bolt, a shockwave or a marked ground strike. Jumping does not shield you from the lava.
-
-Press Space or tap Jump once for each lift. The second jump starts from your current height. Iria and Nyx can Blink up to 5 metres in the movement direction or along their aim when stationary. This crosses cover and works in the air. Press Shift or tap your mobility skill within half a second of a hit to break knockback. If your dash is recharging, this consumes a separate escape charge that returns after seven seconds. The orb beside your health shows escape charge.
-
-Use the spell icons on touchscreens. Landscape offers the most room. The numbers and colored accents identify fighters. You aim every shot yourself. The crosshair shows your line of fire. Aim up to reach farther or down to cast closer. The violet circle shows Storm’s landing area and the cyan ring shows Nova’s reach while each is ready. The white arrow on the radar marks your position. Click the arena to capture the mouse and press Escape to release it. As health falls, incoming hits launch you farther. Lava drains health, so dash back to safety. The platform starts shrinking after 15 seconds.
+The game starts silent. Turn sound on with the speaker on the title screen or the pause menu. Your choice is remembered. The system's reduced motion setting turns off camera shake, screen flashes and drifting scenery.
 
 ## Build and check
 
-Run `pnpm build` here, then `node tools/portable.mts` to create `dist/Riftveil.html`. The web build can also be served directly from dist at the root of an HTTP site. Run `pnpm test` for deterministic combat tests.
+Run `pnpm build` here, then `node tools/portable.mts` to create `dist/Riftveil.html`. The web build can also be served from `dist` at the root of an HTTP site. `pnpm test` runs the tests for combat, motion and the arena.
 
-With the development server running and Chromium installed at /usr/bin/chromium, run `node tools/check.mts` to capture practice. Use `node tools/lighting-check.mts desktop 6` or `node tools/lighting-check.mts mobile 3` to measure five eight-player scenes, including the shadow and reflection passes. See the [comparison and test conditions](art/QA.md#lighting-and-performance). Replace the sample count with `pace` for [consecutive frame timing](art/QA.md#combat-visibility-and-frame-pacing). The following tests use private rooms on the local relay, so run `pnpm dev:party` too.
+These need the development server and Chromium at `/usr/bin/chromium`. Set `TEST_URL` for another address.
 
-| Command                          | Coverage                                                                                       |
-| -------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `node tools/check.mts relay`     | Eight rendered browser clients, reduced frame rate, three scored rounds and a rematch          |
-| `node tools/check.mts net`       | Eight rendered clients with reduced pixel density and presentation rate for software rendering |
-| `node tools/check.mts migration` | Disconnect, late join, and host transfer at reduced resolution                                 |
+| Command                                     | What it does                                                                                          |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `node tools/check.mts`                      | Plays practice: selection, pause, all four spells, an upgrade, the results and a rematch              |
+| `node tools/lighting-check.mts desktop 6`   | Draw calls, triangles and frame time of five moments in a fight of eight. `mobile` for the phone tier |
+| `node tools/lighting-check.mts mobile pace` | The same for consecutive frames                                                                       |
 
-## Production notes
+These use private rooms on the local relay, so run `pnpm dev:party` too.
 
-The six custom Meshy fighters share a 52-bone Mixamo skeleton layout and a single 13-clip OpenGame animation library. The title and selection artwork are painted interpretations of the arena models. Lora and Kaushan Script are bundled with their SIL Open Font Licenses in `public/`. See [fighter assets and motion](art/MOTION.md) for sources, usage terms and runtime details. The ten Sound clips include a wind bed, impacts and hazard cues. No Spellscape model, game code, or audio is bundled.
+| Command                          | What it does                                                           |
+| -------------------------------- | ---------------------------------------------------------------------- |
+| `node tools/check.mts relay`     | Eight clients, a whole match and a rematch                             |
+| `node tools/check.mts net`       | The same with fewer pixels and frames, for software rendering          |
+| `node tools/check.mts handoff`   | The host leaves after the last round and someone else starts a rematch |
+| `node tools/check.mts migration` | Someone drops, someone joins late, then the host leaves mid-match      |
+| `node tools/results-check.mts`   | Two clients from the last knockout through the results to a rematch    |
 
-Online play trusts the current host. It does not provide ranked matchmaking, durable match persistence or a dedicated authoritative server.
+Two files in `public/` are made by scripts. Run them after changing what they read.
 
-Additional checks with the dev server running include `node tools/check.mts handoff` for host departure after victory, `node tools/results-check.mts` for a controlled final knockout with two rendered clients, and `node tools/render-check.mts` for sampled poses. See [QA notes](art/QA.md) for the results and limitations.
+- `node src/world/bake.ts` writes `shade.bin`, the light and shadow baked into the ruins. Run it after any change to `src/world/ruins.ts`, `masonry.ts` or `mason.ts` that moves or adds a stone.
+- `node tools/bake-motion.mts` writes `motion.bin`, the captured motion clips.
+
+See the [art direction](art/LOOK.md), the [motion notes](art/MOTION.md) and the [QA notes](art/QA.md).
+
+## Credits
+
+- **Fighters**: custom models made with Meshy, on a shared Mixamo skeleton layout. The title and selection paintings show the same six.
+- **Motion**: drawn by hand for this game as key poses. A few clips for walking and running come from [Quaternius](https://quaternius.com) and [Mesh2Motion](https://mesh2motion.org), both CC0.
+- **Sound**: effects generated with ElevenLabs.
+- **Type**: Lora and Kaushan Script, with their SIL Open Font Licenses in `public/`.
+
+Online play trusts the current host. There is no ranked matchmaking, no saved matches and no dedicated server.

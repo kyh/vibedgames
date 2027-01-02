@@ -11,12 +11,13 @@ import {
   limb,
   rubble,
   rush,
-  slab,
   sparks,
   touch,
   trail,
 } from "../fx/index.ts";
 import type { Body, SpellFx, Stage } from "../fx/types.ts";
+import { crust, molten, settle, warmLava } from "./varr-lava.ts";
+import type { Crust } from "./varr-lava.ts";
 import { shell } from "./varr-shell.ts";
 import { during, sheath, stone } from "./varr-stone.ts";
 
@@ -68,36 +69,37 @@ const salvo: SpellFx = {
   },
   bolt: (stage) => {
     const rock = stone(stage, "boulder");
-    const fire = sheath(stage);
-    const tail = trail(stage, { color: "#ff8028", hot: 0.9, life: 0.16, solid: 0.45, width: 0.11 });
+    const fire = trail(stage, { color: "#ff8a14", hot: 0.22, life: 0.19, solid: 1, width: 0.24 });
+    const smoke = trail(stage, { color: "#1d1715", life: 0.55, solid: 0.8, width: 0.17 });
     const spin = tumbler(between(13, 19));
-    const big = between(0.2, 0.26);
+    const big = between(0.25, 0.31);
     const last = new T.Vector3();
+    const behind = new T.Vector3();
     let since = 0;
 
     return {
       end: (at) => {
         rock.free();
         fire.end();
-        tail.end();
+        smoke.end();
         const stop = at ?? last;
         rubble(stage, {
           at: stop,
           color: basalt,
-          count: at ? 6 : 4,
-          heat: 1,
+          count: at ? 7 : 4,
+          heat: 1.4,
           life: [0.5, 1.1],
-          size: [0.02, 0.06],
-          speed: [1.5, 4.5],
+          size: [0.03, 0.085],
+          speed: [1.5, 5],
           spread: 1.1,
         });
         dust(stage, {
           at: stop,
           color: soot,
           count: 2,
-          density: 0.35,
+          density: 0.45,
           life: [0.3, 0.6],
-          size: [0.16, 0.34],
+          size: [0.2, 0.4],
           speed: [0.5, 1.6],
           spread: 2,
         });
@@ -105,33 +107,38 @@ const salvo: SpellFx = {
       update: (at, ahead, age, dt) => {
         last.copy(at);
         const grown = Math.min(1, 0.45 + age * 7);
-        rock.place(at, spin(dt), size.set(1.15, 0.9, 1).multiplyScalar(big * grown), 3.2);
-        fire.move(at, ahead, big * 1.25, Math.min(1, age * 9));
-        tail.push(at);
+        rock.place(at, spin(dt), size.set(1.15, 0.9, 1).multiplyScalar(big * grown), 2.7);
+        fire.push(behind.copy(at).addScaledVector(ahead, -big * 0.4));
+        behind.addScaledVector(ahead, -Math.min(1.5, age * 24));
+        behind.y += 0.14 + 0.06 * Math.sin(age * 38 + big * 90);
+        smoke.push(behind);
         since += dt;
 
-        if (since > 0.05) {
+        if (since > 0.045) {
           since = 0;
-          way.copy(ahead).multiplyScalar(-1);
+          way.copy(ahead).multiplyScalar(-0.6).setY(0.5);
           dust(stage, {
-            at,
+            at: behind,
             color: soot,
             count: 1,
-            density: 0.28,
-            life: [0.25, 0.45],
-            size: [0.1, 0.2],
-            speed: 0.6,
-            spread: 0.6,
+            density: 0.42,
+            heat: 0.9,
+            inner: lava,
+            life: [0.35, 0.65],
+            rise: 0.7,
+            size: [0.14, 0.27],
+            speed: 0.7,
+            spread: 0.5,
             way,
           });
           sparks(stage, {
             at,
             color: gold,
-            count: 2,
-            life: [0.25, 0.5],
-            size: [0.007, 0.013],
-            speed: [1, 3],
-            spread: 0.8,
+            count: 4,
+            life: [0.25, 0.55],
+            size: [0.013, 0.028],
+            speed: [1, 3.5],
+            spread: 0.9,
             way,
           });
         }
@@ -140,17 +147,41 @@ const salvo: SpellFx = {
   },
   hit: (stage, { at, victim, way: blow }) => {
     touch(stage, victim, lava, 0.4, 0.14);
-    flash(stage, { at, color: lava, life: 0.09, size: 0.6, way: blow });
-    way.copy(blow).multiplyScalar(-0.6).setY(0.7).normalize();
+    flash(stage, { at, color: lava, life: 0.11, size: 1, way: blow });
+    way.copy(blow).multiplyScalar(-0.5).setY(0.8).normalize();
     sparks(stage, {
       at,
       color: gold,
-      count: 12,
-      life: [0.15, 0.4],
-      size: [0.009, 0.018],
+      count: 24,
+      life: [0.2, 0.5],
+      size: [0.018, 0.04],
       speed: [3, 9],
       spread: 0.9,
       way,
+    });
+    rubble(stage, {
+      at,
+      color: basalt,
+      count: 9,
+      heat: 1.9,
+      life: [0.5, 1],
+      size: [0.05, 0.13],
+      speed: [2.5, 6],
+      spread: 0.8,
+      way,
+    });
+    dust(stage, {
+      at,
+      color: soot,
+      count: 3,
+      density: 0.5,
+      heat: 2.2,
+      inner: lava,
+      life: [0.3, 0.6],
+      size: [0.3, 0.6],
+      speed: [1.5, 4],
+      spread: 0.6,
+      way: blow,
     });
 
     if (victim.index === stage.local) {
@@ -167,20 +198,24 @@ const bank = (stage: Stage, at: T.Vector3, heading: number) => {
     const angle = heading + i * 0.34 + between(-0.1, 0.1);
     const width = between(0.26, 0.44) * (1.25 - Math.abs(i) * 0.13);
 
-    slab(stage, {
-      delay: Math.random() * 0.04,
-      ember: lava,
-      heat: 0.8,
-      hold: between(1.3, 1.9),
-      lean: angle + Math.PI,
-      lift: width * 0.45,
-      sinks: 0.5,
-      thick: width * between(0.4, 0.6),
-      tilt: between(0.6, 1),
-      width,
-      x: at.x + Math.cos(angle) * 0.95,
-      z: at.z + Math.sin(angle) * 0.95,
-    });
+    settle(
+      stage,
+      {
+        delay: Math.random() * 0.04,
+        ember: lava,
+        heat: 0.8,
+        hold: between(1.3, 1.9),
+        lean: angle + Math.PI,
+        lift: width * 0.45,
+        sinks: 0.5,
+        thick: width * between(0.4, 0.6),
+        tilt: between(0.6, 1),
+        width,
+        x: at.x + Math.cos(angle) * 0.95,
+        z: at.z + Math.sin(angle) * 0.95,
+      },
+      false,
+    );
   }
 };
 
@@ -270,20 +305,24 @@ const charge: SpellFx = {
               .addScaledVector(course, next + between(-0.45, 0.45))
               .addScaledVector(across, hand * between(0.4, 0.95));
 
-            slab(stage, {
-              delay: 0,
-              ember: lava,
-              heat: 0.9,
-              hold: between(0.9, 1.7),
-              lean: heading + hand * (Math.PI / 2 + between(-0.2, 1.1)),
-              lift: width * 0.3,
-              sinks: between(0.35, 0.6),
-              thick: width * 0.5,
-              tilt: between(0.25, 1.1),
-              width,
-              x: point.x,
-              z: point.z,
-            });
+            settle(
+              stage,
+              {
+                delay: 0,
+                ember: lava,
+                heat: 0.9,
+                hold: between(0.9, 1.7),
+                lean: heading + hand * (Math.PI / 2 + between(-0.2, 1.1)),
+                lift: width * 0.3,
+                sinks: between(0.35, 0.6),
+                thick: width * 0.5,
+                tilt: between(0.25, 1.1),
+                width,
+                x: point.x,
+                z: point.z,
+              },
+              false,
+            );
           }
 
           point.copy(from).addScaledVector(course, next).setY(0.08);
@@ -357,15 +396,6 @@ const drag = (stage: Stage, body: Body, seconds: number) => {
   }
 };
 
-interface Form {
-  heat: number;
-  hold: number;
-  lean: number;
-  lift: number;
-  sinks: number;
-  tilt: number;
-}
-
 const cinderwave: SpellFx = {
   windup: (stage, { body, spell, way: ahead }) => {
     limb(stage, body, "right", spell.windup + 0.35, { color: "#ff7a30", hot: 0.45, width: 0.09 });
@@ -399,10 +429,20 @@ const cinderwave: SpellFx = {
     const step = stage.low ? 0.85 : 0.52;
     let next = 0.9;
     let count = 0;
+    molten(stage, {
+      at: point.copy(from).addScaledVector(course, 0.7),
+      cool: 1.7,
+      heat: 1.6,
+      length: Math.max(0.5, first.length - 0.7),
+      life: 4.6,
+      radius: first.radius,
+      spread: first.duration,
+      way: course,
+    });
     crack(stage, {
       at: point.copy(from).addScaledVector(course, 2),
       color: lava,
-      heat: 1.3,
+      heat: 0.5,
       length: Math.max(0.5, first.length - 2),
       life: 5,
       radius: first.radius * 0.95,
@@ -410,50 +450,51 @@ const cinderwave: SpellFx = {
       way: course,
     });
 
-    const stand = (along: number, off: number, width: number, form: Form) => {
+    const stand = (
+      along: number,
+      off: number,
+      form: Omit<Crust, "delay" | "thick" | "x" | "z">,
+    ) => {
       point.copy(from).addScaledVector(course, along).addScaledVector(across, off);
 
-      slab(stage, {
+      crust(stage, {
+        ...form,
         delay: Math.random() * 0.03,
-        ember: lava,
-        heat: form.heat,
-        hold: form.hold,
-        lean: form.lean,
-        lift: width * form.lift,
-        sinks: form.sinks,
-        thick: width * between(0.35, 0.6),
-        tilt: form.tilt,
-        width,
+        thick: form.width * between(0.22, 0.36),
         x: point.x,
         z: point.z,
       });
     };
 
     const row = (along: number) => {
-      const swell = lerp(0.8, 1.5, along / first.length);
+      const swell = lerp(0.8, 1.4, along / first.length);
       count += 1;
 
       for (const side of [-1, 1]) {
-        const width = between(0.45, 0.78) * swell;
+        const width = between(0.42, 0.68) * swell;
 
-        stand(along + side * between(0, 0.2), side * between(0.08, 0.5), width, {
-          heat: 2.2,
-          hold: between(0.1, 0.24),
+        stand(along + side * between(0, 0.2), side * between(0.12, 0.6), {
+          cools: 0.5,
+          heat: 1.5,
+          hold: between(0.12, 0.26),
           lean: heading + Math.PI + between(-0.7, 0.7),
-          lift: between(0.8, 1.25),
-          sinks: 0.28,
+          life: between(0.75, 1.15),
+          lift: width * between(0.6, 1.1),
           tilt: between(0.85, 1.35),
+          width,
         });
 
-        const bulk = (0.2 + 0.5 * Math.random() ** 1.5) * swell;
+        const bulk = between(0.2, 0.42) * swell;
 
-        stand(along + between(-0.5, 0.5), side * (first.radius - bulk * between(0.5, 1)), bulk, {
-          heat: between(0.3, 1.3),
-          hold: between(1.9, 3),
-          lean: heading + side * (Math.PI / 2 + between(-0.9, 0.9)),
-          lift: between(0.15, 0.7),
-          sinks: between(0.4, 0.7),
-          tilt: between(0.25, 1.15),
+        stand(along + between(-0.4, 0.4), side * (first.radius - bulk * between(0.7, 1)), {
+          cools: 0.6,
+          heat: 1.2,
+          hold: between(0.1, 0.4),
+          lean: heading + side * (Math.PI / 2 + between(-0.6, 0.6)),
+          life: between(2.6, 4),
+          lift: bulk * between(0.1, 0.5),
+          tilt: between(0.3, 0.9),
+          width: bulk,
         });
       }
 
@@ -502,13 +543,15 @@ const cinderwave: SpellFx = {
     return {
       end: () => {
         for (const off of [-0.72, -0.1, 0.6]) {
-          stand(first.length - between(0.2, 0.6), off * first.radius, between(0.75, 1), {
+          stand(first.length - between(0.4, 0.8), off * first.radius * 0.85, {
+            cools: 0.55,
             heat: 1.6,
-            hold: between(2, 2.8),
+            hold: between(1.6, 2.2),
             lean: heading + Math.PI - off * 0.9,
-            lift: between(0.5, 0.95),
-            sinks: 0.7,
-            tilt: between(0.8, 1.25),
+            life: between(2.8, 3.4),
+            lift: between(0.35, 0.7),
+            tilt: between(0.8, 1.2),
+            width: between(0.6, 0.85),
           });
         }
 
@@ -561,16 +604,42 @@ const cinderwave: SpellFx = {
 };
 
 const rims = [
-  { count: 11, far: [0.4, 0.54], heat: 1.2, tilt: [0.5, 1], turned: Math.PI, width: [0.45, 0.8] },
   {
-    count: 15,
-    far: [0.6, 0.78],
-    heat: 0.4,
+    count: 10,
+    far: [0.36, 0.52],
+    heat: 1.2,
+    stay: 0,
+    tilt: [0.5, 1],
+    turned: Math.PI,
+    width: [0.4, 0.7],
+  },
+  {
+    count: 14,
+    far: [0.58, 0.76],
+    heat: 0.5,
+    stay: 0,
     tilt: [0.75, 1.25],
     turned: Math.PI,
-    width: [0.7, 1.35],
+    width: [0.6, 1.1],
   },
-  { count: 20, far: [0.74, 0.96], heat: 0.1, tilt: [0.15, 0.6], turned: 0, width: [0.25, 0.6] },
+  {
+    count: 6,
+    far: [0.78, 0.9],
+    heat: 0.3,
+    stay: 6,
+    tilt: [0.7, 1.15],
+    turned: Math.PI,
+    width: [0.7, 1.05],
+  },
+  {
+    count: 18,
+    far: [0.74, 0.96],
+    heat: 0.1,
+    stay: 0,
+    tilt: [0.15, 0.6],
+    turned: 0,
+    width: [0.25, 0.6],
+  },
 ] as const;
 
 const raiseRim = (stage: Stage, at: T.Vector3, radius: number) => {
@@ -583,20 +652,24 @@ const raiseRim = (stage: Stage, at: T.Vector3, radius: number) => {
       const width = between(ring.width[0], ring.width[1]);
       const far = Math.min(between(ring.far[0], ring.far[1]) * radius, radius - width * 0.5);
 
-      slab(stage, {
-        delay: (far / radius) * 0.09 + Math.random() * 0.03,
-        ember: lava,
-        heat: ring.heat,
-        hold: between(2.4, 3.2),
-        lean: angle + ring.turned + between(-0.6, 0.6),
-        lift: width * between(0.35, 0.75),
-        sinks: between(0.5, 0.9),
-        thick: width * between(0.4, 0.65),
-        tilt: between(ring.tilt[0], ring.tilt[1]),
-        width,
-        x: at.x + Math.cos(angle) * far,
-        z: at.z + Math.sin(angle) * far,
-      });
+      settle(
+        stage,
+        {
+          delay: (far / radius) * 0.09 + Math.random() * 0.03,
+          ember: lava,
+          heat: ring.heat,
+          hold: between(2.4, 3.2),
+          lean: angle + ring.turned + between(-0.6, 0.6),
+          lift: width * between(0.35, 0.75),
+          sinks: between(0.5, 0.9),
+          thick: width * between(0.4, 0.65),
+          tilt: between(ring.tilt[0], ring.tilt[1]),
+          width,
+          x: at.x + Math.cos(angle) * far,
+          z: at.z + Math.sin(angle) * far,
+        },
+        i < ring.stay,
+      );
     }
   }
 };
@@ -630,7 +703,7 @@ const meteor: SpellFx = {
   zone: (stage, first) => {
     const to = new T.Vector3(first.x, 0.3, first.z);
 
-    const from = new T.Vector3(first.fx * 9 - first.fz * 7, 13, first.fz * 9 + first.fx * 7).add(
+    const from = new T.Vector3(-first.fx * 6 - first.fz * 8, 11, -first.fz * 6 + first.fx * 8).add(
       to,
     );
 
@@ -639,17 +712,16 @@ const meteor: SpellFx = {
     const rock = stone(stage, "boulder");
     const fire = sheath(stage);
     const spin = tumbler(2.6);
-    const smoke = trail(stage, { color: "#2b2220", life: 0.7, solid: 0.75, width: 0.75 });
+    const smoke = trail(stage, { color: "#2b2220", life: 0.7, solid: 0.75, width: 0.95 });
     const light = { color: glare, distance: 13, intensity: 0, position: new T.Vector3() };
     let since = 0;
-    crack(stage, {
+    molten(stage, {
       at: to,
-      color: lava,
-      heat: 0.5,
-      life: first.duration + 0.5,
+      grow: first.duration,
+      heat: 1.05,
+      life: first.duration + 0.4,
       radius: first.radius,
-      spread: first.duration,
-      style: "scorch",
+      spread: 0.3,
     });
 
     return {
@@ -660,9 +732,9 @@ const meteor: SpellFx = {
       },
       update: (zone, dt) => {
         const fall = Math.min(1, 1 - zone.life / zone.duration);
-        at.lerpVectors(from, to, fall ** 1.6);
-        rock.place(at, spin(dt), size.setScalar(1.2), 1.5);
-        fire.move(at, course, 1.28, Math.min(1, fall * 5));
+        at.lerpVectors(from, to, fall ** 1.05);
+        rock.place(at, spin(dt), size.setScalar(1.5), 1.6);
+        fire.move(at, course, 1.6, Math.min(1, fall * 5));
         smoke.push(at);
         light.position.copy(at).setY(Math.max(1, at.y));
         light.intensity = 20 + 50 * fall;
@@ -721,7 +793,7 @@ const meteor: SpellFx = {
       life: 0.5,
     });
     crack(stage, { at, color: lava, heat: 1.8, life: 6, radius: radius * 1.12, spread: 0.14 });
-    crack(stage, { at, color: lava, heat: 0.6, life: 5, radius: radius * 0.8, style: "scorch" });
+    molten(stage, { at, cool: 1.4, heat: 1.3, life: 5, radius: radius * 0.62, spread: 0.12 });
     raiseRim(stage, at, radius);
     dustRing(stage, {
       at: spot,
@@ -800,9 +872,10 @@ const meteor: SpellFx = {
       (age) => {
         light.intensity = 22 * Math.exp(-age * 1.2);
         stage.shine(light);
+        const melt = T.MathUtils.smoothstep(age, 0.25, 0.72);
         const sink = Math.max(0, age - 2.4) / 0.7;
-        point.copy(rest).setY(rest.y - sink * sink * 1.6);
-        rock.place(point, lie, size.set(1.2, 1.1, 1.15), 1.9 * Math.exp(-age * 0.55));
+        point.copy(rest).setY(rest.y - melt * 1.35 - sink * sink * 0.6);
+        rock.place(point, lie, size.set(1.45, 1.2, 1.4), 1.9 * Math.exp(-age * 0.45));
       },
       rock.free,
     );
@@ -810,10 +883,11 @@ const meteor: SpellFx = {
 };
 
 const rings = [
-  { count: 8, far: [0.24, 0.36], hold: 2.5, tilt: [0.25, 0.6], width: [0.35, 0.6] },
-  { count: 13, far: [0.42, 0.6], hold: 3, tilt: [0.5, 1.05], width: [0.5, 0.95] },
-  { count: 16, far: [0.66, 0.84], hold: 3.3, tilt: [0.6, 1.25], width: [0.45, 1.05] },
-  { count: 34, far: [0.3, 0.97], hold: 2.9, tilt: [0.15, 1.1], width: [0.14, 0.34] },
+  { count: 8, far: [0.24, 0.36], hold: 2.5, stay: 0, tilt: [0.25, 0.6], width: [0.35, 0.6] },
+  { count: 13, far: [0.42, 0.6], hold: 3, stay: 0, tilt: [0.5, 1.05], width: [0.5, 0.95] },
+  { count: 12, far: [0.66, 0.82], hold: 3.1, stay: 0, tilt: [0.6, 1.25], width: [0.45, 1] },
+  { count: 6, far: [0.8, 0.9], hold: 3.3, stay: 6, tilt: [0.75, 1.2], width: [0.65, 1.05] },
+  { count: 34, far: [0.3, 0.97], hold: 2.9, stay: 0, tilt: [0.15, 1.1], width: [0.14, 0.34] },
 ] as const;
 
 const rear = (stage: Stage, at: T.Vector3, radius: number) => {
@@ -826,20 +900,24 @@ const rear = (stage: Stage, at: T.Vector3, radius: number) => {
       const width = between(ring.width[0], ring.width[1]);
       const far = Math.min(between(ring.far[0], ring.far[1]) * radius, radius - width * 0.5);
 
-      slab(stage, {
-        delay: (far / radius) * 0.2 + Math.random() * 0.03,
-        ember: lava,
-        heat: 0.55 * (1 - far / radius),
-        hold: ring.hold * between(0.85, 1.1),
-        lean: angle + (Math.random() < 0.24 ? 0 : Math.PI) + between(-0.8, 0.8),
-        lift: width * between(0.3, 0.95),
-        sinks: between(0.5, 0.9),
-        thick: width * between(0.35, 0.6),
-        tilt: between(ring.tilt[0], ring.tilt[1]),
-        width,
-        x: at.x + Math.cos(angle) * far,
-        z: at.z + Math.sin(angle) * far,
-      });
+      settle(
+        stage,
+        {
+          delay: (far / radius) * 0.14 + Math.random() * 0.03,
+          ember: lava,
+          heat: 0.55 * (1 - far / radius),
+          hold: ring.hold * between(0.85, 1.1),
+          lean: angle + (Math.random() < 0.24 ? 0 : Math.PI) + between(-0.8, 0.8),
+          lift: width * between(0.3, 0.95),
+          sinks: between(0.5, 0.9),
+          thick: width * between(0.35, 0.6),
+          tilt: between(ring.tilt[0], ring.tilt[1]),
+          width,
+          x: at.x + Math.cos(angle) * far,
+          z: at.z + Math.sin(angle) * far,
+        },
+        i < ring.stay,
+      );
     }
   }
 };
@@ -861,7 +939,7 @@ const quake: SpellFx = {
   },
   release: (stage, { body, way: ahead }) => {
     body.foot(spot).setY(0.06);
-    crater(stage, { at: spot, hold: 1.5, mess: 0.7, radius: 1.35 });
+    crater(stage, { at: spot, hold: 0.5, mess: 0.5, radius: 1.2 });
     way.copy(ahead).multiplyScalar(0.5).setY(1).normalize();
     rush(stage, {
       at: spot,
@@ -989,11 +1067,12 @@ const warm = (stage: Stage) => {
   stone(stage, "plate").free();
   stone(stage, "boulder").free();
   sheath(stage).end();
+  warmLava(stage);
 };
 
 export const varr = {
   charge: { ...charge, warm },
-  cinderwave,
+  cinderwave: { ...cinderwave, warm },
   meteor: { ...meteor, warm },
   quake,
   salvo: { ...salvo, warm },

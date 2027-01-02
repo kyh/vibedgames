@@ -13,7 +13,8 @@ const seat = z.int().min(0).max(7);
 const time = z.number();
 const point = { x: z.number(), z: z.number() };
 const velocity = { vx: z.number(), vz: z.number() };
-const placed = { ...point, id: z.int(), i: seat, kind: z.string(), life: time, bonus: z.number() };
+const word = z.string().max(24);
+const placed = { ...point, id: z.int(), i: seat, kind: word, life: time, bonus: z.number() };
 
 const fighter = z.object({
   ...point,
@@ -23,6 +24,8 @@ const fighter = z.object({
     .min(0)
     .max(heroes.length - 1),
   target: z.int().min(-1).max(7),
+  foe: z.int().min(-1).max(7),
+  bot: z.boolean(),
   h: z.number().min(0).max(100),
   dx: z.number(),
   dz: z.number(),
@@ -44,6 +47,10 @@ const fighter = z.object({
   doubleJumped: z.boolean(),
   jumpHeld: z.boolean(),
   jumpCd: time,
+  jumpWish: time,
+  dashWish: time,
+  fireWish: time,
+  fireHeld: z.boolean(),
   escapeCd: time,
   recovery: time,
   dashHeld: z.boolean(),
@@ -64,13 +71,15 @@ const fighter = z.object({
   pick,
 });
 
+const recent = 24;
+
 const event = z.object({
   ...point,
   id: z.int(),
-  k: z.string(),
+  k: word,
   i: seat,
   t: time,
-  spell: z.string().optional(),
+  spell: word.optional(),
   owner: z.int().min(-1).max(7).optional(),
   damage: z.number().optional(),
   radius: z.number().positive().optional(),
@@ -85,31 +94,33 @@ const event = z.object({
 export const worldPacket = z.object({
   ack: z.array(z.number().nullable()).max(8),
   serial: z.int(),
-  seats: z.array(z.string()).max(8),
+  seats: z.array(z.string().max(128)).max(8),
   t: time,
   s: z.object({
     phase: z.enum(["ready", "draw", "pick", "fight", "end"]),
     time,
     r: z.number(),
     coverHp: z.array(z.int().min(0).max(3)).length(cover.length),
-    shots: z.array(z.object({ ...placed, ...velocity })),
-    zones: z.array(
-      z.object({
-        ...placed,
-        fx: z.number(),
-        fz: z.number(),
-        duration: z.number().positive(),
-        radius: z.number().positive(),
-        length: z.number().min(0),
-        hits: z.array(seat).max(8),
-      }),
-    ),
+    shots: z.array(z.object({ ...placed, ...velocity })).max(96),
+    zones: z
+      .array(
+        z.object({
+          ...placed,
+          fx: z.number(),
+          fz: z.number(),
+          duration: z.number().positive(),
+          radius: z.number().positive(),
+          length: z.number().min(0),
+          hits: z.array(seat).max(8),
+        }),
+      )
+      .max(64),
     p: z.array(fighter).length(8),
     t: time,
     round: z.int(),
     score: z.array(z.int().min(0).max(3)).length(8),
     id: z.int(),
-    events: z.array(event),
+    events: z.array(event).max(recent),
     win: z.int().min(-1).max(7).optional(),
   }),
 });
@@ -147,7 +158,7 @@ export const snapshot = (s: Game) => ({
   ...trim(s),
   coverHp: [...s.coverHp],
   p: s.p.map((a) => ({ ...trim(a), cd: a.cd.map(round) })),
-  events: s.events.slice(-24).map((e) => ({ ...trim(e) })),
+  events: s.events.slice(-recent).map((e) => ({ ...trim(e) })),
   shots: s.shots.map((q) => ({ ...trim(q) })),
   zones: s.zones.map((q) => ({ ...trim(q), hits: [...q.hits] })),
 });

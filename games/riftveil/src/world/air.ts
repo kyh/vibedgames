@@ -1,4 +1,5 @@
 import * as T from "three";
+import { arenaRadius } from "../arena.ts";
 
 const elevation = T.MathUtils.degToRad(33);
 const azimuth = T.MathUtils.degToRad(18);
@@ -18,7 +19,7 @@ export const air = () => ({
   glow: { value: new T.Color(0xff_d9_ab) },
   day: { value: 1 },
   clock: { value: 0 },
-  ground: { value: 0 },
+  ground: { value: arenaRadius },
   focus: { value: new T.Vector3() },
 });
 
@@ -50,16 +51,20 @@ vec3 veil(vec3 c,vec3 world,float density){
 
 export const hazeDensity = 0.0085;
 
-/** Opens a hole in whatever stands between the camera and the fighter it follows. */
+/**
+ * `clearView` is how much there is to see of what stands between the camera and the fighter it follows,
+ * 0 to 1. It belongs in the alpha of a material with `alphaToCoverage`: the samples of a pixel share it
+ * out, so the edge is soft and shows no dots. Without samples the edge is hard.
+ */
 export const window = `
-void clearView(vec3 world){
-  vec3 line=focus-cameraPosition;
-  float reach=dot(line,line);
-  float t=clamp(dot(world-cameraPosition,line)/reach,0.,1.);
-  float gap=length(world-cameraPosition-line*t);
-  float hole=(1.-smoothstep(.55,1.15,gap/mix(.9,1.,t)))*(1.-smoothstep(.8,.93,t));
-  hole=max(hole,1.-smoothstep(.5,1.5,distance(world,cameraPosition)));
-  float grid=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-  if(hole*.94>grid)discard;
+float clearView(vec3 world){
+  vec3 line=focus-cameraPosition,off=world-cameraPosition;
+  float t=clamp(dot(off,line)/max(dot(line,line),1e-4),0.,1.);
+  float gap=length((off-line*t)*vec3(1.,.72,1.))-.1-.5*t;
+  float hole=(1.-smoothstep(0.,.1+.22*t,gap))*(1.-smoothstep(.84,.95,t));
+  hole=max(hole,1.-smoothstep(.25,.6,length(off)));
+  float keep=1.-hole;
+  if(keep<.12)discard;
+  return keep;
 }
 `;

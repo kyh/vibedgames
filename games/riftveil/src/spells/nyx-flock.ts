@@ -12,7 +12,8 @@ const COUNT = 5;
 const SEATS = 8;
 const DIVE = 0.27;
 const AFTER = 0.55;
-const SIZE = 1.3;
+const SIZE = 1.28;
+const CLEAR = 3.2;
 
 const landsAt = (k: number) => 0.5 + 0.22 * k;
 
@@ -227,11 +228,13 @@ const makeFlock = (stage: Stage) => {
       bird.wrist = 0.35;
     }
 
-    bird.gone = since < 0 ? 0 : clamp01(since / (bird.victim < 0 ? 0.14 : 0.42));
-    bird.size = SIZE * smooth(-0.08, 0.16, age);
+    const far = bird.at.distanceTo(stage.camera.position);
+    const close = 1 - smooth(CLEAR, CLEAR + 1.6, far);
+    bird.gone = Math.max(close, since < 0 ? 0 : clamp01(since / (bird.victim < 0 ? 0.14 : 0.42)));
+    bird.size = SIZE * smooth(-0.08, 0.16, age) * (1 + 0.28 * smooth(6, 10, far));
     mesh.pose(k, bird);
 
-    if (since < 0.1) {
+    if (since < 0.1 && close < 0.4) {
       bird.tail?.push(bird.at);
     } else {
       bird.tail?.end();

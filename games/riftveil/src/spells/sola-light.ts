@@ -233,7 +233,7 @@ void main(){
 
 const SHAFT_PAINT = `
 uniform sampler2D noise;
-uniform float now,white,power,seed;
+uniform float now,white,power,seed,mild;
 uniform vec3 color;
 varying vec2 vAt;
 varying float vHigh,vNear;
@@ -249,8 +249,9 @@ void main(){
   float body=thick*(.07+.6*beams)+.2*rim;
   body*=.5+.8*dust_.g;
   float top=1.-ramp(.25,1.,vAt.x);
-  float foot=ramp(0.,.5,vHigh+dust_.r*.3)*.35+.65;
-  float a=clamp(body*top*foot*power,0.,1.)*vNear;
+  // It is thinner where the fighters stand, or nobody would see who was struck.
+  float foot=(ramp(0.,.5,vHigh+dust_.r*.3)*.35+.65)*mix(.38,1.,ramp(.8,3.2,vHigh));
+  float a=clamp(body*top*foot*power,0.,1.)*vNear*mild;
   vec3 hot=vec3(1.,.96,.84);
   vec3 c=mix(mix(color*vec3(1.,.82,.55),vec3(1.,.9,.66),clamp(beams,0.,1.))*(.5+.6*beams),hot*1.2,clamp(white*(.45+.55*thick),0.,1.));
   a=mix(a,max(a,thick*.85*top*vNear),white);
@@ -261,6 +262,7 @@ void main(){
 const makeShaft = (stage: Stage) => {
   const own = {
     color: { value: new T.Color() },
+    mild: { value: 1 },
     power: { value: 0 },
     seed: { value: 0 },
     spot: { value: new T.Vector3() },
@@ -287,7 +289,14 @@ const makeShaft = (stage: Stage) => {
 
   return {
     object,
-    start: (at: T.Vector3, color: T.ColorRepresentation, wide: number, seconds: number) => {
+    start: (
+      at: T.Vector3,
+      color: T.ColorRepresentation,
+      wide: number,
+      seconds: number,
+      mild: number,
+    ) => {
+      own.mild.value = mild;
       own.spot.value.copy(at);
       own.color.value.set(color);
       own.seed.value = Math.random();
@@ -299,7 +308,7 @@ const makeShaft = (stage: Stage) => {
       const old = age / life;
       const shut = T.MathUtils.smoothstep(old, 0.3, 0.95);
       own.wide.value = radius * (1 - Math.exp(-age * 45 - 0.6)) * (1 - 0.93 * shut);
-      own.white.value = stage.reduced ? 0 : blaze * Math.exp(-age * 22);
+      own.white.value = stage.reduced || own.mild.value < 1 ? 0 : blaze * Math.exp(-age * 22);
       own.power.value = (1 - T.MathUtils.smoothstep(old, 0.72, 1)) * (1 + 1.2 * shut);
       age += dt;
 
@@ -315,8 +324,9 @@ export const shaft = (
   color: T.ColorRepresentation,
   radius: number,
   seconds: number,
+  mild = 1,
 ) => {
-  stage.take("sola-shaft", makeShaft).start(at, color, radius, seconds);
+  stage.take("sola-shaft", makeShaft).start(at, color, radius, seconds, mild);
 };
 
 const STAR = `
@@ -481,6 +491,7 @@ void main(){
 const DAY_PAINT = `
 uniform sampler2D noise;
 uniform float now,ground,wide,power,wave,high;
+uniform vec2 lamp; // where the sun stands over it, from the middle
 uniform vec3 color;
 uniform vec3 casters[SEATS]; // x z from the middle, 1 when someone stands there
 varying vec2 vAt,vWorld;
@@ -495,9 +506,11 @@ void main(){
   for(int i=0;i<SEATS;i++){
     vec3 one=casters[i];
     if(one.z<.5)continue;
+    vec2 here=vAt-lamp;
+    one.xy-=lamp;
     float d=length(one.xy);
     vec2 way=normalize(one.xy+vec2(1e-4,0.));
-    float along=dot(vAt,way)-d,across=abs(dot(vAt,vec2(-way.y,way.x)));
+    float along=dot(here,way)-d,across=abs(dot(here,vec2(-way.y,way.x)));
     float long_=max(d,.35)*1.75/max(high-1.75,.4);
     float part=clamp(along/long_,0.,1.);
     // Feet, hips, shoulders, head.
@@ -513,10 +526,14 @@ void main(){
   float pass=exp(-raise((r-wave*wide)/.5,2.))*step(wave,1.1);
   float glow_=(.25+web*(.55+.7*pass))*lit*power*(1.-shade);
   glow_*=.75+.25*ramp(0.,wide*.3,r);
-  float dark=shade*power*.85*(1.-ramp(wide*.8,wide*1.45,r));
+  float dark=shade*power*.92*(1.-ramp(wide*1.05,wide*1.48,r));
+  // Around the pool the day is dimmer, and that is what shows from afar.
+  float dusk=ramp(wide*.74,wide*.96,r+torn*.35)*(1.-ramp(wide,wide*1.3,r+torn*.25))*power;
+  float pool_=lit*power*(1.-shade)*(.5-.2*web);
+  dark=max(dark,dusk*.8);
   vec3 dawn=mix(color*vec3(1.,.85,.6),vec3(1.,.42,.3),ramp(wide*.45,wide,r));
-  vec3 c=mix(dawn,vec3(1.,.9,.68),clamp(web*web*.7,0.,1.))*glow_+vec3(.02,.012,.03)*dark;
-  float cover=clamp(dark+web*lit*power*.3,0.,.9);
+  vec3 c=mix(dawn,vec3(1.,.9,.68),clamp(web*web*.7,0.,1.))*glow_+vec3(.035,.016,.02)*dark+vec3(.62,.3,.05)*pool_;
+  float cover=clamp(dark+pool_+web*lit*power*.2,0.,.93);
   if(cover+c.r<.004)discard;
   gl_FragColor=vec4(c,cover);
 }`;
@@ -528,6 +545,7 @@ const makeDay = (stage: Stage) => {
     casters: { value: casters },
     color: { value: new T.Color() },
     high: { value: 3 },
+    lamp: { value: new T.Vector2() },
     power: { value: 0 },
     spot: { value: new T.Vector3() },
     wave: { value: 9 },
@@ -560,7 +578,8 @@ const makeDay = (stage: Stage) => {
       own.wave.value = 9;
       ending = false;
     },
-    high: (metres: number) => {
+    lamp: (x: number, metres: number, z: number) => {
+      own.lamp.value.set(x, z);
       own.high.value = metres;
     },
     beat: () => {

@@ -188,7 +188,7 @@ export const heroes = [
     color: "#75f5bf",
     spells: [
       spell("gale", "Gale", 0x70_ff_b6, 1.06, "Heavy knockback wind palm"),
-      spell("gust", "Gust Step", 0x9c_ff_d2, 4, "Ride the wind in any direction"),
+      spell("gust", "Gust Step", 0x9c_ff_d2, 5.4, "Ride the wind in any direction"),
       spell("thunderclap", "Thunderclap", 0x8a_ff_e0, 5, "Blast foes back and shock them", {
         arc: 0.78,
         range: 6.5,
@@ -201,7 +201,7 @@ export const heroes = [
         area: "lane",
         windup: 0.34,
       }),
-      spell("jade", "Jade Wind", 0x58_ff_a8, 14, "Heal 13, shed effects and run faster", {
+      spell("jade", "Jade Wind", 0x58_ff_a8, 17, "Heal 11, shed effects and run faster", {
         windup: 0.16,
       }),
       spell("dragon", "Storm Dragon", 0x66_ff_d8, 11, "Become lightning and strike through foes", {
@@ -218,7 +218,7 @@ export const heroes = [
     color: "#e994ff",
     spells: [
       spell("lance", "Eclipse", 0xdf_72_ff, 1.2, "Fast high-damage lance"),
-      spell("shade", "Shadewalk", 0xb0_6a_ff, 4, "Teleport up to 5 m through cover"),
+      spell("shade", "Shadewalk", 0xb0_6a_ff, 5.2, "Teleport up to 5 m through cover"),
       spell("reap", "Reap", 0xd0_5a_ff, 6, "Scythe all around and drain life", {
         radius: 4.8,
         windup: 0.28,
@@ -229,7 +229,7 @@ export const heroes = [
         area: "point",
         windup: 0.3,
       }),
-      spell("shroud", "Shroud", 0x8a_5c_ff, 8.5, "Turn to smoke, untouchable for 1.3s", {
+      spell("shroud", "Shroud", 0x8a_5c_ff, 10.5, "Turn to smoke, untouchable for 1.3s", {
         windup: 0.1,
       }),
       spell(

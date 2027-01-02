@@ -37,13 +37,14 @@ export const createSlot = ({ kind, name, color }: Ability, index: number) => {
   const node = document.createElement("button");
   node.style.setProperty("--wash", css(color));
   node.setAttribute("aria-label", name);
-  node.innerHTML = `<div class="tile"><i>${icon(kind)}</i><u></u><b></b></div>${keycap(index)}<em></em>`;
+  node.innerHTML = `<div class="tile"><i>${icon(kind)}</i><u></u><b></b></div>${keycap(index)}<em></em><small>Interrupted</small>`;
   const tile = part(node, ".tile");
   const count = part(node, "b");
   const note = part(node, "em");
   let cooling = false;
   let swept = -1;
   let motion: Animation | undefined;
+  let mending = 0;
 
   const play = (frames: Keyframe[], duration: number) => {
     motion?.cancel();
@@ -51,6 +52,13 @@ export const createSlot = ({ kind, name, color }: Ability, index: number) => {
     if (!calm.matches) {
       motion = tile.animate(frames, { duration, easing: "ease-out" });
     }
+  };
+
+  const shake = () => {
+    play(
+      [0, -5, 5, -3, 0].map((x) => ({ translate: `${x}px` })),
+      190,
+    );
   };
 
   return {
@@ -96,11 +104,16 @@ export const createSlot = ({ kind, name, color }: Ability, index: number) => {
       const seconds = left > 3 ? String(Math.ceil(left)) : (Math.ceil(left * 10) / 10).toFixed(1);
       write(count, whole < brief ? "" : seconds);
     },
-    refuse() {
-      play(
-        [0, -5, 5, -3, 0].map((x) => ({ translate: `${x}px` })),
-        190,
-      );
+    refuse: shake,
+    interrupt() {
+      shake();
+      node.classList.add("broken");
+      clearTimeout(mending);
+      mending = window.setTimeout(() => {
+        node.classList.remove("broken");
+      }, 1200);
     },
   };
 };
+
+export type Slot = ReturnType<typeof createSlot>;

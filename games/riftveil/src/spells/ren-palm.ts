@@ -42,44 +42,57 @@ void main(){
   vec3 lo=min(a,b),hi=max(a,b);
   float from_=max(max(lo.x,lo.y),max(lo.z,0.)),until=min(hi.x,min(hi.y,hi.z));
   if(until<=from_)discard;
-  float t=from_,body=0.,wake=0.,hairs=0.;
+  float t=from_,body=0.,wake=0.,hairs=0.,nearest=9.;
   vec3 p=vec3(0.);
   bool met=false;
-  float stride=(until-from_)/float(STEPS);
   for(int i=0;i<STEPS;i++){
-    p=vEye+ray*(t+stride*.5);
-    // Behind the palm the same shape is drawn out into hairs of a dry brush.
+    p=vEye+ray*t;
+    float d=hand(p);
+    nearest=min(nearest,d);
+    if(d<.004){met=true;body=t;break;}
+    t+=max(d*.82,.008);
+    if(t>until)break;
+  }
+  // Behind the palm the same outline is drawn out into hairs of a dry brush.
+  float last=met?body:until;
+  if(ray.z>.02)last=min(last,-vEye.z/ray.z);
+  float stride=(last-from_)/8.;
+  for(int i=0;i<8&&stride>0.;i++){
+    p=vEye+ray*(from_+stride*(float(i)+.5));
     float back=max(-p.z,0.);
-    vec3 q=vec3(p.xy*(1.+back*.16),max(p.z,-.02));
+    vec3 q=vec3(p.xy*(1.+back*.16),-.02);
     float d=hand(q)+back*.02;
-    if(!met&&d<.012&&back<.06)met=true,body=t;
     if(d<.05){
       vec2 at=vec2(atan(q.y,q.x)*1.3+length(q.xy)*1.7+seed,p.z*.16-now*1.3);
       float hair=texture2D(noise,at).b*.7+texture2D(noise,at*vec2(2.7,1.6)).r*.45;
-      float there=ramp(.25+back*.2,.55+back*.2,hair)*ramp(.05,0.,d)*mix(1.,ramp(-.1,-.02,d),ramp(.02,.3,back));
-      wake+=there*stride*(back>0.?1.5:3.4)*(1.-ramp(1.4,2.55,back));
+      float there=ramp(.25+back*.2,.55+back*.2,hair)*ramp(.05,0.,d)*mix(.5,ramp(-.1,-.02,d),ramp(.02,.3,back));
+      wake+=there*stride*1.5*(1.-ramp(1.4,2.55,back));
       hairs=max(hairs,there*hair);
     }
-    t+=stride;
   }
-  if(wake<.01&&!met)discard;
+  vec2 edge=(vEye+ray*t).xy;
+  float wet=texture2D(noise,edge*.55+seed).r*.6+texture2D(noise,edge*vec2(1.9,.7)-seed).b*.5;
+  float line=met?0.:ramp(.012+.06*wet,.05*wet,nearest)*ramp(.3,.42,wet);
+  if(wake<.01&&!met&&line<.01)discard;
   float cover=(1.-exp(-wake*1.9)),rim=0.,lit=.6;
   vec3 tone=mix(ink,paper,ramp(.38,.72,hairs));
   if(met){
-    vec3 s=vEye+ray*(body+stride*.5);
-    for(int i=0;i<6;i++)s+=ray*hand(s);
+    vec3 s=vEye+ray*body;
     vec2 e=vec2(.012,0.);
     vec3 n=normalize(vec3(hand(s+e.xyy)-hand(s-e.xyy),hand(s+e.yxy)-hand(s-e.yxy),hand(s+e.yyx)-hand(s-e.yyx)));
     float face=abs(dot(n,ray));
     float stroke=texture2D(noise,vec2(s.x*.9+seed,s.y*.28-now*.25)).b*.6+texture2D(noise,s.xy*1.4+seed).r*.5;
-    rim=(1.-ramp(.22,.66,face))*ramp(.28,.5,stroke+.14);
+    rim=1.-ramp(.3,.72,face+(stroke-.5)*.3);
     lit=dot(n,lamp)*.45+.55;
     vec3 skin=mix(jade,paper,ramp(.5,.85,stroke+lit*.3));
     // Drawn as a brush would: a wet dark contour round dry, pale flesh.
-    tone=mix(skin,ink,max(rim*.9,ramp(.42,.3,stroke)*.4));
-    cover=max(cover*.7,mix(.42+.5*ramp(.3,.55,stroke),.92,rim));
+    tone=mix(skin,ink,max(rim*.97,ramp(.42,.3,stroke)*.35));
+    cover=max(cover*.7,mix(.62+.32*ramp(.3,.55,stroke),.97,rim));
   }
-  float alpha=clamp(cover,0.,.95)*power;
+  // The ink runs on round the outside, so the hand is read before its flesh is.
+  tone=mix(tone,ink*.7,line);
+  cover=max(cover,line*.95);
+  float alpha=clamp(cover,0.,.97)*power*ramp(.9,2.4,length(vEye));
   if(alpha<.005)discard;
   gl_FragColor=vec4(tone*(sunlight*lit*.62+sky*.5)*alpha,alpha);
 }`;
@@ -102,7 +115,7 @@ const make = (stage: Stage) => {
   const object = new T.Mesh(
     box,
     glow({
-      defines: { STEPS: stage.low ? 12 : 22 },
+      defines: { STEPS: stage.low ? 16 : 24 },
       fragmentShader: FRAGMENT,
       side: T.BackSide,
       uniforms: { ...stage.uniforms, ...own },

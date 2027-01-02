@@ -15,6 +15,8 @@ const auras = new Map([
   ["shroud", 2.5],
 ]);
 
+const timers = ["air", "dash", "hop", "leap", "reel", "root", "burn", "chill", "shock"] as const;
+
 interface Cue {
   at: number;
   act: () => void;
@@ -29,6 +31,8 @@ export const rehearsal = (avatar: Avatar) => {
     fz: 1,
     dx: 0,
     dz: 0,
+    vx: 0,
+    vz: 0,
     dash: 0,
     air: 0,
     airStart: 0,
@@ -40,13 +44,16 @@ export const rehearsal = (avatar: Avatar) => {
     hopApex: 0,
     leap: 0,
     aura: "",
+    burn: 0,
+    chill: 0,
+    shock: 0,
   };
 
   const wish = { x: 0, z: 0 };
-  const shove = { x: 0, z: 0 };
   const cues: Cue[] = [];
   let time = 0;
   let auraLeft = 0;
+  let dead = false;
 
   const later = (seconds: number, act: () => void) => {
     cues.push({ at: time + seconds - 1e-6, act });
@@ -58,8 +65,8 @@ export const rehearsal = (avatar: Avatar) => {
 
   const push = ({ pushX, pushZ }: Push, speed: number) => {
     const length = Math.hypot(pushX, pushZ) || 1;
-    shove.x += (pushX / length) * speed;
-    shove.z += (pushZ / length) * speed;
+    body.vx += (pushX / length) * speed;
+    body.vz += (pushZ / length) * speed;
   };
 
   const leap = (seconds: number, speed: number) => {
@@ -72,7 +79,7 @@ export const rehearsal = (avatar: Avatar) => {
     });
   };
 
-  const settle = (key: "air" | "dash" | "hop" | "leap" | "reel" | "root", dt: number) => {
+  const settle = (key: (typeof timers)[number], dt: number) => {
     body[key] = Math.max(0, body[key] - dt);
   };
 
@@ -125,24 +132,35 @@ export const rehearsal = (avatar: Avatar) => {
     },
     strike(blow: Push, heavy = false) {
       avatar.hurt({ ...blow, heavy });
-      push(blow, heavy ? 11 : 4 * blow.force);
+      push(blow, heavy ? 30 : Math.max(0, 44 * blow.force - 2.6));
 
       if (heavy) {
+        body.dx = 0;
+        body.dz = 0;
         body.reel = 0.9;
         throwUp(0.5, 1.1);
       }
     },
     kill(blow: Push, spell = "flare") {
       avatar.die({ ...blow, spell });
-      push(blow, 3 + 9 * blow.force);
+      dead = true;
+      body.vx = 0;
+      body.vz = 0;
+      push(blow, Math.min(15, 1.5 + 14 * blow.force));
       wish.x = 0;
       wish.z = 0;
       body.dx = 0;
       body.dz = 0;
 
       if (blow.force > 0.62) {
-        throwUp(0.55, 1.2);
+        throwUp(0.62, 0.8 + 1.1 * blow.force);
       }
+    },
+    revive() {
+      avatar.revive();
+      dead = false;
+      body.vx = 0;
+      body.vz = 0;
     },
     step(dt: number) {
       time += dt;
@@ -154,8 +172,8 @@ export const rehearsal = (avatar: Avatar) => {
 
       const quick = 1 - 0.76 ** (dt * 60);
       const speed = body.dash > 0 ? dashSpeed : 1;
-      body.x += (body.dx * speed + shove.x) * dt;
-      body.z += (body.dz * speed + shove.z) * dt;
+      body.x += (body.dx * speed + body.vx) * dt;
+      body.z += (body.dz * speed + body.vz) * dt;
 
       if (body.dash > 0 && body.dash <= dt) {
         body.dx = 0;
@@ -168,11 +186,12 @@ export const rehearsal = (avatar: Avatar) => {
         body.dz += (wish.z * able - body.dz) * quick;
       }
 
-      const drag = 0.923 ** (dt * 60);
-      shove.x *= drag;
-      shove.z *= drag;
+      const grip = body.hop > 0 ? 1.6 : 6;
+      const drag = dead ? Math.exp(-grip * dt) : 0.923 ** (dt * 60);
+      body.vx *= drag;
+      body.vz *= drag;
 
-      for (const key of ["air", "dash", "hop", "leap", "reel", "root"] as const) {
+      for (const key of timers) {
         settle(key, dt);
       }
 

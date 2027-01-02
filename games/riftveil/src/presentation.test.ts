@@ -6,7 +6,7 @@ import { createArming } from "./armed.ts";
 import { heroes } from "./heroes.ts";
 import { GuestMotion } from "./prediction.ts";
 import { blend, capture, present, presentGuest } from "./presentation.ts";
-import { fresh, step } from "./sim.ts";
+import { fresh, predictMotion, step } from "./sim.ts";
 import { at } from "./state.ts";
 import type { Fighter, Input } from "./state.ts";
 import { latchInput, snapshot } from "./wire.ts";
@@ -235,9 +235,17 @@ interface Sent {
 
 const speedOf = ({ dx, dz, dash }: Fighter) => Math.hypot(dx, dz) * (dash > 0 ? 27 : 1);
 
-const online = (kit: number, slot: number, fps: number, lag: number, offset: number) => {
+const online = (
+  kit: number,
+  slot: number,
+  fps: number,
+  lag: number,
+  offset: number,
+  retreat = false,
+) => {
   const s = fight();
   at(s.p, 0).kit = kit;
+  const gap = retreat ? at(at(heroes, kit).spells, slot).range - 0.02 : 6;
   const guest = new GuestMotion();
   const arming = createArming();
   let latest = snapshot(s);
@@ -292,7 +300,7 @@ const online = (kit: number, slot: number, fps: number, lag: number, offset: num
     }
 
     const before = { ...at(view.p, 0) };
-    const aim = { x: before.x + 6, z: before.z };
+    const aim = { x: before.x + gap, z: before.z };
 
     if (frame === Math.round(fps / 2) + offset) {
       arming.pick(slot);
@@ -301,7 +309,14 @@ const online = (kit: number, slot: number, fps: number, lag: number, offset: num
     }
 
     const ready = before.castSlot !== slot && at(before.cd, slot) <= 0.25;
-    const idle = { x: 0, z: 0.5, aim, keys: heroes[0].spells.map(() => false) };
+
+    const idle = {
+      x: retreat ? -1 : 0,
+      z: retreat ? 0 : 0.5,
+      aim,
+      keys: heroes[0].spells.map(() => false),
+    };
+
     const keys = [false, tap, false, false, false, false];
     const input = arming.apply({ ...idle, keys, dashTap: tap }, ready, 1 / fps);
     sends += 1000 / fps;
@@ -356,5 +371,48 @@ test("a dash over a slow line starts at once and is not taken back before the ho
         }
       }
     }
+  }
+});
+
+test("a guest who backs away from a mark at the rim still casts, at 75 ms each way", () => {
+  for (const [kit, { spells }] of heroes.entries()) {
+    for (const [slot, { area }] of spells.entries()) {
+      if (slot < 2 || area === "self") {
+        continue;
+      }
+
+      for (const offset of [0, 1, 2, 3]) {
+        const { casts } = online(kit, slot, 60, 75, offset, true);
+        assert.equal(casts, 1, `${at(spells, slot).kind} ${offset}`);
+      }
+    }
+  }
+});
+
+test("a guest's early press is honoured on the same frame by the guest and by the host", () => {
+  const idle = { keys: [false, false, false, false, false, false] };
+
+  for (const [slot, clock] of [
+    [0, "fire"],
+    [1, "dash"],
+    [6, "jump"],
+  ] as const) {
+    const s = fight();
+    const a = at(s.p, 0);
+    a.cd.fill(0.12);
+    a.jumpCd = 0.12;
+    const own = structuredClone(a);
+    const keys = idle.keys.map((_, i) => i === slot);
+    const tap = latchInput({ keys, jump: slot === 6, x: 1 }, { ...idle, x: 1 });
+
+    for (let n = 0; n < 12; n += 1) {
+      const input = n === 0 ? tap : { ...idle, x: 1 };
+      step(s, [input]);
+      predictMotion(own, input, 1 / 60, s.coverHp);
+      assert.deepEqual([own.cd, own.air, own.dash], [a.cd, a.air, a.dash]);
+      close(own.x, a.x);
+    }
+
+    assert.equal(s.events.filter((e) => e.k === clock && e.i === 0).length, 1);
   }
 });

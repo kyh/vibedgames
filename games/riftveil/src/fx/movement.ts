@@ -29,8 +29,6 @@ const to = new T.Vector3();
 
 /** What one fighter stirs up: steps, jumps, landings, dashes, and being thrown. Every frame. */
 export const createMovement = (stage: Stage, body: Body, color?: T.ColorRepresentation) => {
-  const tint = new T.Color(color).lerp(new T.Color("#e9e2d2"), 0.75);
-
   const toes = ["Left", "Right"].map(
     (side) => body.model.getObjectByName(`mixamorig${side}ToeBase`) ?? body.model,
   );
@@ -172,13 +170,12 @@ export const createMovement = (stage: Stage, body: Body, color?: T.ColorRepresen
     });
   };
 
-  const wake = (many: number, solid: number, spread: number, tinted: boolean) => {
+  const wake = (many: number) => {
     for (let i = 0; i < many; i += 1) {
       body.chest(from);
-      from.x += (Math.random() - 0.5) * spread;
-      from.y += (Math.random() - 0.62) * 1.5;
-      from.z += (Math.random() - 0.5) * spread;
-      from.y = Math.max(from.y, 0.08);
+      from.x += (Math.random() - 0.5) * 0.6;
+      from.y = Math.max(from.y + (Math.random() - 0.62) * 1.5, 0.08);
+      from.z += (Math.random() - 0.5) * 0.6;
       to.copy(from).addScaledVector(way, 0.9);
       from.addScaledVector(way, -1.4 - Math.random() * 2.2);
 
@@ -186,11 +183,9 @@ export const createMovement = (stage: Stage, body: Body, color?: T.ColorRepresen
         from,
         share: 0.95,
         life: 0.24 + Math.random() * 0.16,
-        solid: solid * (0.5 + Math.random() * 0.5),
+        solid: 0.35 + Math.random() * 0.35,
         to,
-        heat: 1.15,
         width: 0.016 + Math.random() ** 2 * 0.07,
-        color: tinted && color !== undefined && Math.random() < 0.3 ? tint : undefined,
       });
     }
   };
@@ -279,7 +274,10 @@ export const createMovement = (stage: Stage, body: Body, color?: T.ColorRepresen
     }
 
     if (shed > 1) {
-      wake(Math.floor(shed), dash ? 1 : 0.7, dash ? 1.1 : 0.6, dash);
+      if (!dash) {
+        wake(Math.floor(shed));
+      }
+
       shed %= 1;
       shedDust(dash, aloft);
     }

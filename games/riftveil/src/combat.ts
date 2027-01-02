@@ -1,4 +1,5 @@
 import { inflict } from "./elements.ts";
+import { spellsFor } from "./heroes.ts";
 import { at } from "./state.ts";
 import type { CombatEvent, Fighter, Game, Point } from "./state.ts";
 
@@ -17,14 +18,14 @@ export const emit = (
   }
 };
 
-const flare = { damage: 14, force: 11, speed: 22 };
+const flare = { damage: 15, force: 11, speed: 22 };
 
 const bolts = new Map([
   ["flare", flare],
   ["salvo", { damage: 6, force: 6, speed: 22 }],
-  ["shard", { damage: 12, force: 17, speed: 30 }],
-  ["spark", { damage: 7, force: 7, speed: 24 }],
-  ["gale", { damage: 17, force: 23, speed: 21 }],
+  ["shard", { damage: 14, force: 17, speed: 30 }],
+  ["spark", { damage: 8, force: 7, speed: 24 }],
+  ["gale", { damage: 15, force: 23, speed: 21 }],
   ["lance", { damage: 14, force: 11, speed: 34 }],
 ]);
 
@@ -41,6 +42,16 @@ export const interrupt = (a: Fighter) => {
     a.cd[a.castSlot] = Math.min(at(a.cd, a.castSlot), 1.5);
     a.castSlot = -1;
     a.cast = 0;
+  }
+};
+
+/** A foe breaks off a spell, and everyone hears of it. */
+export const breakOff = (s: Game, i: number, owner: number) => {
+  const a = at(s.p, i);
+
+  if (a.castSlot >= 0) {
+    emit(s, "fizzle", a, i, { spell: at(spellsFor(a.kit), a.castSlot).kind, owner });
+    interrupt(a);
   }
 };
 
@@ -61,7 +72,6 @@ export interface Blow {
 }
 
 const toss = (a: Fighter, power: number) => {
-  interrupt(a);
   a.reel = reelTime;
   a.recovery = reelTime;
   a.hop = tossTime;
@@ -93,6 +103,7 @@ export const strike = (s: Game, i: number, { owner, spell, damage, force, x, z, 
   a.h -= taken;
 
   if (heavy) {
+    breakOff(s, i, owner);
     toss(a, power);
   }
 

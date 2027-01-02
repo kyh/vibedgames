@@ -153,7 +153,12 @@ const stateOf = (count: number) => {
 export const crystals = (light: Air, grain: T.Texture) => {
   const spots = cover.filter(({ crystal }) => crystal);
 
-  const material = new T.MeshStandardMaterial({ roughness: 0.16, metalness: 0, fog: false });
+  const material = new T.MeshStandardMaterial({
+    alphaToCoverage: true,
+    roughness: 0.16,
+    metalness: 0,
+    fog: false,
+  });
 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, light, { quarry: { value: grain } });
@@ -173,7 +178,7 @@ export const crystals = (light: Air, grain: T.Texture) => {
         `#include <common>\nvarying vec3 vAt,vEdge;varying float vHurt;uniform sampler2D quarry;${airUniforms}`,
       )
       .replace("void main() {", `${airCode}${window}void main() {`)
-      .replace("#include <map_fragment>", "clearView(vAt);")
+      .replace("#include <map_fragment>", "diffuseColor.a=clearView(vAt);")
       .replace("#include <emissivemap_fragment>", inside)
       .replace(
         "#include <lights_fragment_maps>",
@@ -261,14 +266,14 @@ export const crystals = (light: Air, grain: T.Texture) => {
       const push = force * (0.35 + Math.random() * 0.9);
       shard.speed.set(
         cos(a) * (1 + 2.2 * Math.random()) + way.x * push,
-        1.6 + 3.4 * Math.random() + high * 1.2,
+        3 * Math.random(),
         sin(a) * (1 + 2.2 * Math.random()) + way.z * push,
       );
       shard.spin.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5);
       shard.spin.multiplyScalar(16);
       shard.turn.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-      shard.size = spot.radius * (0.16 + 0.62 * Math.random() ** 2.2);
-      shard.life = 2.4 + Math.random() * 1.8;
+      shard.size = min(0.42, spot.radius * (0.14 + 0.5 * Math.random() ** 2.2));
+      shard.life = 1.5 + Math.random() * 1.1;
     }
 
     alive = pool;
@@ -286,13 +291,13 @@ export const crystals = (light: Air, grain: T.Texture) => {
 
       if (s.life > 0) {
         alive += 1;
-        s.speed.y -= 15 * dt;
+        s.speed.y -= 30 * dt;
         s.at.addScaledVector(s.speed, dt);
         const rest = s.size * 0.34;
 
         if (s.at.y < rest && hypot(s.at.x, s.at.z) < light.ground.value) {
           s.at.y = rest;
-          s.speed.y = s.speed.y < -1.5 ? -s.speed.y * 0.32 : 0;
+          s.speed.y = s.speed.y < -1.5 ? -s.speed.y * 0.2 : 0;
           const drag = exp(-dt * 7);
           s.speed.x *= drag;
           s.speed.z *= drag;

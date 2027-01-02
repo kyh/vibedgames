@@ -10,10 +10,8 @@ import {
   limb,
   rubble,
   rush,
-  slab,
   sparks,
   touch,
-  trail,
 } from "../fx/index.ts";
 import type { Cast, SpellFx, Stage } from "../fx/types.ts";
 import { dragon } from "./ren-dragon.ts";
@@ -23,13 +21,13 @@ import { enso } from "./ren-brush.ts";
 import { brush, ink, leaves, pale, paper, thunder } from "./ren-ink.ts";
 import { bell } from "./ren-jade.ts";
 import { palm } from "./ren-palm.ts";
+import { scorch } from "./ren-scorch.ts";
 
 const spot = new T.Vector3();
 const other = new T.Vector3();
 const lifted = new T.Vector3();
 const side = new T.Vector3();
 const way = new T.Vector3();
-const dark = new T.Color(0);
 const up = new T.Vector3(0, 1, 0);
 const bright = new T.Color(thunder);
 const mild = new T.Color(paper);
@@ -198,7 +196,7 @@ const gale: SpellFx = {
 };
 
 const gust: SpellFx = {
-  release: (stage, { aim, body, from, way: toward }) => {
+  release: (stage, { aim, from, way: toward }) => {
     const heading = Math.atan2(toward.z, toward.x);
     const length = Math.min(4.2, from.distanceTo(aim));
     side.set(-toward.z, 0, toward.x);
@@ -274,17 +272,23 @@ const gust: SpellFx = {
       speed: [1.6, 3.4],
     });
 
-    spot.copy(from).addScaledVector(toward, -0.3).setY(0.75);
-    brush(stage, {
-      at: spot,
-      count: 11,
-      length: [2.2, length + 0.6],
-      life: [0.3, 0.55],
-      over: 0.1,
-      radius: 0.6,
-      way: toward,
-      width: [0.03, 0.13],
-    });
+    for (const [i, share] of [0.16, 0.46, 0.76].entries()) {
+      enso(stage, {
+        at: spot.copy(from).addScaledVector(toward, length * share).setY(0.95),
+        axis: toward,
+        color: i === 1 ? paper : ink,
+        delay: share * 0.17,
+        draw: 0.12,
+        from: between(0, 6.28),
+        grow: 0.35,
+        life: 0.55,
+        radius: 0.78 - i * 0.12,
+        sweep: i === 1 ? -5 : 5.4,
+        width: 0.13 - i * 0.02,
+      });
+    }
+
+    spot.copy(from).addScaledVector(toward, -0.3).setY(0.5);
     leaves(stage, {
       at: spot,
       count: 12,
@@ -296,47 +300,7 @@ const gust: SpellFx = {
       turn: 0.5,
       way: upward(toward, 0.28),
     });
-    trail(stage, {
-      color: pale,
-      follow: (out) => body.foot(out).setY(0.35),
-      life: 0.35,
-      seconds: 0.24,
-      solid: 0.75,
-      width: 0.16,
-    });
   },
-};
-
-const RIPPLES = [1.7, 2.9, 4.2, 5.6];
-
-const ripples = (stage: Stage, from: T.Vector3, heading: number, arc: number, reach: number) => {
-  for (const [row, far] of RIPPLES.entries()) {
-    const many = Math.round(((far * arc * 2) / (stage.low ? 1 : 0.7)) * 0.95);
-
-    for (let i = 0; i < many; i += 1) {
-      if (Math.random() < 0.12) {
-        continue;
-      }
-
-      const turn = heading + ((i + between(0.2, 0.8)) / many - 0.5) * 2 * arc * 0.94;
-      const out = far + between(-0.16, 0.16);
-      const width = between(0.3, 0.56) * (0.8 + row * 0.1);
-      slab(stage, {
-        delay: (out / reach) * 0.15 + Math.random() * 0.02,
-        ember: dark,
-        heat: 0,
-        hold: between(1.5, 2.6) + row * 0.12,
-        lean: turn + Math.PI + between(-0.25, 0.25),
-        lift: width * between(0.35, 0.75),
-        sinks: between(0.45, 0.8),
-        thick: width * between(0.2, 0.32),
-        tilt: between(0.6, 1.2),
-        width,
-        x: from.x + Math.cos(turn) * out,
-        z: from.z + Math.sin(turn) * out,
-      });
-    }
-  }
 };
 
 const thunderclap: SpellFx = {
@@ -375,19 +339,21 @@ const thunderclap: SpellFx = {
     flash(stage, { at: spot, color: thunder, life: 0.12, size: 1.1, way: toward });
     flare(stage, { at: spot, color: thunder, distance: 13, intensity: 13, life: 0.24 });
     front(stage, from, toward, range, arc);
-    ripples(stage, from, heading, arc, range);
-    crack(stage, {
-      arc,
-      at: from,
-      color: "#ffdf8a",
-      heat: 0.28,
-      life: 4.2,
-      radius: range,
-      spread: 0.2,
-      way: toward,
-    });
 
-    for (const [i, radius] of [2.3, 4, 5.9].entries()) {
+    for (let i = 0; i < 6; i += 1) {
+      const turn = heading + ((i + between(0.3, 0.7)) / 6 - 0.5) * 2 * arc * 0.9;
+
+      scorch(stage, {
+        life: between(3, 4),
+        long: range * between(0.74, 0.9),
+        turn,
+        width: between(0.1, 0.17),
+        x: from.x + Math.cos(turn) * 0.7,
+        z: from.z + Math.sin(turn) * 0.7,
+      });
+    }
+
+    for (const [i, radius] of [2.3, 4.1].entries()) {
       const hand = i % 2 === 0 ? 1 : -1;
       enso(stage, {
         at: lifted.copy(from).setY(0.06),
@@ -448,30 +414,33 @@ const thunderclap: SpellFx = {
         );
         dust(stage, {
           at: other,
-          count: 2,
+          count: 1,
           delay: share * 0.14,
-          density: 0.36,
-          life: [0.7, 1.5],
+          density: 0.28,
+          life: [0.4, 0.8],
           radius: 0.4,
-          size: [0.4, 0.5 + share * 0.5],
-          speed: [2, 4.5],
-          spread: 0.5,
+          rise: 0,
+          size: [0.3, 0.55],
+          speed: [1.5, 3.2],
+          spread: 0.4,
           way,
         });
       }
     }
 
-    rubble(stage, {
-      at: other.copy(from).addScaledVector(toward, 2).setY(0.1),
-      count: 26,
-      life: [1.2, 2.6],
-      over: 0.08,
-      radius: 1.2,
-      size: [0.02, 0.07],
-      speed: [5, 11],
+    leaves(stage, {
+      at: other.copy(from).addScaledVector(toward, 1.6).setY(0.3),
+      count: 30,
+      life: [2, 3.8],
+      over: 0.1,
+      radius: 0.9,
+      scraps: 0.6,
+      size: [0.16, 0.3],
+      speed: [4, 10],
       spread: 0.6,
-      way: upward(toward, 0.35),
+      way: upward(toward, 0.3),
     });
+
     stage.shock(spot, 0.8);
     stage.shake(spot, 0.45);
   },
@@ -574,12 +543,12 @@ const cyclone: SpellFx = {
         spot.copy(at).setY(0.1);
         dustRing(stage, {
           at: spot,
-          count: 20,
-          density: 0.44,
-          life: [0.8, 1.7],
-          radius: 0.8,
-          size: [0.5, 1],
-          speed: [3, 6],
+          count: 14,
+          density: 0.38,
+          life: [0.5, 1],
+          radius: 0.7,
+          size: [0.3, 0.55],
+          speed: [2.5, 4.5],
         });
         stage.shock(spot.setY(1), 0.5);
         stage.shake(spot, 0.3);
@@ -595,29 +564,13 @@ const cyclone: SpellFx = {
         }
 
         since = 0;
-        const turn = Math.random() * 6.28;
-        const width = between(0.2, 0.38);
-        slab(stage, {
-          delay: 0,
-          ember: dark,
-          heat: 0,
-          hold: between(1.3, 2.4),
-          lean: turn,
-          lift: width * between(0.3, 0.7),
-          sinks: 0.6,
-          thick: width * 0.45,
-          tilt: between(0.3, 0.9),
-          width,
-          x: at.x + Math.cos(turn) * between(0.2, 0.8),
-          z: at.z + Math.sin(turn) * between(0.2, 0.8),
-        });
         rubble(stage, {
           at: spot.copy(at).setY(0.1),
           count: 2,
-          life: [0.9, 1.8],
+          life: [0.7, 1.4],
           radius: 0.5,
           size: [0.02, 0.06],
-          speed: [3, 6],
+          speed: [1.5, 3.2],
           spread: 1,
         });
       },
@@ -658,7 +611,7 @@ const storm: SpellFx = {
         draw: 0.1,
         from: between(0, 6.28),
         grow: 0.5,
-        life: turn < 0 ? 0.42 : 0.26,
+        life: turn < 0 ? 0.28 : 0.2,
         radius: turn < 0 ? 0.8 : 0.6,
         sweep: turn * 5,
         width: turn < 0 ? 0.15 : 0.07,
@@ -743,12 +696,12 @@ const storm: SpellFx = {
         crack(stage, { at: spot, color: "#ffdf8a", heat: 0.5, life: 4.2, radius: 1.5 });
         dustRing(stage, {
           at: spot,
-          count: 16,
-          density: 0.45,
-          life: [0.8, 1.6],
-          radius: 0.5,
-          size: [0.45, 0.9],
-          speed: [2.5, 5.5],
+          count: 12,
+          density: 0.38,
+          life: [0.4, 0.9],
+          radius: 0.6,
+          size: [0.25, 0.5],
+          speed: [3, 5.5],
         });
         leaves(stage, {
           at: spot,
@@ -787,11 +740,11 @@ const storm: SpellFx = {
         });
         rubble(stage, {
           at: other,
-          count: 5,
-          life: [1, 2.2],
+          count: 4,
+          life: [0.8, 1.6],
           radius: 0.5,
-          size: [0.02, 0.08],
-          speed: [3, 7],
+          size: [0.02, 0.07],
+          speed: [2, 4.5],
           spread: 0.7,
           way: upward(along, 0.9),
         });
@@ -804,6 +757,7 @@ const warm = (stage: Stage) => {
   const at = new T.Vector3(0, -40, 0);
   const along = new T.Vector3(0, 0, 1);
   leaves(stage, { at, count: 1, life: 0.01, speed: 0 });
+  scorch(stage, { life: 0.01, long: 0.01, turn: 0, width: 0.01, x: 0, z: 0 });
   enso(stage, { at, from: 0, life: 0.01, radius: 0.01, sweep: 1, width: 0.01 });
   front(stage, at, along, 0.01, 0.1);
   palm(stage, 0.01).end();

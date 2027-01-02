@@ -71,6 +71,7 @@ const tones = ["#5f8f52", "#7c9a4c", "#b9953b", "#d2a845", "#3f7f63"].map(
 );
 
 const white = new T.Color(1, 1, 1);
+const sheet = new T.Color(paper);
 const way = new T.Vector3();
 const from = new T.Vector3();
 
@@ -78,20 +79,23 @@ export const leafTone = (index: number) => tones[index % tones.length] ?? white;
 
 export interface LeafOptions extends Burst {
   size?: Range;
+  /** Share of them that are scraps of paper. Default 0. */
+  scraps?: number;
   /** Radians the gust still turns them around `at`. Default 0. */
   turn?: number;
 }
 
 /** Bamboo and ginkgo leaves that the wind throws, lets go of, and lays on the floor. */
 export const leaves = (stage: Stage, options: LeafOptions) => {
-  const { at, count, delay = 0, over = 0, radius = 0, spread = 1, turn = 0 } = options;
+  const { at, count, delay = 0, over = 0, radius = 0, scraps = 0, spread = 1, turn = 0 } = options;
   const swarm = system(stage);
   const many = Math.ceil(count * (stage.low ? 0.5 : 1));
 
   for (let i = 0; i < many; i += 1) {
     const birth = stage.now + delay + (over * i) / many;
     const lasts = pick(options.life);
-    const tone = leafTone(Math.floor(Math.random() * tones.length));
+    const scrap = Math.random() < scraps;
+    const tone = scrap ? sheet : leafTone(Math.floor(Math.random() * tones.length));
     from.copy(scatter()).multiplyScalar(radius).add(at);
     throwAlong(way, options.way, spread).multiplyScalar(pick(options.speed));
     const one = swarm.claim(birth + lasts);

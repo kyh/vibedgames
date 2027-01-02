@@ -90,22 +90,26 @@ skinGlow=vec3(0.);
     vec4 a=texture2D(skinNoise,q.xy*.55+q.z*.35),b=texture2D(skinNoise,q.zy*1.7+q.x*.9);
     vec4 split=texture2D(skinCracks,q.xy*.42+q.z*.37);
     float seam=ramp(.2,.02,split.b);
+    // What lingers keeps to the shins, the shoulders and the outline: the costume stays in sight.
+    float above=clamp(dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)),0.,1.);
+    float low=ramp(-.42,-.78,q.y+(a.g-.5)*.5);
+    float high=ramp(.34,.5,q.y)*ramp(.72,.62,q.y)*ramp(.25,.7,above+(b.g-.5)*.5);
+    float hem=clamp(max(low,high)+rim*.55,0.,1.);
     if(states.x>.001){
       // Charred where it burns, with the heat in the seams, and it licks upwards.
       float lick=texture2D(skinNoise,vec2(q.x*.7+q.z*.6,q.y*.55-now*.55)).g;
-      float there=states.x*ramp(.3,.72,lick*.7+a.r*.45);
-      diffuseColor.rgb*=mix(1.,.3,there*.85);
+      float there=states.x*hem*ramp(.25,.62,lick*.7+a.r*.45);
+      diffuseColor.rgb*=mix(1.,.35,there*.85);
       float flicker=.75+.25*sin(now*17.+q.y*9.+a.g*20.);
-      skinGlow+=vec3(1.,.27,.05)*there*flicker*(seam*.95+.32*lick*lick+.35*rim);
+      skinGlow+=vec3(1.,.27,.05)*there*flicker*(seam*1.1+.4*lick*lick+.75*rim);
     }
     if(states.y>.001){
-      // Rime climbs from the feet and the hands, and bites at the edges of the cloth.
-      float up=ramp(1.25,-.1,q.y*.55+.35+(a.g-.5)*.9)*states.y;
-      float rime=clamp(up*(.45+.8*b.g)+rim*.3*states.y,0.,1.);
-      float lace=ramp(.35,.9,b.b+a.b*.3)*states.y*(.35+.65*up);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.82,.96),clamp(rime*.72+lace*.4,0.,.88));
+      // Rime on the shins and the shoulders, and a cold light along the edge of the cloth.
+      float rime=clamp(max(low,high)*(.5+.8*b.g),0.,1.)*states.y;
+      float lace=ramp(.5,.95,b.b+a.b*.3)*hem*states.y;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.66,.82,.96),clamp(rime*.85+lace*.4,0.,.88));
       roughnessFactor=mix(roughnessFactor,.35,rime);
-      skinGlow+=vec3(.3,.5,.72)*rim*.3*states.y;
+      skinGlow+=vec3(.3,.56,.82)*rim*.5*states.y;
     }
     if(states.z>.001){
       float beat=floor(now*13.);
@@ -113,17 +117,19 @@ skinGlow=vec3(0.);
       float arc=texture2D(skinNoise,q.xy*.5+q.z*.4+jump).b;
       float line=ramp(.76,.97,arc);
       skinGlow+=(vec3(.62,.95,1.)*line*1.1+vec3(.1,.3,.42)*rim*.7)*states.z;
-      diffuseColor.rgb*=1.-.25*states.z;
+      diffuseColor.rgb*=1.-.1*states.z;
     }
     if(kind>1.5&&kind<2.5)frozen=max(frozen,ramp(0.,.45,p));
     if(frozen>.001){
       float grown=clamp(frozen*1.6-.6*a.g-.25*ramp(0.,1.8,q.y+1.),0.,1.)*step(.001,frozen);
       grown=mix(grown,1.,ramp(.8,1.,frozen));
+      // The living show their colors through the ice.
+      float through=kind>1.5?.22:.6;
       float deep=texture2D(skinNoise,q.xy*.8+eye.xy*.07).g;
       vec3 ice=mix(vec3(.1,.27,.44),vec3(.72,.89,1.),.16+.5*rim+.42*deep*deep);
       float crack=ramp(.09,.015,split.r)+.6*ramp(.07,.01,split.b)*(kind>1.5?ramp(.5,1.,p):.0);
       ice=mix(ice,vec3(.93,.98,1.),clamp(crack,0.,1.)*.75);
-      diffuseColor.rgb=mix(diffuseColor.rgb,ice+diffuseColor.rgb*.22,grown*.94);
+      diffuseColor.rgb=mix(diffuseColor.rgb,ice*(1.1-through*.5)+diffuseColor.rgb*through,grown*.94);
       roughnessFactor=mix(roughnessFactor,.12,grown);
       metalnessFactor=mix(metalnessFactor,0.,grown);
       vec3 lamp=normalize((viewMatrix*vec4(skinSun,0.)).xyz);

@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Burst } from "./aim.ts";
 import { scatter, throwAlong } from "./aim.ts";
+import { CLEAR } from "./clear.ts";
 import { glow } from "./glow.ts";
 import type { Range } from "./noise.ts";
 import { pick } from "./noise.ts";
@@ -10,6 +11,7 @@ import type { Stage } from "./types.ts";
 const VERTEX = `
 uniform float now;
 uniform vec3 sun;
+${CLEAR}
 attribute vec4 a0,a1,a2,a3,a4; // origin birth | velocity life | color size | inner density | rise drag grow seed
 varying vec2 vAt;
 varying vec4 vColor,vInner;
@@ -36,7 +38,9 @@ void main(){
   vAt=position.xy;
   vLife=life;
   vSeed=a4.w;
-  vColor=vec4(a2.rgb,a3.w*ramp(.7,2.2,away));
+  // What would fill the picture, or hide the fighter it follows, thins out.
+  float seen=ramp(.7,2.2,away)*(1.-.8*ramp(.2,.55,size/away))*mix(.2,1.,clearOf(at,size*.5));
+  vColor=vec4(a2.rgb,a3.w*seen);
   vInner=vec4(a3.rgb,1.);
   gl_Position=dead?vec4(2.,2.,2.,1.):projectionMatrix*view;
 }`;

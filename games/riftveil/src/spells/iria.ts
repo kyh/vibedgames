@@ -99,11 +99,11 @@ const shard: SpellFx = {
     const dart = needle(stage);
 
     const wake = trail(stage, {
-      color: "#c4e2f4",
-      hot: 0.35,
-      life: 0.24,
-      solid: 0.7,
-      width: 0.1,
+      color: "#9fcdea",
+      hot: 0.5,
+      life: 0.3,
+      solid: 0.5,
+      width: 0.13,
     });
 
     const last = new T.Vector3();
@@ -122,11 +122,11 @@ const shard: SpellFx = {
         shards(stage, {
           at: last,
           color: deep,
-          count: 6,
+          count: 12,
           life: [0.4, 0.8],
-          size: [0.02, 0.05],
-          speed: [1, 4],
-          spread: 0.6,
+          size: [0.03, 0.09],
+          speed: [2, 7],
+          spread: 0.5,
           way: heading,
         });
       },
@@ -134,29 +134,82 @@ const shard: SpellFx = {
         last.copy(at);
         heading.copy(way);
         dart.move(at, way, age * 9, Math.min(1, 0.45 + age * 7));
-        wake.push(spot.copy(at).addScaledVector(way, -0.5));
+        wake.push(spot.copy(at).addScaledVector(way, -0.8));
         since += dt;
 
-        if (since > 0.03) {
+        if (since > 0.022) {
           since = 0;
 
-          sparks(stage, {
+          shards(stage, {
             at: spot,
-            color: "#cdeaff",
+            color: frost,
+            count: 2,
+            gravity: 2,
+            heat: 0.35,
+            life: [0.3, 0.55],
+            radius: 0.1,
+            size: [0.016, 0.04],
+            speed: [0.2, 0.9],
+          });
+
+          dust(stage, {
+            at: spot,
+            color: snow,
             count: 1,
-            heat: 1,
-            life: [0.25, 0.5],
-            size: [0.016, 0.032],
-            speed: 0.5,
-            stretch: 0,
+            density: 0.2,
+            life: [0.25, 0.42],
+            size: [0.1, 0.2],
+            speed: 0.3,
           });
         }
       },
     };
   },
   hit: (stage, hit) => {
-    splinter(stage, hit, 0.3);
+    splinter(stage, hit, 0.5);
     flash(stage, { at: hit.at, color: frost, life: 0.1, size: 0.85, way: hit.way });
+    other.copy(hit.way).setY(0.16).normalize();
+
+    shards(stage, {
+      at: hit.at,
+      color: frost,
+      count: 15,
+      gravity: 9,
+      heat: 0.25,
+      life: [0.5, 0.95],
+      long: [1.5, 2.8],
+      radius: 0.14,
+      size: [0.07, 0.15],
+      speed: [5, 11],
+      spread: 0.6,
+      way: other,
+    });
+
+    rush(stage, {
+      at: hit.at,
+      color: "#d4e9f6",
+      count: 6,
+      length: [0.8, 1.7],
+      life: [0.18, 0.3],
+      over: 0.04,
+      radius: 0.3,
+      solid: 0.75,
+      way: hit.way,
+      width: [0.03, 0.08],
+    });
+
+    dust(stage, {
+      at: tip.copy(hit.at).addScaledVector(hit.way, 0.5),
+      color: snow,
+      count: 3,
+      density: 0.3,
+      life: [0.3, 0.55],
+      size: [0.25, 0.5],
+      speed: [3, 7],
+      spread: 0.4,
+      way: other,
+    });
+
     rime(stage, { at: hit.victim.foot(spot), life: [1.1, 1.5], radius: 0.75, spread: 0.18 });
   },
   release: (stage, { body, way }) => {
@@ -302,7 +355,6 @@ const glacier: SpellFx = {
       const along = done / first.length;
       const grand = k % 3 === 1 ? 1.5 : 1;
       const tall = mix(0.7, 1.2, along ** 0.7) * grand * between(0.8, 1.1);
-      const hold = 1.7 + along * 0.7 + Math.random() * 0.35;
       const hand = k % 2 === 0 ? 1 : -1;
       spot.copy(from).addScaledVector(way, done);
       spot.addScaledVector(across, hand * between(0.42, 0.56) * first.radius);
@@ -311,9 +363,10 @@ const glacier: SpellFx = {
         at: spot,
         deep: between(0.2, 0.34) * grand,
         from: 1.3,
-        grows: 0.13,
-        hold,
+        grows: 0.11,
+        hold: between(0.2, 0.3),
         opens: 0.16,
+        push: 1.7,
         slant: 0.5,
         tall,
         taper: between(0.5, 0.9),
@@ -322,10 +375,10 @@ const glacier: SpellFx = {
         yaw: heading + hand * between(0.7, 1.35),
       });
 
-      for (const [flank, far, size] of [
-        [-hand, 0.6, 0.55],
-        [hand, 0.85, 0.34],
-        [-hand, 0.08, 0.26],
+      for (const [flank, far, size, stays] of [
+        [-hand, 0.6, 0.55, 0.2],
+        [hand, 0.9, 0.34, 1.5],
+        [-hand, 0.96, 0.28, 1.8],
       ] as const) {
         spot.copy(from).addScaledVector(way, done + between(-0.2, 0.2));
         spot.addScaledVector(across, flank * (far + between(-0.1, 0.06)) * first.radius);
@@ -336,10 +389,10 @@ const glacier: SpellFx = {
           delay: 0.03 + Math.random() * 0.04,
           from: 1.3,
           grows: 0.11,
-          hold: hold - between(0.1, 0.4),
+          hold: stays * between(1, 1.35),
           rime: Math.random() * 0.2,
           slant: 0.6,
-          tall: Math.min(tall, 1.3) * size * between(0.8, 1.2),
+          tall: Math.min(Math.min(tall, 1.3) * size * between(0.8, 1.2), stays > 1 ? 0.42 : 1),
           taper: between(0.3, 0.85),
           tilt: between(0.35, 0.8),
           wide: between(0.18, 0.34),
@@ -434,10 +487,13 @@ const blizzard: SpellFx = {
     const wind = new T.Vector3(-first.fz, 0, first.fx);
     const heading = Math.atan2(wind.z, wind.x);
     const storm = sleet(stage, at, wind, first.radius);
+    const beatOf = Math.random() * 6;
     const { radius } = first;
     let bites = 0;
     let since = 0;
-    rime(stage, { at, life: 5.2, radius, spread: 1.1, white: 0.55 });
+    let snowing = 0;
+    let age = 0;
+    rime(stage, { at, drift: 1, life: 5.4, radius, spread: 0.9, way: wind, white: 0.5 });
 
     const blow = (width: number, high: number, solid: number) => {
       const off = between(-0.85, 0.85) * radius;
@@ -454,6 +510,32 @@ const blizzard: SpellFx = {
         solid,
         to: tip,
         width,
+      });
+    };
+
+    const drift = (force: number) => {
+      const off = between(-0.92, 0.92) * radius;
+      const half = Math.sqrt(radius * radius - off * off);
+      const start = between(-1, 0.3) * half;
+      const speed = between(3.5, 6.5) * force;
+      const high = Math.random() < 0.16;
+      side.set(-wind.z, 0, wind.x);
+      spot.copy(at).addScaledVector(side, off).addScaledVector(wind, start);
+      spot.setY(high ? between(0.9, 1.9) : between(0.05, 0.22));
+
+      dust(stage, {
+        at: spot,
+        color: high ? snow : "#c3d5e4",
+        count: 1,
+        density: high ? 0.16 : 0.5,
+        drag: 0.5,
+        grow: 0.7,
+        life: Math.min(between(0.7, 1.15), (half - start) / speed + 0.15),
+        rise: 0.05,
+        size: high ? between(0.7, 1.2) : between(0.3, 0.62) * force,
+        speed,
+        spread: 0.05,
+        way: wind,
       });
     };
 
@@ -489,8 +571,12 @@ const blizzard: SpellFx = {
         });
       }
 
-      for (let i = 0; i < 6; i += 1) {
-        blow(between(0.05, 0.16), between(0.2, 2.4), 0.6);
+      for (let i = 0; i < 9; i += 1) {
+        drift(1.35);
+      }
+
+      for (let i = 0; i < 3; i += 1) {
+        blow(between(0.05, 0.14), between(0.2, 1.6), 0.5);
       }
     };
 
@@ -506,23 +592,18 @@ const blizzard: SpellFx = {
 
         since += dt;
 
-        if (since > 0.07) {
-          since = 0;
-          blow(between(0.02, 0.07), between(0.1, 2.9), 0.45);
+        age += dt;
+        const gale = 0.5 + 0.5 * Math.sin(age * 5.3 + beatOf) * Math.sin(age * 2.1 + beatOf * 2);
+        snowing += dt * (12 + 46 * gale * gale) * (stage.low ? 0.5 : 1);
 
-          dust(stage, {
-            at: spot.setY(between(0.2, 1.4)),
-            color: "#51687e",
-            count: 1,
-            density: 0.3,
-            drag: 1,
-            life: [0.5, 0.8],
-            rise: 0,
-            size: [0.5, 1.1],
-            speed: [6, 8],
-            spread: 0.06,
-            way: wind,
-          });
+        while (snowing > 1) {
+          snowing -= 1;
+          drift(0.8 + gale * 0.5);
+        }
+
+        if (since > 0.24 - 0.17 * gale) {
+          since = 0;
+          blow(between(0.02, 0.06), between(0.1, 2.4), 0.35);
         }
       },
     };
@@ -679,7 +760,7 @@ const zero: SpellFx = {
     const at = new T.Vector3(first.x, 0, first.z);
     const { duration, radius } = first;
     let row = 0;
-    rime(stage, { at, closing: true, life: duration + 0.6, radius, spread: duration });
+    rime(stage, { at, closing: true, life: duration + 0.5, radius, spread: duration, wet: true });
 
     for (let i = 0; i < (stage.low ? 30 : 64); i += 1) {
       scatterOver(at, radius);

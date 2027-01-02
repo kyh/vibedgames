@@ -68,16 +68,16 @@ uniform vec3 punch; // place, strength
 uniform vec2 range;
 uniform float aspect,shutter,spill,hurt;
 float away(float z){return range.x*range.y/(range.y-z*(range.y-range.x));}
-vec2 motion(vec2 at){
+vec2 motion(vec2 at,float z){
   if(shutter<=0.)return vec2(0.);
-  float z=texture2D(depth,at).r;
   vec4 was=before*vec4(vec3(at,z)*2.-1.,1.);
-  vec2 go=(at-(was.xy/was.w*.5+.5))*shutter;
-  // The fighter the camera follows moves with it, so it stays sharp.
+  return (at-(was.xy/was.w*.5+.5))*shutter;
+}
+// The eye rests on the middle and on the fighter the camera follows: both stay readable in any blur.
+float loose(vec2 at,float z){
   vec2 off=(at-focus.xy)*vec2(aspect,1.)/max(focus.z,.01);
   float own=(1.-smoothstep(.7,1.25,length(off*vec2(1.5,1.))))*(1.-smoothstep(.9,1.8,abs(away(z)-focus.w)));
-  go*=1.-own;
-  return go*min(1.,.05/max(length(go),1e-5));
+  return (1.-own)*smoothstep(.3,.88,length((at-.5)*vec2(aspect,1.)));
 }
 void main(){
   vec2 at=vUv;
@@ -95,9 +95,12 @@ void main(){
   float near_=max(length(to)/max(lens.z,1e-4),.35);
   float pull=lens.w*smoothstep(.7,1.3,near_)*(1.-smoothstep(1.1,2.3,near_))/near_;
   at-=(to+vec2(-to.y,to.x)*.4)*pull*vec2(1./aspect,1.);
-  vec2 go=motion(at);
+  float z=texture2D(depth,at).r;
+  vec2 go=motion(at,z);
   vec2 from_=(vUv-punch.xy);
   go+=from_*punch.z*smoothstep(.04,.3,length(from_*vec2(aspect,1.)));
+  go*=loose(at,z);
+  go*=min(1.,.04/max(length(go),1e-5));
   vec3 color;
   if(dot(go,go)>2e-6){
     float shift=fract(52.9829*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));

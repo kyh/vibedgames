@@ -1,6 +1,6 @@
 # Fighter assets and motion
 
-All six fighters use custom Meshy models built from Riftveil character art. Varr uses a new reference with red hair, an orange scarf, layered shoulder armor and separate knee guards. The illustrated selection portraits use the six in-game model renders as their reference. The 3D view shows the game meshes directly.
+All six fighters use custom Meshy models built from Riftveil character art. Varr uses a new reference with red hair, an orange scarf, layered shoulder armor and separate knee guards. The illustrated selection portraits use the six in-game model renders as their reference. The [Animation Lab](../README.md#animation-viewer) shows the game meshes themselves.
 
 | Fighter | Triangles | Meshy model task                     | Meshy rig task                       |
 | ------- | --------: | ------------------------------------ | ------------------------------------ |
@@ -25,9 +25,9 @@ The shoulder pass in `src/shoulders.ts` shares arm and clavicle loads across adj
 
 ## Where the motion comes from
 
-Most of it is drawn by hand for this game as key poses in `src/motion/moves/`, one file for each fighter and `shared.ts` for jumps, dodges, tumbles and hard deaths. Eight clips come from the CC0 libraries of [Quaternius](https://quaternius.com) and [Mesh2Motion](https://mesh2motion.org), which `packages/recipes/src/blender/rig_clips.json` holds: five for walking and running and three for collapsing.
+Most of it is drawn by hand for this game as key poses in `src/motion/moves/`, one file for each fighter, `shared.ts` for jumps, dodges and tumbles, and `deaths.ts` for the ways to die. Five clips, all for walking and running, come from the CC0 libraries of [Quaternius](https://quaternius.com) and [Mesh2Motion](https://mesh2motion.org), which `packages/recipes/src/blender/rig_clips.json` holds.
 
-`node tools/bake-motion.mts` writes them to `public/motion.bin` (29 KB). It turns the clips into the pose space below, closes each loop on its first pose and stores how high each sole is. Steps between frames at 30 Hz are packed as 16-bit numbers and deflated. `--all` bakes the whole library, to try other clips in the lab.
+`node tools/bake-motion.mts` writes them to `public/motion.bin` (13 KB). It turns the clips into the pose space below, closes each loop on its first pose and stores how high each sole is. Steps between frames at 30 Hz are packed as 16-bit numbers and deflated. `--all` bakes the whole library, to try other clips in the lab.
 
 A pose (`src/motion/skeleton.ts`) is 22 joints, each turned from its parent in the axes of a T-pose: x to the character's left, y up, z ahead. The hips' place counts in leg lengths. `src/motion/rig.ts` measures a model once, so the same pose fits all six.
 
@@ -43,18 +43,18 @@ A move is a few keys (`Key` in `src/motion/track.ts`). Time runs from -1 at the 
 
 `src/motion/body.ts` decides what plays and passes each frame through these, in this order:
 
-1. **Base**: the stance, the run (`gait.ts`), a jump, a dodge or a fall (`falls.ts`). The run advances by the ground covered. The hips turn towards where it goes and the chest turns back to the aim. Backwards it plays in reverse.
+1. **Base**: the stance, the run (`gait.ts`), a jump, a dodge or a fall (`falls.ts`). The run advances by the ground covered. The hips turn towards where it goes and the chest turns back to the aim. Backwards it plays in reverse. Walk and run never mix: below about 2 m/s the fighter walks, above it runs, and the handover hides the change.
 2. **Cast**: the whole body when standing, the upper body on the run, everything again for moves that leave the ground, such as Skybreaker and Storm Dragon.
 3. **Handover** (`inertia.ts`): a new motion starts at its first frame, and what is left of the old one, with its speed, dies away on top. Nothing waits for a crossfade. An attack gets there in 0.06 s.
 4. **Wrists** (`wrists.ts`): hands that would flip between two frames turn at a speed the eye can follow.
-5. **Weight** (`sway.ts`): springs for leaning into starts, stops and turns, for flinching along the push and for landings. Breathing at rest.
+5. **Weight** (`sway.ts`): springs for leaning into starts, stops and turns, for flinching along the push (chest and head first, hips after them) and for landings. Breathing at rest. Burn, chill and shock each change how the fighter carries the body.
 6. **Gaze**: the head turns to the aim.
-7. **Feet** (`feet.ts`): a foot that bears weight stays where it stands in the arena. Left too far behind, it steps over. Soles and toes stay above the floor.
+7. **Feet** (`feet.ts`): a foot that bears weight stays where it stands in the arena. Left too far behind, it steps over. While a blow pushes the fighter faster than 3 m/s, both feet scrape along, braced on the line of the push. Soles and toes stay above the floor.
 8. **Fingers** (`src/hands.ts`) and **scarves** (`src/scarf.ts`).
 
-A heavy blow throws the body along the push, over the back, over the face or spinning. It lands by the lowest point of its skin and is on its feet when `reel` ends. Deaths depend on direction and force: from crumpling on the spot to being blown off the feet. Once a corpse lies, its limbs sink to the floor by themselves. Blows in a row take different ways down.
+A heavy blow throws the body along the push, over the back, over the face or spinning. It lands by the lowest point of its skin and is on its feet when `reel` ends. Deaths (`pickDeath` in `falls.ts`) depend on direction and force: crumpling on the spot, knees giving way, whipped round by one shoulder, toppled sideways, felled from behind, or blown off the feet. Each can be mirrored. The body topples within 0.15 s: at first it stays behind where the push takes it, then it goes along. Once a corpse lies, its limbs sink to the floor by themselves. Blows in a row take different ways down.
 
-With `dt` 0, or while `root` lasts, the pose holds exactly.
+With `dt` 0, or while `root` lasts, the pose holds exactly. A fighter who is rooted in the air first comes down to stand on both feet.
 
 ## Use it
 
@@ -74,4 +74,4 @@ With `dt` 0, or while `root` lasts, the pose holds exactly.
 
 Open `/?viewer=1` for the Animation Lab. It plays every move of each fighter standing and on the run, every way to be hit, thrown and killed, and finds turns that snap. `src/motion/rehearsal.ts` moves a fighter as a match would, for the lab and for the tests.
 
-`node --test src/motion.test.ts src/shoulders.test.ts` holds each fighter to this: every ability is at its release on time at 30, 60 and 144 Hz, feet neither slide nor sink at half, full and 1.5 times speed, no joint jumps or flips from any motion to the next, a thrown body is up in time, the dead lie still on the floor and no cast tears skin at the shoulder.
+`node --test src/motion.test.ts src/shoulders.test.ts` holds each fighter to this: every ability is at its release on time at 30, 60 and 144 Hz, feet neither slide nor sink at half, full and 1.5 times speed, no joint jumps or flips from any motion to the next, a thrown body is up in time, the dead topple at once and lie still on the floor, a bolt does not sit the body down, no foot snaps in a stop, a fighter frozen in the air ends up standing, and no cast tears skin at the shoulder.

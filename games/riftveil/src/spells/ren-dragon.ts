@@ -8,19 +8,21 @@ import { dragonHead } from "./ren-head.ts";
 const LONG = 9.5;
 const COIL = 1.9;
 const HIGH = 1.1;
-const CLIMBS = 0.27;
-const LASTS = 1.9;
+const LEAPS = 6;
+const LASTS = 1.7;
+const RISES = 2.9;
+const CLIMB = 5.5;
 const AHEAD = 1.3;
 
 const PATH = `
 uniform vec3 begin_,heading;
 uniform float reach_;
 vec3 path(float s){
-  float k=ramp(0.,2.5,s)*(1.-ramp(reach_-2.5,reach_,s)),r=max(s-reach_,0.);
+  float k=ramp(0.,2.5,s)*(1.-ramp(reach_-2.5,reach_,s)),l=max(s-reach_,0.),r=max(l-${LEAPS.toFixed(1)},0.);
   float out_=${COIL.toFixed(2)}*(1.-exp(-r/${COIL.toFixed(2)})),turn=r*r/(r+${COIL.toFixed(2)})/${COIL.toFixed(2)};
-  float on=min(s,reach_)+cos(turn)*out_,off=sin(s*1.25)*.58*k+sin(turn)*out_;
+  float on=min(s,reach_)+min(l,${LEAPS.toFixed(1)})*.9+cos(turn)*out_,off=sin(s*1.25)*.58*k+sin(turn)*out_;
   vec3 side=vec3(-heading.z,0.,heading.x);
-  float y=${HIGH.toFixed(2)}+.34*cos(s*1.25+.5)*k+${CLIMBS.toFixed(2)}*r*r/(r+1.2);
+  float y=${HIGH.toFixed(2)}+.34*cos(s*1.25+.5)*k+${RISES.toFixed(1)}*ramp(0.,${CLIMB.toFixed(1)},l)+cos(turn)*out_*.55;
   return begin_+heading*on+side*off+vec3(0.,y,0.);
 }`;
 
@@ -214,12 +216,13 @@ const make = (stage: Stage) => {
     const length = own.reach_.value;
     const way = own.heading.value;
     const k = smoothstep(s, 0, 2.5) * (1 - smoothstep(s, length - 2.5, length));
-    const r = Math.max(s - length, 0);
+    const leap = Math.max(s - length, 0);
+    const r = Math.max(leap - LEAPS, 0);
     const reach = COIL * (1 - Math.exp(-r / COIL));
     const turn = (r * r) / (r + COIL) / COIL;
-    const on = Math.min(s, length) + Math.cos(turn) * reach;
+    const on = Math.min(s, length) + Math.min(leap, LEAPS) * 0.9 + Math.cos(turn) * reach;
     const off = Math.sin(s * 1.25) * 0.58 * k + Math.sin(turn) * reach;
-    const y = HIGH + 0.34 * Math.cos(s * 1.25 + 0.5) * k + (CLIMBS * r * r) / (r + 1.2);
+    const y = HIGH + 0.34 * Math.cos(s * 1.25 + 0.5) * k + RISES * smoothstep(leap, 0, CLIMB) + Math.cos(turn) * reach * 0.55;
 
     return out
       .set(-way.z * off, y, way.x * off)
@@ -281,7 +284,7 @@ const make = (stage: Stage) => {
       count: 1,
       density: 0.34,
       life: [0.7, 1.4],
-      size: [0.35, 0.75],
+      size: [0.25, 0.5],
       speed: [0.5, 2],
       way: along,
     });
@@ -327,8 +330,8 @@ const make = (stage: Stage) => {
     update: (dt: number) => {
       if (after >= 0) {
         after += dt;
-        own.front.value = own.reach_.value + AHEAD + 8.2 * (1 - Math.exp(-after * 2.4));
-        own.gone.value = smoothstep(after, 0.62, LASTS);
+        own.front.value = own.reach_.value + AHEAD + 12 * (1 - Math.exp(-after * 6));
+        own.gone.value = smoothstep(after, 0.5, LASTS);
         own.charge.value = Math.max(0, own.charge.value - dt * 1.4);
       }
 

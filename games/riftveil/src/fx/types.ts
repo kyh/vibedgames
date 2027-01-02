@@ -34,6 +34,9 @@ export interface StageUniforms extends Record<string, T.IUniform> {
   sunlight: T.IUniform<T.Color>;
   sky: T.IUniform<T.Color>;
   noise: T.IUniform<T.Texture>;
+  /** The camera, and the chest of the fighter it follows, or the camera again when there is none. */
+  eye: T.IUniform<T.Vector3>;
+  watched: T.IUniform<T.Vector3>;
 }
 
 /** A fighter as the effects see it: live positions in the world, written into `out`. */

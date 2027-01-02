@@ -1,71 +1,69 @@
-import { MeshoptSimplifier } from "three/addons/libs/meshopt_simplifier.module.js";
 import * as T from "three";
+import { simplifier } from "./simplify.ts";
 
 export const detailLayer = 2;
 export const silhouetteLayer = 1;
 
-const silhouettes = new WeakMap<T.BufferGeometry, T.BufferGeometry>();
+const strays = [0.003, 0.008, 0.016];
+const height = 1.8;
+const reach = 1.7;
+const lighter = new WeakMap<T.BufferGeometry, T.BufferGeometry[]>();
 
-if (MeshoptSimplifier.supported) {
-  await MeshoptSimplifier.ready;
-}
+const lighten = (geometry: T.BufferGeometry) => {
+  geometry.computeBoundingBox();
+  const tall = geometry.boundingBox?.getSize(new T.Vector3()).y ?? height;
+  const simplify = simplifier(geometry, "uv", tall / height, 0.5);
+  const bodies = [geometry];
+  let indices: Uint32Array = Uint32Array.from(geometry.index?.array ?? []);
 
-const simplify = (geometry: T.BufferGeometry, indices: Uint16Array) => {
-  const silhouette = new T.BufferGeometry();
-  const position = geometry.getAttribute("position");
-  const points = new Float32Array(position.count * 3);
+  for (const stray of strays) {
+    indices = simplify(indices, stray, stray > 0.01);
+    const body = new T.BufferGeometry();
 
-  for (let i = 0; i < position.count; i += 1) {
-    points[i * 3] = position.getX(i);
-    points[i * 3 + 1] = position.getY(i);
-    points[i * 3 + 2] = position.getZ(i);
+    for (const [name, attribute] of Object.entries(geometry.attributes)) {
+      body.setAttribute(name, attribute);
+    }
+
+    body.setIndex(new T.BufferAttribute(Uint16Array.from(indices), 1));
+    bodies.push(body);
   }
 
-  const [triangles] = MeshoptSimplifier.simplify(
-    indices,
-    points,
-    3,
-    3 * Math.floor(indices.length / 18),
-    0.009,
-    ["Permissive", "Regularize"],
-  );
+  lighter.set(geometry, bodies);
 
-  for (const [name, attribute] of Object.entries(geometry.attributes)) {
-    silhouette.setAttribute(name, attribute);
-  }
-
-  silhouette.setIndex(new T.BufferAttribute(triangles, 1));
-  silhouettes.set(geometry, silhouette);
-
-  return silhouette;
+  return bodies;
 };
 
-/** Share the live pose and vertex buffers. Reuse the shadow mesh for distant opponents under load. */
-export const projectSilhouette = (model: T.SkinnedMesh) => {
+/**
+ * Gives a fighter lighter bodies for its shadow and for the distance, all in the same live pose, and
+ * leaves it out when it is out of view. Call the result each frame after the pose, with the distance
+ * to the camera. `constrained` is for opponents while the machine cannot keep up.
+ */
+export const projectSilhouette = (model: T.SkinnedMesh, low = false) => {
   const { geometry } = model;
-  const indices = geometry.index?.array;
+  const bodies = lighter.get(geometry) ?? lighten(geometry);
+  const pick = (level: number) => bodies[Math.min(level, strays.length)] ?? geometry;
+  const proxy = new T.SkinnedMesh(pick(low ? 3 : 2), model.material);
+  const around = new T.Sphere();
+  const [hips] = model.skeleton.bones;
 
-  if (
-    !MeshoptSimplifier.supported ||
-    !(indices instanceof Uint16Array) ||
-    indices.length < 12_000
-  ) {
-    model.castShadow = true;
-
-    return null;
+  for (const mesh of [model, proxy]) {
+    mesh.boundingSphere = around;
+    mesh.frustumCulled = true;
   }
 
-  const silhouette = silhouettes.get(geometry) ?? simplify(geometry, indices);
-  const proxy = new T.SkinnedMesh(silhouette, model.material);
   proxy.layers.set(silhouetteLayer);
   proxy.bind(model.skeleton, model.bindMatrix);
-  proxy.frustumCulled = false;
   proxy.castShadow = true;
   model.layers.set(detailLayer);
   model.add(proxy);
 
   return (distance: number, constrained: boolean) => {
-    const threshold = model.geometry === geometry ? 13 : 11;
-    model.geometry = constrained && distance > threshold ? silhouette : geometry;
+    if (hips) {
+      model.worldToLocal(around.center.setFromMatrixPosition(hips.matrixWorld));
+      around.radius = reach / model.matrixWorld.getMaxScaleOnAxis();
+    }
+
+    const level = Number(distance > 6) + Number((low || constrained) && distance > 12);
+    model.geometry = pick(level + Number(low));
   };
 };

@@ -24,7 +24,7 @@ import { feathers } from "./nyx-feathers.ts";
 import { flock, peck, warmFlock } from "./nyx-flock.ts";
 import { hole } from "./nyx-hole.ts";
 import { blood, bone, clamp01, dusk, gloam, ink, soot } from "./nyx-ink.ts";
-import { lanceBody } from "./nyx-lance.ts";
+import { eclipseMark, lanceBody } from "./nyx-lance.ts";
 import { scar, scythe, warmScythe } from "./nyx-scythe.ts";
 import { stain } from "./nyx-stain.ts";
 
@@ -45,16 +45,12 @@ const lance: SpellFx = {
   },
   bolt: (stage) => {
     const shaft = lanceBody(stage);
-    const tail = trail(stage, { color: ink, life: 0.26, solid: 0.95, width: 0.13 });
-    const edge = trail(stage, { color: bone, life: 0.1, solid: 0.9, width: 0.022 });
     const last = new T.Vector3();
     const heading = new T.Vector3();
 
     return {
       end: (at) => {
         shaft.end();
-        tail.end();
-        edge.end();
         const where = at ?? last;
         dust(stage, {
           at: where,
@@ -77,19 +73,16 @@ const lance: SpellFx = {
           spread: 0.9,
         });
       },
-      update: (at, way, age) => {
+      update: (at, way) => {
         last.copy(at);
         heading.copy(way);
-        shaft.move(at, way, age);
-        spot.copy(at).addScaledVector(way, -1.5);
-        tail.push(spot);
-        edge.push(spot.setY(spot.y + 0.07));
+        shaft.move(at, way);
       },
     };
   },
   hit: (stage, { at, victim, way }) => {
     touch(stage, victim, bone, 0.4, 0.12);
-    flash(stage, { at, color: bone, life: 0.08, size: 0.6, way });
+    eclipseMark(stage, victim);
     sparks(stage, {
       at,
       color: bone,
@@ -101,12 +94,37 @@ const lance: SpellFx = {
       way,
     });
 
-    for (let i = 0; i < 3; i += 1) {
-      side.set(between(-1, 1), between(-0.6, 1), between(-1, 1)).multiplyScalar(0.5);
-      to.copy(at).addScaledVector(way, between(0.8, 1.5)).add(side);
-      streak(stage, { color: ink, from: at, life: 0.26, solid: 0.95, to, width: 0.055 });
+    for (let i = 0; i < 8; i += 1) {
+      const long = between(1, 2.9);
+      side.set(between(-1, 1), between(-0.5, 0.5), between(-1, 1)).multiplyScalar(0.28 * long);
+      to.copy(at).addScaledVector(way, long).add(side);
+      to.y = Math.max(0.05, to.y - 0.2 * long);
+      over.lerpVectors(at, to, 0.5);
+      over.y += between(0.1, 0.45);
+      streak(stage, {
+        color: ink,
+        from: at,
+        life: between(0.28, 0.42),
+        over,
+        solid: 0.97,
+        to,
+        width: between(0.05, 0.17),
+      });
     }
 
+    dust(stage, {
+      at,
+      color: ink,
+      count: 4,
+      density: 0.95,
+      life: [0.2, 0.42],
+      size: [0.14, 0.32],
+      speed: [4, 9],
+      spread: 0.35,
+      way,
+    });
+    spot.copy(at).addScaledVector(way, 0.5).setY(0);
+    stain(stage, { at: spot, length: 1.6, life: 1.6, radius: 0.3, spread: 0.12, way });
     feathers(stage, { at, count: 1, life: [1, 1.6], size: [0.18, 0.26], speed: [1, 3], way });
   },
 };
@@ -612,17 +630,19 @@ const singularity: SpellFx = {
     for (let i = 0; i < many; i += 1) {
       const angle = ((i + Math.random()) / many) * 6.28 * 3;
       const r = radius * between(0.3, 0.97);
-      const big = between(0.22, 0.46) * (Math.random() < 0.22 ? 1.5 : 1);
+      const stays = i % 5 < 2;
+      const big = stays ? between(0.2, 0.34) : between(0.3, 0.66);
+      const delay = 0.12 + 0.85 * (r / radius) * between(0.7, 1.1);
       slab(stage, {
-        delay: 0.12 + 0.85 * (r / radius) * between(0.7, 1.1),
+        delay,
         ember: cold,
         heat: 0,
-        hold: between(2, 3),
+        hold: stays ? between(2, 3) : first.duration - delay + between(0, 0.08),
         lean: angle + Math.PI,
-        lift: big * between(0.5, 0.95),
-        sinks: 0.8,
+        lift: big * (stays ? between(0.25, 0.4) : between(0.5, 0.95)),
+        sinks: stays ? 0.8 : 0.45,
         thick: big * 0.4,
-        tilt: between(0.35, 0.8),
+        tilt: stays ? between(0.25, 0.5) : between(0.4, 0.8),
         width: big,
         x: first.x + Math.cos(angle) * r,
         z: first.z + Math.sin(angle) * r,
@@ -699,7 +719,7 @@ const singularity: SpellFx = {
         color: pale ? bone : ink,
         delay: between(0, 0.07),
         from,
-        life: between(0.35, 0.8),
+        life: between(0.3, 0.5),
         over,
         share: between(0.5, 0.85),
         solid: 0.97,
@@ -713,42 +733,41 @@ const singularity: SpellFx = {
       color: ink,
       count: 12,
       density: 0.95,
-      life: [0.5, 1.2],
+      life: [0.34, 0.58],
       radius: 0.8,
       size: [0.8, 1.7],
       speed: [4, 13],
       spread: 3,
     });
-    dust(stage, {
-      at: spot,
+    from.copy(at).setY(0.1);
+    dustRing(stage, {
+      at: from,
       color: soot,
-      count: 8,
-      density: 0.6,
-      life: [1, 1.9],
-      radius: 1.2,
-      rise: 0.9,
-      size: [0.7, 1.3],
-      speed: [1, 4],
-      spread: 1,
+      count: 12,
+      density: 0.7,
+      life: [0.4, 0.75],
+      radius: 0.9,
+      size: [0.2, 0.34],
+      speed: [1.5, 5],
     });
     stain(stage, { at, life: 4, radius: radius * 0.98, spread: 0.22 });
-    from.copy(at).setY(0.2);
     dustRing(stage, {
       at: from,
       count: 18,
-      density: 0.45,
-      life: [0.9, 1.7],
+      density: 0.5,
+      life: [0.35, 0.62],
       radius: 1.1,
-      size: [0.6, 1.2],
+      size: [0.25, 0.45],
       speed: [5, 9],
     });
     rubble(stage, {
       at: spot,
       count: 40,
-      life: [1.8, 3],
+      gravity: 30,
+      life: [1.6, 2.6],
       radius: 0.5,
       size: [0.03, 0.15],
-      speed: [4, 11],
+      speed: [4, 8],
       spread: 2.4,
     });
     sparks(stage, {
@@ -756,15 +775,15 @@ const singularity: SpellFx = {
       color: bone,
       count: 46,
       drag: 2.6,
-      life: [0.3, 0.8],
+      life: [0.25, 0.55],
       size: [0.01, 0.024],
       speed: [6, 17],
       spread: 3,
     });
     feathers(stage, {
       at: spot,
-      count: 22,
-      life: [2, 3.6],
+      count: 12,
+      life: [1.6, 2.8],
       radius: 0.6,
       size: [0.24, 0.46],
       speed: [4, 11],
@@ -815,6 +834,7 @@ const warm = (stage: Stage) => {
   scar(stage, at, up, 0.01, 0.01);
   stain(stage, { at, life: 0.01, radius: 0.01 });
   lanceBody(stage).end();
+  eclipseMark(stage);
   hole(stage, at, { height: 1, radius: 1, size: 0.01 }).end();
   warmScythe(stage);
   warmCloaks(stage);

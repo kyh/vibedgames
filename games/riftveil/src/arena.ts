@@ -1,10 +1,15 @@
 export const arenaRadius = 22;
 export const jumpTime = 0.64;
 
+/** Seconds a jump takes from its highest point to the floor. The rise is longer, so it lands hard. */
+export const fallTime = 0.24;
+
 export const jumpHeight = (remaining: number, start = 0) => {
   const t = remaining / jumpTime;
+  const left = remaining - fallTime;
+  const u = left < 0 ? left / fallTime : left / (jumpTime - fallTime);
 
-  return 1.68 * Math.sin(Math.PI * t) + start * t * t * (3 - 2 * t);
+  return 1.68 * (1 - u * u) + start * t * t * (3 - 2 * t);
 };
 
 export interface Aloft {

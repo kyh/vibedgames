@@ -5,11 +5,11 @@ import type { Stage } from "../fx/types.ts";
 
 const VERTEX = `
 uniform float now;
-attribute vec4 a0,a1,a2,a3; // x z turn birth | length, half width, round, life | color glow | spread seed
+attribute vec4 a0,a1,a2,a3; // x z turn birth | length, half width, round, life | color glow | spread seed clean
 varying vec2 vAt,vWorld;
 varying vec3 vWay;
 varying vec4 vSize,vColor;
-varying vec3 vTime;
+varying vec4 vTime;
 vec3 place(){
   float t=now-a0.w,pad=a1.y*2.6;
   vec2 at=a1.z>0.
@@ -23,7 +23,7 @@ vec3 place(){
   vWorld=world.xz;
   vSize=a1;
   vColor=a2;
-  vTime=vec3(t,a3.x,a3.y);
+  vTime=vec4(t,a3.xyz);
   return t<0.||t>=a1.w?vec3(a0.x,-9.,a0.y):world;
 }`;
 
@@ -34,13 +34,14 @@ uniform vec3 raw,sun;
 varying vec2 vAt,vWorld;
 varying vec3 vWay;
 varying vec4 vSize,vColor;
-varying vec3 vTime;
+varying vec4 vTime;
+float zigzag(float at){float i=floor(at);return mix(rnd(i),rnd(i+1.),at-i);}
 `;
 
 const PAINT = `
   float edge=ground-length(vWorld);
   if(edge<0.)discard;
-  float along=vAt.x,across=vAt.y,seed=vTime.z;
+  float along=vAt.x,across=vAt.y,seed=vTime.z,clean=vTime.w;
   vec3 way=vWay;
   if(vSize.z>0.){
     // Bent round a circle: measured along its arc, from one end to the other.
@@ -60,11 +61,13 @@ const PAINT = `
   if(open<=.001)discard;
   float taper=raise(max(4.*u*(1.-u),0.),.42);
   float bend=(texture2D(noise,vec2(along*.045+seed,.31)).r-.5)*1.3+(texture2D(noise,vec2(along*.19+seed,.7)).r-.5)*.5;
+  // A clean cut runs in straight strokes from corner to corner.
+  bend=mix(bend,(zigzag(along*.62+seed*37.)-.5)*.95,clean);
   float y=across-bend*vSize.y*taper;
   float hand=step(0.,y);
   vec4 wall=texture2D(noise,vec2(along*.11+seed*2.,.13+hand*.41));
   vec4 fine=texture2D(noise,vec2(along*.6+seed,.3+hand*.27));
-  float near_=vSize.y*taper*open*(.42+.62*wall.r+.22*(fine.r-.5)+.1*fine.a);
+  float near_=vSize.y*taper*open*mix(.42+.62*wall.r+.22*(fine.r-.5)+.1*fine.a,.5+.42*zigzag(along*.9+seed*19.+hand*7.),clean);
   float other=vSize.y*taper*open*(.42+.62*texture2D(noise,vec2(along*.11+seed*2.,.13+(1.-hand)*.41)).r);
   float gap=abs(y)-near_;
   vec4 stone=texture2D(noise,vWorld*.7);
@@ -76,17 +79,19 @@ const PAINT = `
   float layers=texture2D(noise,vec2(along*.35+seed,deep*.9)).r;
   vec3 wall_=raw*(.12+.6*layers)*exp(-deep*6.-run*13.);
   float fog_=texture2D(noise,vec2(along*.16-vTime.x*.1,deep*.3+vTime.x*.22)).b;
-  vec3 light=vColor.rgb*vColor.a*hole*(raise(fog_,2.)*exp(-abs(deep-.9)*1.5)*.5);
-  light+=wall_*hole*.55;
+  vec3 light=vColor.rgb*vColor.a*hole*(raise(fog_,2.)*exp(-abs(deep-.9)*1.5)*.5)*(1.-.8*clean);
+  light+=wall_*hole*.55*(1.-clean);
   // No sun down there: turned away from it, the pit takes none, not even at a grazing angle.
   if(hole>.5)normal=normalize((viewMatrix*vec4(-sun,0.)).xyz);
   // The lip: chipped bright stone, powder and a thread of light for a moment.
   float lip=exp(-max(gap,0.)*(9./max(vSize.y,.12)*.5))*(1.-hole);
-  float chip=lip*ramp(.42,.7,stone.a*.5+stone.b*.3+lip*.4);
-  float powder=exp(-max(gap,0.)*2.6/max(vSize.y,.15))*(1.-hole)*(.2+.5*stone.g)*open;
-  vec3 matter=raw*(.62+.55*stone.r)*(1.-hole);
+  float chip=lip*ramp(.42,.7,stone.a*.5+stone.b*.3+lip*.4)*(1.-clean);
+  float powder=exp(-max(gap,0.)*2.6/max(vSize.y,.15))*(1.-hole)*(.2+.5*stone.g)*open*(1.-.8*clean);
+  vec3 matter=mix(raw,vec3(.05,.06,.075),clean)*(.62+.55*stone.r)*(1.-hole);
   float cover=max(hole*.98,max(chip*.9,powder*.55))*ramp(0.,.15,edge)*min(open*4.,1.);
-  light+=vColor.rgb*exp(-abs(gap)*40.)*vColor.a*exp(-vTime.x*1.4)*there*taper;
+  light+=vColor.rgb*exp(-abs(gap)*40.)*vColor.a*exp(-vTime.x*1.4)*there*taper*(1.-clean);
+  float hot=exp(-abs(gap)*32.)+.08*exp(-abs(gap)*7.);
+  light+=mix(vColor.rgb,vec3(1.),.3*ramp(.7,1.1,hot))*hot*clean*vColor.a*(.45+.75*exp(-vTime.x*1.6))*there*min(taper*2.,1.);
   light*=min(open*4.,1.);
   float shown=max(cover,min(max(light.r,max(light.g,light.b)),1.));
   if(shown<.01)discard;
@@ -132,6 +137,8 @@ export interface Rift {
   color: T.ColorRepresentation;
   /** How much shines up out of it. */
   glow: number;
+  /** Cut by the rift itself: straight strokes, no powder, and lips that stay lit. */
+  clean?: boolean;
   delay?: number;
 }
 
@@ -146,5 +153,5 @@ export const rift = (stage: Stage, one: Rift) => {
   swarm.put(at, 0, one.at.x, one.at.z, one.turn, birth);
   swarm.put(at, 1, one.length, one.wide, one.round ?? 0, one.life);
   swarm.put(at, 2, tone.r, tone.g, tone.b, one.glow);
-  swarm.put(at, 3, one.spread, Math.random(), 0, 0);
+  swarm.put(at, 3, one.spread, Math.random(), one.clean === true ? 1 : 0, 0);
 };

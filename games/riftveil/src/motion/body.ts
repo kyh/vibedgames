@@ -30,6 +30,9 @@ export interface Mover {
   fz: number;
   dx: number;
   dz: number;
+  /** What a blow still pushes the fighter by, in metres a second. */
+  vx: number;
+  vz: number;
   dash: number;
   air: number;
   doubleJumped: boolean;
@@ -39,6 +42,9 @@ export interface Mover {
   hopTime: number;
   leap: number;
   aura: string;
+  burn: number;
+  chill: number;
+  shock: number;
 }
 
 const attackTime = 0.06;
@@ -121,7 +127,7 @@ export const bodyMotion = (
   const draft = drafting(frame, body, limb);
   const run = gait(clips, frame, body, limb, hero.gait);
   const feet = footing(frame, body, limb);
-  const falls = falling(clips, frame, body, draft);
+  const falls = falling(frame, body, draft);
   const carry = inertia();
   const wrist = wrists();
   const weight = sway(seed);
@@ -138,7 +144,7 @@ export const bodyMotion = (
   const lean = { bearing: 0, keep: 0.3 };
   const none = new T.Quaternion();
   const vertical = new T.Vector3(0, 1, 0);
-  const place = { x: 0, z: 0, yaw: 0, height: 0, sunk: 0 };
+  const place = { x: 0, z: 0, yaw: 0, height: 0, sunk: 0, slideX: 0, slideZ: 0 };
   const planted = { Left: true, Right: true };
   let started = false;
   let mode: Mode = "ground";
@@ -169,6 +175,12 @@ export const bodyMotion = (
   let cut = 0;
   let stepsIn = false;
   let stepping = false;
+  let skidding = false;
+  let crouch = 0;
+  let sinking = 0;
+  let sinceBlow = 0;
+  const wasAt = { x: 0, z: 0 };
+  const behind = { x: 0, z: 0 };
 
   const hand = (quick: number) => {
     cut = Math.max(cut, quick);
@@ -188,7 +200,7 @@ export const bodyMotion = (
     hand(clamp(7 / time, 15, 120));
   };
 
-  const fallFrom = (m: Mover, pick: (frontal: boolean) => Fall) => {
+  const fallFrom = (m: Mover, pick: (from: number) => Fall) => {
     const aim = Math.atan2(m.fx, m.fz);
 
     const push =
@@ -197,8 +209,8 @@ export const bodyMotion = (
         : aim + Math.PI;
 
     struck = 0;
-    fall = pick(Math.abs(wrap(push - place.yaw)) > 1.45);
-    fallYaw = fall.ahead ? push : push + Math.PI;
+    fall = pick(wrap(push - place.yaw));
+    fallYaw = push + fall.facing;
     act = undefined;
     hand(34);
   };
@@ -230,7 +242,7 @@ export const bodyMotion = (
       reelLeft = Math.max(m.reel, 0.2);
 
       if (!dead) {
-        fallFrom(m, (frontal) => pickTumble(frontal, blows));
+        fallFrom(m, (from) => pickTumble(Math.abs(from) > 1.45, blows));
       }
     } else if (next === "dash") {
       dashTime = 0;
@@ -274,23 +286,20 @@ export const bodyMotion = (
     }
 
     if (dead) {
-      if (height > 0.05) {
-        lifted = true;
-      } else {
-        down += dt;
-      }
-
-      const flight = lifted && height > 0.05 ? flightOf(m, height) : 1;
-      const lying = falls.length(fall);
-      const slack = smoothstep(down, lying * 0.55, lying * 0.55 + 0.35);
-      falls.pose(pose, fall, { flight, down, height, slack });
+      const flies = height > 0.05;
+      lifted ||= flies;
+      down += flies ? 0 : dt;
+      const drop = lifted ? 0 : falls.drop(fall);
+      const fallen = down < drop ? down / drop : 1 + down - drop;
+      const time = flies ? flightOf(m, height) : fallen;
+      falls.pose(pose, fall, { time, height, limp: 1 });
     } else if (m.hop > 0 && m.hopTime > 0) {
       reelLeft = Math.max(m.reel, 0.15);
-      const flight = clamp(1 - m.hop / m.hopTime, 0, 0.999);
-      falls.pose(pose, fall, { flight, down: 0, height, slack: 0 });
+      const time = clamp(1 - m.hop / m.hopTime, 0, 0.999);
+      falls.pose(pose, fall, { time, height, limp: 0 });
     } else {
-      const since = clamp(1 - m.reel / reelLeft, 0, 1);
-      falls.pose(pose, fall, { flight: 1, down: since, height, slack: 0 });
+      const time = 1 + clamp(1 - m.reel / reelLeft, 0, 1);
+      falls.pose(pose, fall, { time, height, limp: 0 });
     }
   };
 
@@ -450,6 +459,10 @@ export const bodyMotion = (
       return "free";
     }
 
+    if (skidding) {
+      return "skid";
+    }
+
     if (run.state.moving > 0.5) {
       planted.Left = run.state.planted.Left;
       planted.Right = run.state.planted.Right;
@@ -463,8 +476,8 @@ export const bodyMotion = (
   const groundPose = (m: Mover, side: number, forward: number, dt: number) => {
     hero.stance.read(0, stance);
     draft(stance, pose);
-    const pace = run.step(side, forward, dt);
-    const { backward, moving, way } = run.state;
+    const stretch = run.step(side, forward, dt);
+    const { backward, changed, moving, way } = run.state;
 
     if (running && moving < 0.6) {
       weight.land(0.42 * run.state.speed);
@@ -473,13 +486,17 @@ export const bodyMotion = (
 
     running = moving > (running ? 0.6 : 0.95) && run.state.speed > 3;
 
+    if (changed) {
+      hand(16);
+    }
+
     if (backward !== reversed) {
       reversed = backward;
       hand(18);
     }
 
     if (moving > 0) {
-      run.pose(other, pace, way - twist);
+      run.pose(other, stretch, way - twist);
       mixPose(pose, other, moving);
 
       if (m.aura === "shroud") {
@@ -544,12 +561,28 @@ export const bodyMotion = (
     steer(twist, held.keep);
     body.place(pose);
     const { y } = pose.hips;
+    weight.suffer(m, acting > 0 ? 0.3 : 1, dt);
     weight.add(pose, body, place.yaw, mode === "ground" ? 1 - run.state.moving : 0);
     place.sunk += (y - pose.hips.y) * frame.leg;
-    gaze(held.gaze);
+    gaze(held.gaze * (1 - weight.dazed));
+  };
+
+  const slide = (m: Mover, dt: number) => {
+    const speed = Math.hypot(m.vx, m.vz);
+    skidding = mode === "ground" && m.leap <= 0 && speed > (skidding ? 1.4 : 3);
+
+    if (skidding) {
+      place.slideX = m.vx / speed;
+      place.slideZ = m.vz / speed;
+    }
+
+    crouch = damp(crouch, skidding ? 0.04 + 0.08 * smoothstep(speed, 3, 14) : 0, 11, dt);
+    pose.hips.y -= crouch;
+    place.sunk += crouch * frame.leg;
   };
 
   const settleOn = (m: Mover, dt: number) => {
+    slide(m, dt);
     unwound = damp(unwound, 0, 11, dt);
     const whirl = unwound + (act ? degToRad(stance[slot.spin] ?? 0) : 0);
     const turning = Math.abs(wrap(whirl - spun)) > 2.5 * dt;
@@ -560,13 +593,57 @@ export const bodyMotion = (
     copyPose(seen, pose);
   };
 
+  const trail = (m: Mover, dt: number) => {
+    if (dead) {
+      sinceBlow += dt;
+      const way = 1 - smoothstep(sinceBlow, 0.05, lifted ? 0.16 : 0.26);
+      const slip = Math.exp(-2 * dt);
+      behind.x = (behind.x + (m.x - wasAt.x) * way) * slip;
+      behind.z = (behind.z + (m.z - wasAt.z) * way) * slip;
+      const sin = Math.sin(place.yaw);
+      const cos = Math.cos(place.yaw);
+      pose.hips.x -= (behind.x * cos - behind.z * sin) / frame.leg;
+      pose.hips.z -= (behind.x * sin + behind.z * cos) / frame.leg;
+    }
+  };
+
+  const comeDown = (height: number, dt: number) => {
+    hero.stance.read(0, stance);
+    draft(stance, other);
+    copyPose(pose, seen);
+    const near = 1 - Math.exp(-16 * dt);
+
+    for (const joint of lower) {
+      pose.turns[joint].slerp(other.turns[joint], near);
+    }
+
+    pose.hips.lerp(other.hips, near);
+    planted.Left = true;
+    planted.Right = true;
+    feet.solve(pose, height > 0.02 ? "free" : "stand", planted, place, dt);
+    copyPose(earlier, seen);
+    copyPose(seen, pose);
+    carry.adopt(seen, earlier);
+    wasLifted = false;
+  };
+
+  const freeze = (height: number, dt: number) => {
+    sinking = height > 0.02 ? 0.24 : Math.max(0, sinking - dt);
+
+    if (sinking > 0) {
+      comeDown(height, dt);
+    }
+
+    return sinking > 0;
+  };
+
   const begin = (m: Mover, height: number) => {
     if (dead && !fall) {
       if (mode !== "fall" && started) {
         carry.adopt(seen, earlier);
       }
 
-      fallFrom(m, (frontal) => pickDeath(frontal, blow.force, blows));
+      fallFrom(m, (from) => pickDeath(from, blow.force, blows));
       mode = "fall";
     }
 
@@ -640,6 +717,9 @@ export const bodyMotion = (
       lifted = false;
       blows += 1;
       fall = undefined;
+      sinceBlow = 0;
+      behind.x = 0;
+      behind.z = 0;
     },
     revive() {
       dead = false;
@@ -651,6 +731,8 @@ export const bodyMotion = (
       struck = 0;
       started = false;
       wasLifted = false;
+      skidding = false;
+      crouch = 0;
       mode = "ground";
       weight.clear();
       feet.reset();
@@ -658,14 +740,22 @@ export const bodyMotion = (
     },
     draw(m: Mover, dt: number, height: number) {
       const aim = Math.atan2(m.fx, m.fz);
+      wasAt.x = started ? place.x : m.x;
+      wasAt.z = started ? place.z : m.z;
       place.x = m.x;
       place.z = m.z;
       place.height = height;
       place.sunk = 0;
 
-      if (started && (dt === 0 || (m.root > 0 && !dead && m.reel <= 0))) {
+      if (started && dt === 0) {
         return false;
       }
+
+      if (started && m.root > 0 && !dead && m.reel <= 0) {
+        return freeze(height, dt);
+      }
+
+      sinking = 0;
 
       sinceAttack += dt;
       sinceLeap = m.leap > 0 ? 0 : sinceLeap + dt;
@@ -703,7 +793,7 @@ export const bodyMotion = (
         unwound = 0;
         spun = 0;
         weight.clear();
-        turnWhole((fall?.spin ?? 0) * smoothstep(down, 0, 0.7));
+        trail(m, dt);
       } else {
         carryWeight(m, height, dt);
         settleOn(m, dt);

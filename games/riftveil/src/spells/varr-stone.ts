@@ -45,8 +45,10 @@ totalEmissiveRadiance+=lava*min(deep,1.5)*1.7+vec3(.5,.05,.01)*heat*.16*exp(-spl
 totalEmissiveRadiance+=vec3(1.,.2,.02)*max(heat-2.,0.)*.55*ramp(.45,.8,a.g*.6+b.g*.4);
 `;
 
-const hewn = (cuts: readonly (readonly [x: number, y: number, z: number, far: number])[]) => {
-  const geometry = new T.IcosahedronGeometry(1, 4);
+type Cuts = readonly (readonly [x: number, y: number, z: number, far: number])[];
+
+const hewn = (cuts: Cuts, detail = 4) => {
+  const geometry = new T.IcosahedronGeometry(1, detail);
   const points = geometry.getAttribute("position");
   const at = new T.Vector3();
   const way = new T.Vector3();
@@ -79,17 +81,21 @@ const boulder = () =>
     [0.8, 0.7, 0.7, 0.8],
   ]);
 
-const plate = () =>
-  hewn([
-    [0, 0.06, 1, 0.13],
-    [0.08, 0, -1, 0.11],
-    [1, 0.16, 0, 0.56],
-    [-1, 0.1, 0, 0.6],
-    [0.12, 1, 0, 0.66],
-    [-0.1, -1, 0, 0.7],
-    [-0.8, 0.9, 0.1, 0.76],
-    [0.9, -0.7, 0.1, 0.72],
-  ]);
+const flat: Cuts = [
+  [0, 0.06, 1, 0.13],
+  [0.08, 0, -1, 0.11],
+  [1, 0.16, 0, 0.56],
+  [-1, 0.1, 0, 0.6],
+  [0.12, 1, 0, 0.66],
+  [-0.1, -1, 0, 0.7],
+  [-0.8, 0.9, 0.1, 0.76],
+  [0.9, -0.7, 0.1, 0.72],
+];
+
+const plate = () => hewn(flat);
+
+/** The same plate with fewer corners, for a swarm. */
+export const slate = () => hewn(flat, 2);
 
 const forms = { boulder, plate };
 const capacity = 64;

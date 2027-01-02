@@ -2,10 +2,10 @@ import * as T from "three";
 import { crack } from "./cracks.ts";
 import { dust, dustRing } from "./dust.ts";
 import { flare, flash } from "./flash.ts";
-import { rubble } from "./rubble.ts";
+import { rubble, shards } from "./rubble.ts";
 import { skinOf } from "./skin.ts";
 import { sparks } from "./sparks.ts";
-import { rush } from "./streaks.ts";
+import { rush, streak } from "./streaks.ts";
 import type { Body, Hit, Stage } from "./types.ts";
 
 const makeTouch = (stage: Stage) => {
@@ -60,12 +60,46 @@ const foot = new T.Vector3();
 const spot = new T.Vector3();
 const lifted = new T.Vector3();
 const tone = new T.Color();
+const from = new T.Vector3();
+const to = new T.Vector3();
+const over = new T.Vector3();
+const side = new T.Vector3();
 const warm = new T.Color("#ffb45e");
 const glowing = new T.Color();
 
+const crown = (stage: Stage, at: T.Vector3, way: T.Vector3, color: T.Color, size: number) => {
+  side.set(-way.z, 0, way.x).normalize();
+  const many = stage.low ? 5 : 8;
+  const start = Math.random() * 6;
+
+  for (let i = 0; i < many; i += 1) {
+    const turn = start + ((i + Math.random() * 0.6) / many) * Math.PI * 2;
+    const out = size * (0.7 + Math.random() * 0.6);
+    over.copy(side).multiplyScalar(Math.cos(turn)).setY(Math.sin(turn));
+    from.copy(at).addScaledVector(over, size * 0.16);
+    to.copy(at)
+      .addScaledVector(over, out)
+      .addScaledVector(way, size * 0.55);
+    over.multiplyScalar(out * 0.62).add(at);
+
+    streak(stage, {
+      color,
+      from,
+      heat: 1.4,
+      life: 0.24 + Math.random() * 0.08,
+      over,
+      share: 0.7,
+      solid: 1,
+      to,
+      width: size * (0.05 + Math.random() * 0.05),
+    });
+  }
+};
+
 /**
- * The shared hit, by force: a bolt's snap (below 0.3), a blow (below 0.65), a throw (above). It is
- * drawn larger the further away it is, and keeps clear of the camera on your own fighter.
+ * The shared hit, by force: a bolt's snap (below 0.3), a blow (below 0.65), a throw (above). A crown
+ * of strokes opens around the blow, and chips in the spell's color fly on out of the far side, so it shows where it came from. It is drawn
+ * larger the further away it is, and keeps clear of the camera on your own fighter.
  */
 export const impact = (stage: Stage, { at, color, force, victim, way }: Hit) => {
   const own = victim.index === stage.local;
@@ -73,12 +107,12 @@ export const impact = (stage: Stage, { at, color, force, victim, way }: Hit) => 
   const near = own ? 0.62 : T.MathUtils.clamp(far / 8, 0.9, 1.7);
   const heavy = force >= 0.65;
   const middle = force >= 0.3;
-  const size = T.MathUtils.lerp(0.42, 1.55, force) * near;
+  const size = T.MathUtils.lerp(0.62, 1.55, force) * near;
   spot.copy(at).addScaledVector(way, -0.12);
   victim.foot(foot);
   tone.copy(color);
 
-  touch(stage, victim, color, 0.3 + 0.7 * force, 0.14 + 0.16 * force);
+  touch(stage, victim, color, 0.45 + 0.55 * force, 0.2 + 0.12 * force);
   flash(stage, { at: spot, color, life: 0.1 + 0.08 * force, size, way });
   flare(stage, {
     at: spot,
@@ -116,6 +150,51 @@ export const impact = (stage: Stage, { at, color, force, victim, way }: Hit) => 
     speed: [2.5, 6 + 4 * force],
     spread: 3,
   });
+
+  crown(stage, spot, way, color, (0.85 + 0.5 * force) * near);
+
+  rush(stage, {
+    at: spot,
+    color,
+    count: 4 + 3 * force,
+    flare: 0.55,
+    heat: 1.5,
+    length: [0.8 * near, (1.3 + force) * near],
+    life: [0.22, 0.32],
+    over: 0.03,
+    radius: 0.2,
+    solid: 0.95,
+    way: lifted,
+    width: [0.028 * near, 0.07 * near],
+  });
+
+  shards(stage, {
+    at: spot,
+    color,
+    count: own ? 3 : 7,
+    heat: 0.5,
+    life: [0.35, 0.6],
+    long: [1.6, 3],
+    size: [0.035 * near, 0.075 * near],
+    speed: [3, 7],
+    spread: 0.8,
+    way: lifted,
+  });
+
+  if (!middle) {
+    dust(stage, {
+      at: spot,
+      count: own ? 1 : 3,
+      density: own ? 0.16 : 0.42,
+      heat: 0.5,
+      inner: color,
+      life: [0.22, 0.38],
+      size: [0.14 * near, 0.3 * near],
+      speed: [3, 7],
+      spread: 0.4,
+      way: lifted,
+    });
+  }
 
   if (middle) {
     rush(stage, {

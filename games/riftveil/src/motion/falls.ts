@@ -1,11 +1,19 @@
 import * as T from "three";
-import { sampleClip } from "./library.ts";
-import type { Clip } from "./library.ts";
-import { blownAhead, blownBack, tumbleAhead, tumbleBack, tumbleRound } from "./moves/shared.ts";
+import {
+  blownAhead,
+  blownBack,
+  blownOver,
+  buckled,
+  crumpled,
+  felled,
+  toppled,
+  whirled,
+} from "./moves/deaths.ts";
+import { tumbleAhead, tumbleBack, tumbleRound } from "./moves/shared.ts";
 import type { Figure, Frame } from "./rig.ts";
 import { sides } from "./skeleton.ts";
 import type { Joint, Pose } from "./skeleton.ts";
-import { newStance } from "./stance.ts";
+import { mirror, newStance } from "./stance.ts";
 import type { drafting } from "./stance.ts";
 import { bend } from "./sway.ts";
 import { compile } from "./track.ts";
@@ -13,80 +21,91 @@ import { compile } from "./track.ts";
 const { clamp, smoothstep } = T.MathUtils;
 
 const tracks = {
-  tumbleBack: compile(tumbleBack, 0),
-  tumbleAhead: compile(tumbleAhead, 0),
-  tumbleRound: compile(tumbleRound, 0),
-  blownBack: compile(blownBack, 0),
-  blownAhead: compile(blownAhead, 0),
+  tumbleBack: { track: compile(tumbleBack, 0), drop: 0.3, stands: false, bounce: 0 },
+  tumbleAhead: { track: compile(tumbleAhead, 0), drop: 0.3, stands: false, bounce: 0 },
+  tumbleRound: { track: compile(tumbleRound, 0), drop: 0.3, stands: false, bounce: 0 },
+  blownBack: { track: compile(blownBack, 0), drop: 0.44, stands: false, bounce: 0.1 },
+  blownAhead: { track: compile(blownAhead, 0), drop: 0.42, stands: false, bounce: 0.07 },
+  blownOver: { track: compile(blownOver, 0), drop: 0.44, stands: false, bounce: 0 },
+  whirled: { track: compile(whirled, 0), drop: 0.44, stands: false, bounce: 0.07 },
+  buckled: { track: compile(buckled, 0), drop: 0.4, stands: true, bounce: 0.04 },
+  felled: { track: compile(felled, 0), drop: 0.44, stands: true, bounce: 0.04 },
+  toppled: { track: compile(toppled, 0), drop: 0.44, stands: false, bounce: 0.07 },
+  crumpled: { track: compile(crumpled, 0), drop: 0.5, stands: true, bounce: 0 },
 };
 
-const collapses = {
-  kneel: { clip: "death", from: 0.95, speed: 1.35, ahead: true },
-  backward: { clip: "death_back", from: 0.1, speed: 1.45, ahead: false },
-  reeling: { clip: "death_thrown", from: 0.16, speed: 1.1, ahead: false },
-} as const;
-
-type Collapse = keyof typeof collapses;
-
-type Tumble = keyof typeof tracks;
+type Name = keyof typeof tracks;
 
 export interface Fall {
-  name: Collapse | Tumble;
-  /** Whether it goes forward over the face. The body turns to fit the push. */
-  ahead: boolean;
-  /** Radians the body spins on its way down. */
-  spin: number;
+  /**
+   * In `tracks`, `drop` is how long a body that stays on the ground takes to fall. One that
+   * `stands` comes down over its feet, the others drop by their weight. `bounce` is in metres.
+   */
+  name: Name;
+  /** Radians from the way of the push to where the body faces. */
+  facing: number;
+  /** Left and right change places. */
+  mirrored: boolean;
 }
-
-const isTumble = (name: Fall["name"]): name is Tumble => name in tracks;
-
-const tumble = (name: Tumble, ahead: boolean, spin = 0) => ({ name, ahead, spin });
-
-const collapse = (name: Collapse, spin = 0) => ({ name, ahead: collapses[name].ahead, spin });
 
 const trunk = new Set<Joint>(["Hips", "Spine", "Spine1", "Spine2", "Neck", "Head"]);
 
+const oneOf = (names: readonly [Name, ...Name[]], turn: number) =>
+  names[turn % names.length] ?? names[0];
+
 /** Picks how a heavy blow throws a body. `turn` counts blows, so they differ. */
 export const pickTumble: (frontal: boolean, turn: number) => Fall = (frontal, turn) => {
-  if (turn % 3 === 2) {
-    return tumble("tumbleRound", !frontal);
-  }
+  const round = turn % 3 === 2;
+  const over = frontal ? "tumbleBack" : "tumbleAhead";
 
-  return frontal ? tumble("tumbleBack", false) : tumble("tumbleAhead", true);
+  return {
+    name: round ? "tumbleRound" : over,
+    facing: frontal === round ? 0 : Math.PI,
+    mirrored: turn % 2 === 1,
+  };
 };
 
-/** Picks a death by the direction and weight of the last blow. */
-export const pickDeath: (frontal: boolean, force: number, turn: number) => Fall = (
-  frontal,
+/**
+ * Picks a death. `from` is the way of the push as the fighter sees it: 0 from behind, positive to
+ * the left.
+ */
+export const pickDeath: (from: number, force: number, turn: number) => Fall = (
+  from,
   force,
   turn,
 ) => {
-  const way = turn % 2 === 0 ? 1 : -1;
+  const mirrored = turn % 4 > 1;
+  const far = Math.abs(from);
 
-  if (force > 0.62) {
-    return frontal ? tumble("blownBack", false) : tumble("blownAhead", true);
+  if (force < 0.2) {
+    return { name: "crumpled", facing: -from, mirrored };
   }
 
-  if (!frontal) {
-    return force > 0.3 && way > 0 ? tumble("blownAhead", true) : collapse("kneel");
+  if (force <= 0.62 && far > 0.9 && far < 2.2 && turn % 3 < 2) {
+    const left = from > 0;
+
+    return { name: "toppled", facing: left ? -Math.PI / 2 : Math.PI / 2, mirrored: !left };
   }
 
-  if (force > 0.3) {
-    return way > 0 ? collapse("reeling", 4.1) : collapse("backward", 0.5);
+  if (far < Math.PI / 2) {
+    const names = force > 0.62 ? (["blownAhead"] as const) : (["felled", "blownAhead"] as const);
+
+    return { name: oneOf(names, turn), facing: 0, mirrored };
   }
 
-  return turn % 3 === 1
-    ? collapse("backward", -0.4)
-    : { ...collapse("kneel", 0.3 * way), ahead: false };
+  const names =
+    force > 0.62
+      ? (["blownOver", "blownBack", "whirled"] as const)
+      : (["whirled", "buckled", "blownBack"] as const);
+
+  return { name: oneOf(names, turn), facing: Math.PI, mirrored };
 };
 
-/** Poses a body that is thrown, rolls, or lies on the floor. */
-export const falling = (
-  clips: Map<string, Clip>,
-  frame: Frame,
-  body: Figure,
-  draft: ReturnType<typeof drafting>,
-) => {
+/**
+ * Poses a body that is thrown, rolls, or lies on the floor. Its `time` is 0 at the blow and 1 on
+ * the floor. From there on it counts seconds. `limp` lets the limbs sink to the floor at the end.
+ */
+export const falling = (frame: Frame, body: Figure, draft: ReturnType<typeof drafting>) => {
   const stance = newStance();
   const point = new T.Vector3();
   const axis = new T.Vector3();
@@ -105,8 +124,6 @@ export const falling = (
     part(`${side}Arm`, `${side}Hand`, [`${side}ForeArm`, `${side}Hand`]),
     part(`${side}ForeArm`, `${side}Hand`, [`${side}Hand`]),
   ]);
-
-  const lift = { Left: 0, Right: 0 };
 
   const lowest = (pose: Pose, joints?: ReadonlySet<Joint>) => {
     body.place(pose);
@@ -149,40 +166,26 @@ export const falling = (
   };
 
   return {
-    length({ name }: Fall) {
-      if (isTumble(name)) {
-        return tracks[name].seconds - 1;
-      }
-
-      const { clip, from, speed } = collapses[name];
-
-      return ((clips.get(clip)?.seconds ?? from) - from) / speed;
-    },
+    drop: ({ name }: Fall) => tracks[name].drop,
     pose(
       out: Pose,
-      { name }: Fall,
-      { flight, down, height, slack }: Record<"down" | "flight" | "height" | "slack", number>,
+      { name, mirrored }: Fall,
+      { time, height, limp: how }: Record<"height" | "limp" | "time", number>,
     ) {
-      let rest = 1;
-      let hover = 0;
-      let ground = Infinity;
+      const { track, stands, bounce } = tracks[name];
+      track.read(time, stance);
 
-      if (isTumble(name)) {
-        tracks[name].read(flight < 1 ? flight : 1 + down, stance);
-        draft(stance, out);
-        rest = smoothstep(flight, 0.3, 0.96);
-      } else {
-        const { clip, from, speed } = collapses[name];
-        const source = clips.get(clip);
-
-        if (source) {
-          sampleClip(source, from + down * speed, out, lift);
-          const upright = clamp((out.hips.y + 0.65) / 0.4, 0, 1);
-          hover = upright * Math.max(0, Math.min(lift.Left, lift.Right)) * frame.leg;
-          out.grip.Left = 0.35;
-          out.grip.Right = 0.35;
-        }
+      if (mirrored) {
+        mirror(stance);
       }
+
+      draft(stance, out);
+      const weight = how > 0 ? clamp((time - 0.1) / 0.86, 0, 1) ** 2 : smoothstep(time, 0.3, 0.96);
+      const rest = stands ? 1 : weight;
+      const again = clamp((time - 1) / 0.24, 0, 1);
+      const calm = 1 + 0.3 * (track.seconds - 1);
+      const slack = how * smoothstep(time, calm, calm + 0.3);
+      let ground = Infinity;
 
       if (slack > 0) {
         const floor = lowest(out, trunk);
@@ -194,9 +197,10 @@ export const falling = (
         ground = floor;
       }
 
-      const low = Math.min(lowest(out) + 0.03 * slack, ground) - hover;
+      const low = Math.min(lowest(out) + 0.03 * slack, ground);
       const gap = low * (1 - rest);
       out.hips.y -= (low * rest + Math.min(0, gap + height)) / frame.leg;
+      out.hips.y += (4 * bounce * again * (1 - again)) / frame.leg;
     },
   };
 };

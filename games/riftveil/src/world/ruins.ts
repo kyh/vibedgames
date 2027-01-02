@@ -1,5 +1,7 @@
 import * as T from "three";
 import { cover } from "../arena.ts";
+import { silhouetteLayer } from "../silhouette.ts";
+import { simplifier } from "../simplify.ts";
 import { mason } from "./mason.ts";
 import type { Look, Mason } from "./mason.ts";
 import { arch, brass, column, faceted, island, sentinel, taper } from "./masonry.ts";
@@ -829,4 +831,115 @@ export const ruins = () => {
   outlands(m);
 
   return m.finish();
+};
+
+const strays = [0, 0.02, 0.08, 0.16];
+
+const bands = [
+  { to: 16, count: 4, shadow: 2 },
+  { to: 30, count: 8, shadow: 2 },
+  { to: 62, count: 8, shadow: 3 },
+  { to: Infinity, count: 4, shadow: -1 },
+] as const;
+
+const split = (geometry: T.BufferGeometry) => {
+  const { array } = geometry.getIndex() ?? { array: [] };
+  const position = geometry.getAttribute("position");
+
+  const wedges = bands.map(({ count, shadow }) =>
+    Array.from({ length: count }, () => ({ corners: new Array<number>(), shadow })),
+  );
+
+  for (let i = 0; i < array.length; i += 3) {
+    const corners = [array[i] ?? 0, array[i + 1] ?? 0, array[i + 2] ?? 0];
+    const x = corners.reduce((sum, c) => sum + position.getX(c), 0) / 3;
+    const z = corners.reduce((sum, c) => sum + position.getZ(c), 0) / 3;
+    const band = wedges[bands.findIndex(({ to }) => Math.hypot(x, z) < to)] ?? [];
+    const turn = (Math.atan2(x, z) / PI + 1) / 2;
+    band[floor(turn * band.length) % band.length]?.corners.push(...corners);
+  }
+
+  return wedges.flat().filter(({ corners }) => corners.length > 0);
+};
+
+const dressed = (geometry: T.BufferGeometry, index: number[]) => {
+  const part = new T.BufferGeometry();
+
+  for (const [name, attribute] of Object.entries(geometry.attributes)) {
+    part.setAttribute(name, attribute);
+  }
+
+  return part.setIndex(index);
+};
+
+/**
+ * Puts the ruins up with the sun on them. On `low` they stand in wedges: one that is out of view
+ * is left out, and the farther one is from the camera, the fewer triangles it has.
+ */
+export const raise = (geometry: T.BufferGeometry, material: T.Material, low: boolean) => {
+  const group = new T.Group();
+
+  const stand = (stones: T.BufferGeometry) => {
+    const mesh = new T.Mesh(stones, material);
+    mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+
+    return mesh;
+  };
+
+  if (!low) {
+    const whole = stand(geometry);
+    whole.castShadow = true;
+    whole.receiveShadow = true;
+
+    return group;
+  }
+
+  const simplify = simplifier(geometry, "grain", 1, 0.02);
+  const position = geometry.getAttribute("position");
+  const corner = new T.Vector3();
+  const dark: number[] = [];
+
+  for (const { corners, shadow } of split(geometry)) {
+    const box = new T.Box3();
+    const index: number[] = [];
+    const starts = [0];
+    let indices: Uint32Array = Uint32Array.from(corners);
+
+    for (const i of indices) {
+      box.expandByPoint(corner.fromBufferAttribute(position, i));
+    }
+
+    for (const [level, stray] of strays.entries()) {
+      indices = stray > 0 ? simplify(indices, stray, level === 3) : indices;
+
+      for (const i of indices) {
+        index.push(i);
+
+        if (level === shadow) {
+          dark.push(i);
+        }
+      }
+
+      starts.push(index.length);
+    }
+
+    const wedge = dressed(geometry, index);
+    wedge.boundingSphere = box.getBoundingSphere(new T.Sphere());
+    const mesh = stand(wedge);
+    mesh.receiveShadow = true;
+
+    mesh.onBeforeRender = (_renderer, _scene, camera) => {
+      const away = box.distanceToPoint(corner.setFromMatrixPosition(camera.matrixWorld));
+      const level = Number(away > 9) + Number(away > 26);
+      const start = starts[level] ?? 0;
+      wedge.setDrawRange(start, (starts[level + 1] ?? start) - start);
+    };
+  }
+
+  const caster = stand(dressed(geometry, dark));
+  caster.castShadow = true;
+  caster.layers.set(silhouetteLayer);
+
+  return group;
 };

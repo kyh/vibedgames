@@ -1,4 +1,5 @@
 import * as T from "three";
+import { CLEAR } from "./clear.ts";
 import { crackTexture } from "./noise.ts";
 import { solid, STONE } from "./solid.ts";
 import { shareSwarm } from "./swarm.ts";
@@ -35,6 +36,7 @@ const brick = () => {
 
 const VERTEX = `
 uniform float now;
+${CLEAR}
 attribute vec4 a0,a1,a2,a3; // x z yaw birth | width thick lift tilt | axis seed hold sinks | ember heat
 varying vec3 vRest,vBit;
 varying float vTop,vUp;
@@ -69,11 +71,15 @@ vec3 place(){
   float up=t<0.?0.:1.-exp(-t*19.)*(cos(t*27.)+.35*sin(t*27.));
   // It shudders before it gives way.
   float shake=sin(now*71.+seed*40.)*ramp(a2.z-.28,a2.z,t)*(1.-sink)*.018;
-  float tilt=a1.w*up*(1.+.25*sink)+shake;
+  // A moment later it has slumped below the knee, and it bows out of the camera's way.
+  float top=a1.z+a1.x*abs(sin(a1.w));
+  float stand=mix(1.,min(1.,.36/max(top,.01)),raise(clamp((t-.2)/.35,0.,1.),2.));
+  stand*=mix(.25,1.,clearOf(vec3(a0.x,top*.5,a0.y),a1.x));
+  float tilt=a1.w*up*stand*(1.+.25*sink)+shake;
   vec3 axis=vec3(cos(a2.x),0.,sin(a2.x));
   at=at*cos(tilt)+cross(axis,at)*sin(tilt)+axis*dot(axis,at)*(1.-cos(tilt));
   at*=1.-.35*sink*sink;
-  at.y+=a1.z*up-sink*sink*(a1.z+a1.x*abs(sin(a1.w))+a1.y*.4+.06);
+  at.y+=a1.z*up*stand-sink*sink*(a1.z+a1.x*abs(sin(a1.w))+a1.y*.4+.06);
   vec3 world=vec3(a0.x,-.006,a0.y)+at;
   vUp=world.y;
   vEmber=vec4(a3.rgb,a3.w*exp(-max(t,0.)*1.1)*(1.-sink));
@@ -117,9 +123,11 @@ const system = (stage: Stage) =>
       uniforms: {
         ...floor.uniforms,
         cracks: { value: crackTexture() },
+        eye: uniforms.eye,
         floorRaw: { value: floor.raw },
         noise: uniforms.noise,
         now: uniforms.now,
+        watched: uniforms.watched,
       },
       vertex: VERTEX.replaceAll("CORNERS", String(CORNERS)),
     });

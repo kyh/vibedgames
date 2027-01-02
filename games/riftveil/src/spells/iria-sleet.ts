@@ -14,20 +14,22 @@ void main(){
   float across=(dice.x*2.-1.)*.97,half_=sqrt(1.-across*across)*radius;
   float fast=.75+.5*dice.w,trip=fract(dice.y+run*fast/(2.*radius));
   // Each crosses the circle from rim to rim, low and nearly flat, and never leaves it.
-  float along=mix(-half_,half_,trip),big=raise(fract(dice.w*7.31),3.);
-  float high=(.1+3.8*raise(dice.z,1.35))*(1.-.3*trip)+.12*sin(now*9.+dice.x*40.);
+  float along=mix(-half_,half_,trip),big=raise(fract(dice.w*7.31),1.7);
+  float high=(.08+3.3*raise(dice.z,2.1))*(1.-.3*trip)+.12*sin(now*9.+dice.x*40.);
   vec3 side=vec3(-wind.z,0.,wind.x);
   vec3 at=place+wind*along+side*across*radius+vec3(0.,high,0.);
   vec3 dir=normalize(wind-vec3(0.,.1+.12*dice.z,0.));
-  float long_=(.3+.75*fract(dice.w*3.7))*(.6+.6*gust)*mix(1.,.45,big),wide=.006+.009*dice.y+.04*big;
+  float long_=(.14+.6*raise(fract(dice.w*3.7),2.))*(.65+.6*gust)*mix(1.,.5,big),wide=.007+.01*dice.y+.05*big;
   vec4 view=viewMatrix*vec4(at,1.);
   vec3 run_=(viewMatrix*vec4(dir,0.)).xyz;
   vec3 turn=normalize(cross(run_,view.xyz)+1e-6);
   view.xyz+=run_*position.x*long_+turn*position.y*max(wide,-view.z*.0011);
   float rim=ramp(0.,.12,trip)*(1.-ramp(.88,1.,trip));
+  // Thick over the floor and over their heads, thin where the fighters' bodies are.
+  rim*=1.-.62*ramp(.35,.7,high)*(1.-ramp(1.7,2.1,high));
   // It comes in squalls that cross the circle with the wind.
   float squall=textureLod(noise,vec2(dot(at,wind)-run*.9,dot(at,side)*1.4+high*.8)*.055,1.).r;
-  rim*=mix(ramp(.38,.62,squall),1.,.12+.5*gust);
+  rim*=mix(ramp(.42,.62,squall),1.,.04+.34*gust);
   vTone=vec2(fade*rim*ramp(1.2,3.,-view.z),big);
   vAt=position.xy;
   gl_Position=projectionMatrix*view;

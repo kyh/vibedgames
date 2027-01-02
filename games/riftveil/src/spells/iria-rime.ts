@@ -7,7 +7,7 @@ import type { Stage } from "../fx/types.ts";
 
 const VERTEX = `
 uniform float now;
-attribute vec4 a0,a1,a2; // x z turn birth | radius length life spread | seed kind white -
+attribute vec4 a0,a1,a2; // x z turn birth | radius length life spread | seed kind white cover (snow above 0, a wet dark skin below)
 varying vec2 vAt,vWorld;
 varying vec4 vForm,vKind;
 varying float vAge;
@@ -39,7 +39,8 @@ const PAINT = `
 float edge=ground-length(vWorld);
 if(edge<0.)discard;
 bool lane=vForm.y>0.;
-float r=length(vAt),seed=vKind.x,run=1.-raise(1.-clamp(vAge/max(vForm.w,.01),0.,1.),2.2);
+float r=length(vAt),seed=vKind.x,run=1.-raise(1.-clamp(vAge/max(vForm.w,.01),0.,1.),vKind.y>.5?1.5:2.2);
+bool wet=vKind.w<0.;
 vec4 n=texture2D(noise,vWorld*.17),fine=texture2D(noise,vWorld*.9+seed);
 float far,front;
 vec2 grain;
@@ -58,7 +59,7 @@ if(lane){
 }
 // Long and short needles at the rim, never a clean circle.
 float spikes=texture2D(noise,vec2(grain.y*.31+seed,far*.06+seed)).b*.55+texture2D(noise,vec2(grain.y*.83-seed,far*.1)).b*.3;
-float inside=1.-far-.3+spikes*.42+(n.g-.5)*.1;
+float inside=1.-far+(wet?spikes*.2-.12:spikes*.42-.3+(n.g-.5)*.1);
 float age=vAge/vForm.z,thaw=ramp(.62,1.,age+(n.g-.5)*.16);
 float there=ramp(0.,.05,inside-thaw*.9)*ramp(0.,.12,front+(spikes-.3)*.25);
 if(there<.01)discard;
@@ -71,14 +72,19 @@ float white=clamp(leaf*.95+small*.55*(.4+n.r)+fine.a*.12-.1,0.,1.);
 white*=mix(.35,1.,ramp(.2,.62,n.g*.6+far*.4))*vKind.z;
 white+=.5*ramp(.14,.0,inside-thaw*.9);
 white=clamp(white,0.,1.)*(1.-thaw*.6);
-float fresh=exp(-abs(front)*9.)*exp(-vAge*2.);
+// Blown snow fills the lee of every bump, in tongues along the wind, until little stone is left.
+float bank=texture2D(noise,vAt*vec2(.1,.3)+seed).g*.6+texture2D(noise,vAt*vec2(.27,.8)-seed).r*.4;
+float grown=clamp(vAge/2.4,0.,1.),low_=.66-.34*grown+thaw*.5;
+float lies=ramp(low_,low_+.16,bank+.14*(1.-far))*max(vKind.w,0.);
+white=mix(white,wet?white*.14+.8*ramp(.07,.0,inside):1.,wet?1.:lies*.9);
+float fresh=exp(-abs(front)*(wet?14.:9.))*(wet?1.-run*run:exp(-vAge*2.));
 // A skin of clear ice darkens the stone; the frost lies white on it.
-vec3 dark=vec3(.06,.1,.14),snow=vec3(.28,.41,.6);
+vec3 dark=wet?vec3(.006,.03,.065):vec3(.06,.1,.14),snow=mix(vec3(.28,.41,.6),vec3(.16,.25,.38)*(.7+.6*bank),lies);
 diffuseColor.rgb=mix(dark,snow*(.7+.4*fine.r),white);
-diffuseColor.a=there*ramp(0.,.15,edge)*mix(.42,.94,white)*(1.-thaw*.35);
-roughnessFactor=mix(.12,.7,white);
-normal=normalize(normal+(viewMatrix*vec4(leaf-.4,0.,small-.4,0.)).xyz*.22);
-totalEmissiveRadiance+=snow*sky*white*.4+vec3(.55,.85,1.)*(fresh*.8+raise(fine.a,16.)*white*2.);
+diffuseColor.a=there*ramp(0.,.15,edge)*mix(wet?.96:.42,wet?.98:.94,white)*(1.-thaw*.35);
+roughnessFactor=mix(wet?.95:.3,wet||lies>.1?.97:.75,white);
+normal=normalize(normal+(viewMatrix*vec4(leaf-.4,0.,small-.4,0.)).xyz*(wet?.06:.22));
+totalEmissiveRadiance+=snow*sky*white*.4+vec3(.55,.85,1.)*(fresh*.8+raise(fine.a,16.)*white*2.)+(wet?vec3(.0,.02,.05):vec3(0.));
 `;
 
 const system = (stage: Stage) =>
@@ -117,12 +123,16 @@ export interface Rime {
   closing?: boolean;
   /** How much of it is white, 0 to 1. Default 1. */
   white?: number;
+  /** How much blown snow comes to lie on it, along `way`, 0 to 1. Default 0. */
+  drift?: number;
+  /** A dark wet skin with a bright rim, which stands out on pale stone: a warning. */
+  wet?: boolean;
   delay?: number;
 }
 
 /** Frost that creeps over the stone in needles, over a dark skin of ice. */
 export const rime = (stage: Stage, options: Rime) => {
-  const { at, closing = false, length = 0, spread = 0.3, way, white = 1 } = options;
+  const { at, closing = false, drift = 0, length = 0, spread = 0.3, way, wet, white = 1 } = options;
   const swarm = system(stage);
   const birth = stage.now + (options.delay ?? 0);
   const life = pick(options.life);
@@ -130,5 +140,5 @@ export const rime = (stage: Stage, options: Rime) => {
   const one = swarm.claim(birth + life);
   swarm.put(one, 0, at.x, at.z, turn, birth);
   swarm.put(one, 1, options.radius, length, life, spread);
-  swarm.put(one, 2, Math.random(), Number(closing), white, 0);
+  swarm.put(one, 2, Math.random(), Number(closing), white, wet === true ? -1 : drift);
 };

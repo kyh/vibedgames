@@ -13,8 +13,8 @@ varying float vFar,vNear;
 void main(){
   float v=position.y*.5+.5,x=position.x*2.-1.;
   float run=1.-exp(-age*9.);
-  float far=reach_*min(run*1.04,1.);
-  float tall=(.6+2.*run)*(1.-.22*x*x)*(.9+.1*sin(x*17.+age*9.));
+  float far=(reach_-.72)*min(run*1.04,1.);
+  float tall=(.6+2.2*run)*(1.-.62*ramp(.72,1.02,run*1.04))*(1.-.22*x*x)*(.9+.1*sin(x*17.+age*9.));
   // A wall of pressed air that leans into its way and breaks over at the crest, like surf.
   float lean=(.55*v*v-.75*(1.-v)*(1.-v))*(.4+run);
   float r=max(far+lean-.35,.2)*(1.-.05*x*x);

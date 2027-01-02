@@ -1,6 +1,7 @@
 import { arenaRadius, cover } from "./arena.ts";
 import { createArming } from "./armed.ts";
 import { ai } from "./bots.ts";
+import { callsign } from "./callsign.ts";
 import { selectHero } from "./select.ts";
 import { controlsList, touch as touchLayout } from "./keys.ts";
 import { finalStandings, helpText, pips, upgradeCard } from "./panels.ts";
@@ -44,12 +45,14 @@ import { closingTime, fresh, inReach, step, upgradesFor, upgradeSlots } from "./
 import {
   drawClock,
   drawCombat,
+  drawDefeat,
   drawHand,
   showStandings,
   toggleStandings,
   refreshTips,
   resetCombat,
   setText,
+  showRefusal,
 } from "./hud.ts";
 
 requireWebGL();
@@ -681,9 +684,18 @@ setPauseHandlers({
   },
 });
 
-click("#intel", toggleStandings);
+const press = (node: Element, handler: () => void) => {
+  node.addEventListener("pointerdown", handler);
+  node.addEventListener("click", (event) => {
+    if (event instanceof MouseEvent && event.detail === 0) {
+      handler();
+    }
+  });
+};
 
-click("#pause", pauseGame);
+press($("#intel"), toggleStandings);
+
+press($("#pause"), pauseGame);
 
 let keys: Record<string, boolean> = {};
 let taps: Record<string, boolean> = {};
@@ -694,38 +706,38 @@ const jumpCooldown = 1.25;
 
 let slots: ReturnType<typeof createSlot>[] = [];
 
+const jumping = { kind: "jump", name: "Jump", color: 0x9b_ff_dc };
+
 const equip = (loadout: number) => {
   touch = {};
   taps = {};
 
-  slots = [...spellsFor(loadout), { kind: "jump", name: "Jump", color: 0x9b_ff_dc }].map(
-    (ability, i) => {
-      const slot = createSlot(ability, i);
-      const { node } = slot;
-      node.addEventListener("pointerdown", (e) => {
-        node.setPointerCapture(e.pointerId);
+  slots = [...spellsFor(loadout), jumping].map((ability, i) => {
+    const slot = createSlot(ability, i);
+    const { node } = slot;
+    node.addEventListener("pointerdown", (e) => {
+      node.setPointerCapture(e.pointerId);
 
-        if (isSpellSlot(i) && i < codes.length) {
-          takeUp(i);
-        } else if (i > 0 || !trigger()) {
-          touch[i] = true;
-          taps[i] = true;
-        }
-      });
-      node.addEventListener("lostpointercapture", () => {
-        touch[i] = false;
-      });
+      if (isSpellSlot(i) && i < codes.length) {
+        takeUp(i);
+      } else if (i > 0 || !trigger()) {
+        touch[i] = true;
+        taps[i] = true;
+      }
+    });
+    node.addEventListener("lostpointercapture", () => {
+      touch[i] = false;
+    });
 
-      return slot;
-    },
-  );
+    return slot;
+  });
 
   $("#spells").replaceChildren(...slots.map(({ node }) => node));
 };
 
-const refuse = (slot: number, reason: string) => {
+const refuseSlot = (slot: number, reason: string) => {
   at(slots, slot).refuse();
-  refusal = { slot, reason, until: performance.now() + 700 };
+  showRefusal(spellsFor(at(state.p, me).kit)[slot] ?? jumping, reason);
   cue("deny");
 };
 
@@ -737,7 +749,7 @@ const takeUp = (slot: number) => {
   }
 
   if (at(player.cd, slot) > 0.25) {
-    refuse(slot, "Recharging");
+    refuseSlot(slot, "Recharging");
 
     return;
   }
@@ -764,7 +776,7 @@ const trigger = () => {
   if (inReach(spell, player, aim)) {
     arming.cast(aim);
   } else {
-    refuse(arming.slot, "Out of range");
+    refuseSlot(arming.slot, "Out of range");
   }
 
   return true;
@@ -786,6 +798,10 @@ const leaveMenu = () => {
   }
 };
 
+const pickUpgrade = (index: number) => {
+  document.querySelector<HTMLElement>(`#pick${index}`)?.click();
+};
+
 const shortcut = (e: KeyboardEvent, slot: number) => {
   if (e.code === "Tab" && pausable() && !paused) {
     e.preventDefault();
@@ -794,8 +810,8 @@ const shortcut = (e: KeyboardEvent, slot: number) => {
     return true;
   }
 
-  if (playing && phase === "pick" && /^Digit[1-5]$/u.test(e.code)) {
-    $(`#pick${Number(e.code.slice(-1)) - 1}`).click();
+  if (playing && phase === "pick" && (slot === 0 || isSpellSlot(slot))) {
+    pickUpgrade(Math.max(0, slot - 1));
 
     return true;
   }
@@ -889,7 +905,7 @@ const readController = (dt: number) => {
     const move = Number(controller.justPressed("right")) - Number(controller.justPressed("left"));
 
     if (move !== 0) {
-      $(`#pick${(Math.max(0, pick) + move + upgradeSlots.length) % upgradeSlots.length}`).click();
+      pickUpgrade((Math.max(0, pick) + move + upgradeSlots.length) % upgradeSlots.length);
     }
 
     return;
@@ -1005,7 +1021,7 @@ const controls: (dt: number) => Input = (dt) => {
 
 const ranks = Array.from({ length: 8 }, () => {
   const row = document.createElement("div");
-  row.innerHTML = "<strong></strong><span></span><small></small>";
+  row.innerHTML = "<strong></strong><i></i><span></span><small></small>";
   $("#roster").append(row);
 
   return row;
@@ -1016,12 +1032,13 @@ const scoreboard = (s: Game, colors: string[]) => {
     const a = at(s.p, i);
     const id = seats[i];
     const peer = id === undefined ? undefined : net?.players[id];
-    const rival = peer && peer.connected !== false ? "P" : "AI";
-    row.style.color = at(colors, i);
+    const rival = peer && peer.connected !== false ? "Player" : "AI";
+    row.style.setProperty("--seat", at(colors, i));
     row.style.opacity = a.h > 0 ? "1" : "0.48";
 
     const text = [
-      `${i === me ? "You" : rival}${i + 1} · ${heroFor(a.kit).name}`,
+      callsign(s.p, i),
+      i === me ? "You" : rival,
       a.h > 0 ? String(Math.ceil(a.h)) : "OUT",
       "◆".repeat(at(s.score, i)),
     ];
@@ -1037,14 +1054,14 @@ const scoreboard = (s: Game, colors: string[]) => {
 };
 
 const results = (s: Game) => {
-  const winner = (s.win ?? 0) + 1;
+  const winner = callsign(s.p, s.win ?? 0);
   const win = s.win === me;
 
   if (s.phase === "end") {
     const rematch = !online || net?.isHost === true;
 
     panelText(
-      win ? "Victory" : `Fighter ${winner} wins`,
+      win ? "Victory" : `${winner} wins`,
       `${finalStandings(s, me, colors)}${rematch ? button("again", "Rematch", "primary") : "<p>Waiting for host to rematch</p>"}${button("quit", "Main menu")}`,
     );
 
@@ -1064,7 +1081,7 @@ const results = (s: Game) => {
   const upgrades = upgradesFor(at(s.p, me));
   panelText(
     "Upgrade a spell",
-    `<div id="result">${win ? "You won" : `Fighter ${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map((upgrade, i) => button(`pick${i}`, upgradeCard(upgrade, i), "perk")).join("")}</div><small id="choice"></small>`,
+    `<div id="result">${win ? "You won" : `${winner} won`} round ${s.round}</div><div class="upgrades">${upgrades.map((upgrade, i) => button(`pick${i}`, upgradeCard(upgrade, i), "perk")).join("")}</div><small id="choice"></small>`,
   );
   const choices = document.querySelectorAll(".perk");
 
@@ -1080,7 +1097,7 @@ const results = (s: Game) => {
 
   for (const [i, choice] of choices.entries()) {
     choice.setAttribute("aria-pressed", "false");
-    choice.addEventListener("click", () => {
+    press(choice, () => {
       select(i);
     });
   }
@@ -1145,7 +1162,7 @@ const updatePanel = (s: Game) => {
 
 const danger = (h: number, target: number, out: boolean) => {
   if (h <= 0) {
-    return target < 0 ? "Draw" : `Out · Watching fighter ${target + 1}`;
+    return target < 0 && state.phase === "draw" ? "Draw" : "";
   }
 
   return out ? "Get back inside the ring!" : "";
@@ -1174,7 +1191,6 @@ const warning = $("#danger");
 const escapeHint = $("#escape");
 const reserve = $("#reserve");
 
-let refusal = { slot: 0, reason: "", until: 0 };
 const orb = $("#orb");
 const face = $("#orb div");
 
@@ -1224,17 +1240,15 @@ const radar = (s: Game) => {
   }
 };
 
-const showHand = (a: Game["p"][number], far: boolean) => {
+const showHand = (a: Game["p"][number]) => {
   const spell = inHand();
+  const far = spell !== undefined && !inReach(spell, a, aimAt(a));
+  reticle.toggleAttribute("hidden", !canAim() || spell !== undefined);
+  drawHand(spell, far ? `Out of range · ${Math.round(sight.range)} of ${spell.range} m` : "");
 
-  if (spell) {
-    drawHand(spell, far ? `Out of range · ${Math.round(sight.range)} of ${spell.range} m` : "");
-
-    return;
+  for (const [i, slot] of slots.entries()) {
+    slot.arm(spell !== undefined && i === arming.slot);
   }
-
-  const refused = canAim() && performance.now() < refusal.until;
-  drawHand(refused ? at(spellsFor(a.kit), refusal.slot) : undefined, refusal.reason);
 };
 
 const ui = () => {
@@ -1275,16 +1289,7 @@ const ui = () => {
 
   setText(alive, `${living} left`);
   vitals.toggleAttribute("hidden", a.h <= 0);
-  const spell = inHand();
-  const far = spell !== undefined && !inReach(spell, a, aimAt(a));
-  reticle.toggleAttribute("hidden", !canAim() || spell !== undefined);
-
-  showHand(a, far);
-
-  for (const [i, slot] of slots.entries()) {
-    slot.arm(spell !== undefined && i === arming.slot);
-  }
-
+  showHand(a);
   reticle.classList.toggle("focus", sight.focus);
 
   if (a.h <= 0) {
@@ -1305,7 +1310,8 @@ const ui = () => {
   closing = shrinking;
 
   drawClock(s, sight.yaw);
-  drawCombat(s, me, sight.yaw);
+  drawCombat(s, me, sight.yaw, slots);
+  drawDefeat(s, me, !online);
   const message = danger(a.h, a.target, out);
   setText(warning, message);
   refreshTips(s, a, message !== "");

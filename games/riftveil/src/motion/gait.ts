@@ -3,7 +3,7 @@ import { sampleClip } from "./library.ts";
 import type { Clip } from "./library.ts";
 import type { Limbs } from "./limbs.ts";
 import type { Figure, Frame } from "./rig.ts";
-import { mixPose, newPose, sides } from "./skeleton.ts";
+import { sides } from "./skeleton.ts";
 import type { Pose } from "./skeleton.ts";
 
 const { clamp, damp, lerp, smoothstep, euclideanModulo } = T.MathUtils;
@@ -49,9 +49,7 @@ export const gait = (
   const walk = clip("walk");
   const running = clip(style.run);
   const upright = clip("run");
-  const other = newPose();
   const lift = { Left: 0, Right: 0 };
-  const walkLift = { Left: 0, Right: 0 };
   const ankle = new T.Vector3();
   const knee = new T.Vector3();
   const foot = new T.Quaternion();
@@ -63,6 +61,7 @@ export const gait = (
   let pace = 0;
   let backward = false;
   let moving = 0;
+  let walks = true;
 
   const state = {
     moving: 0,
@@ -71,6 +70,7 @@ export const gait = (
     backward: false,
     phase: 0,
     planted: { Left: true, Right: true },
+    changed: false,
   };
 
   const sampleAt = (
@@ -103,7 +103,7 @@ export const gait = (
 
       pace = moving < 0.05 ? speed : damp(pace, speed, 18, dt);
       const goal = smoothstep(speed, 0.25, 1.5);
-      moving = clamp(moving + clamp(goal - moving, -dt / 0.13, dt / 0.15), 0, 1);
+      moving = clamp(moving + clamp(goal - moving, -dt / 0.18, dt / 0.15), 0, 1);
 
       if (moving === 0) {
         phase = backward ? 0.3 : 0.56;
@@ -111,9 +111,12 @@ export const gait = (
 
       const [own] = strides[style.run];
       const quick = Math.sqrt(Math.max(speed, 0.5) / fullSpeed);
-      const jog = smoothstep(pace, 1.8, 2.6);
+      const slowing = speed < 0.85 * pace;
+      const slow = walks ? pace < 2.25 : pace < 1.9 && !slowing;
+      state.changed = slow !== walks && moving > 0;
+      walks = slow;
       const long = ((style.period * fullSpeed) / frame.leg) * quick;
-      const stride = lerp(strides.walk[0] * clamp(pace / 1.4, 0.55, 1.3), long, jog);
+      const stride = walks ? strides.walk[0] * clamp(pace / 1.4, 0.55, 1.3) : long;
       phase = euclideanModulo(phase + ((backward ? -1 : 1) * speed * dt) / (stride * frame.leg), 1);
       state.moving = smoothstep(moving, 0, 1);
       state.speed = pace;
@@ -121,20 +124,15 @@ export const gait = (
       state.backward = backward;
       state.phase = phase;
 
-      return { jog, stretch: stride / lerp(strides.walk[0], own, jog) };
+      return stride / (walks ? strides.walk[0] : own);
     },
-    pose(out: Pose, { jog, stretch }: { jog: number; stretch: number }, away: number) {
-      if (backward) {
+    pose(out: Pose, stretch: number, away: number) {
+      if (walks) {
+        sampleAt(walk, strides.walk, out, lift);
+      } else if (backward) {
         sampleAt(upright, strides.run, out, lift);
       } else {
         sampleAt(running, strides[style.run], out, lift);
-      }
-
-      if (jog < 1) {
-        sampleAt(walk, strides.walk, other, walkLift);
-        mixPose(out, other, 1 - jog);
-        lift.Left = lerp(walkLift.Left, lift.Left, jog);
-        lift.Right = lerp(walkLift.Right, lift.Right, jog);
       }
 
       body.place(out);

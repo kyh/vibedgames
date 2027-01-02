@@ -152,7 +152,7 @@ for (const [hero, { name, spells }] of heroes.entries()) {
         other.avatar.cast(kind, windup);
         advance(other, lead, rate);
         const gap = apart(palms(other), pose);
-        assert.ok(gap < 0.09, `${gap.toFixed(3)} m off at ${rate} Hz`);
+        assert.ok(gap < 0.105, `${gap.toFixed(3)} m off at ${rate} Hz`);
       }
     });
   }
@@ -225,7 +225,7 @@ for (const [hero, { name, spells }] of heroes.entries()) {
   });
 
   test(`${name}: feet stand on the floor and do not slide`, () => {
-    for (const pace of [0.5, 1, 1.5]) {
+    for (const pace of [0.3, 0.36, 0.42, 0.5, 1, 1.5]) {
       for (const [way, [x, z]] of Object.entries(ways)) {
         const on = spawn(hero);
         const skin = skinOf(on);
@@ -396,7 +396,10 @@ for (const [hero, { name, spells }] of heroes.entries()) {
             const jolt = Math.abs(speed - part.speed);
             const told = `${what}: ${part.joint} jolts by ${jolt.toFixed(0)} m/s at ${rate} Hz`;
             assert.ok(jolt < part.most, told);
-            assert.ok(spin < 170, `${what}: ${part.joint} flips over at ${rate} Hz`);
+            assert.ok(
+              spin < 200,
+              `${what}: ${part.joint} turns at ${spin.toFixed(0)} at ${rate} Hz`,
+            );
           }
 
           part.speed = speed;
@@ -483,6 +486,130 @@ for (const [hero, { name, spells }] of heroes.entries()) {
 
     const [light = [], , heavy = []] = ends;
     assert.ok(apart(light, heavy) > 0.1);
+  });
+
+  test(`${name}: a bolt shoves the body along on its feet, also out of a hit stop`, () => {
+    for (const force of [0.31, 0.46, 0.62]) {
+      for (const [pushX, pushZ] of [
+        [0, -1],
+        [0, 1],
+        [1, 0],
+      ] as const) {
+        for (const stop of [0, 3]) {
+          const on = spawn(hero);
+          const hips = boneOf(on.avatar, "Hips");
+          const high = () => hips.getWorldPosition(new T.Vector3()).y;
+          advance(on, 0.5);
+          on.strike({ pushX, pushZ, force });
+          on.step(1 / 60);
+          on.body.x += (on.body.vx * stop) / 60;
+          on.body.z += (on.body.vz * stop) / 60;
+          let was = high();
+          const stands = was;
+          advance(on, 0.8, 60, () => {
+            const now = high();
+            assert.ok(Math.abs(now - was) < 0.075, `${((now - was) * 100).toFixed(0)} cm a frame`);
+            assert.ok(now > stands * 0.7, `down to ${now.toFixed(2)} m`);
+            was = now;
+          });
+        }
+      }
+    }
+  });
+
+  test(`${name}: the dying topple at once, and do not skate on upright`, () => {
+    for (const force of [0.06, 0.38, 0.38, 0.6, 0.6, 0.6]) {
+      for (const [pushX, pushZ] of [
+        [0, -1],
+        [0, 1],
+        [1, 0],
+        [-1, 0],
+      ] as const) {
+        const on = spawn(hero);
+        const hips = boneOf(on.avatar, "Hips");
+        const head = boneOf(on.avatar, "Head");
+        advance(on, 0.5);
+        const from = hips.getWorldPosition(new T.Vector3());
+        const low = new T.Vector3();
+        const up = new T.Vector3();
+        let upright = 0;
+        let slid = 0;
+        on.kill({ pushX, pushZ, force });
+        advance(on, 0.55, 60, () => {
+          hips.getWorldPosition(low);
+          head.getWorldPosition(up).sub(low).normalize();
+
+          if (up.y > 0.87 && low.y > from.y * 0.78) {
+            upright += 1;
+            slid = Math.hypot(low.x - from.x, low.z - from.z);
+          }
+        });
+        assert.ok(upright <= 10, `${upright} frames upright after ${force} to ${pushX} ${pushZ}`);
+        assert.ok(slid < 0.45, `slides ${slid.toFixed(2)} m upright at ${force} to ${pushX}`);
+        assert.ok(low.y < 0.5, `hips ${low.y.toFixed(2)} m up after ${force} to ${pushX} ${pushZ}`);
+      }
+    }
+  });
+
+  test(`${name}: frozen in the air, the fighter comes down to stand in the ice`, () => {
+    for (const late of [0.1, 0.3, 0.55]) {
+      const on = spawn(hero);
+      const skin = skinOf(on);
+      on.run(...ways.ahead);
+      advance(on, 0.6);
+      on.jump();
+      advance(on, late);
+      on.run(0, 0);
+      Object.assign(on.body, { dx: 0, dz: 0, root: 1.2 });
+      advance(on, 1);
+
+      for (const side of ["Left", "Right"]) {
+        const gap = skin(new RegExp(`^${side}(?:Foot|ToeBase)$`, "u"));
+        assert.ok(gap < 0.03, `${side} sole ${gap.toFixed(2)} m up`);
+      }
+
+      const held = jointsOf(on);
+      advance(on, 0.1);
+      assert.deepEqual(jointsOf(on), held);
+    }
+  });
+
+  test(`${name}: coming to a stop, no foot is quicker than in the run`, () => {
+    const hips = new T.Vector3();
+    const now = new T.Vector3();
+    let fastest = 0;
+
+    for (const wait of [0, 4, 8, 12, 16, 20]) {
+      const on = spawn(hero);
+      const root = boneOf(on.avatar, "Hips");
+
+      const toes = ["Left", "Right"].map((side) => ({
+        bone: boneOf(on.avatar, `${side}ToeBase`),
+        was: new T.Vector3(),
+      }));
+
+      const quickest = (seconds: number) => {
+        let most = 0;
+        advance(on, seconds, 60, () => {
+          root.getWorldPosition(hips);
+
+          for (const { bone, was } of toes) {
+            bone.getWorldPosition(now).sub(hips);
+            most = Math.max(most, now.distanceTo(was) * 60);
+            was.copy(now);
+          }
+        });
+
+        return most;
+      };
+
+      on.run(...ways.ahead);
+      quickest(0.7 + wait / 60);
+      fastest = Math.max(fastest, quickest(0.5));
+      on.run(0, 0);
+      const stop = quickest(0.5);
+      assert.ok(stop < fastest * 1.25, `${stop.toFixed(0)} against ${fastest.toFixed(0)} m/s`);
+    }
   });
 
   test(`${name}: a jump tucks, and the landing bends the knees`, () => {

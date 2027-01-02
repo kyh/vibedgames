@@ -1,13 +1,15 @@
 import * as T from "three";
+import { column } from "./beams.ts";
 import { bolt } from "./bolts.ts";
 import { crack } from "./cracks.ts";
-import { dust } from "./dust.ts";
+import { dust, dustRing } from "./dust.ts";
 import { flames } from "./flames.ts";
 import { flare, flash } from "./flash.ts";
 import { rubble, shards } from "./rubble.ts";
 import type { Skin } from "./skin.ts";
 import { fates, skinOf } from "./skin.ts";
 import { embers, sparks } from "./sparks.ts";
+import { spike } from "./spikes.ts";
 import { streak } from "./streaks.ts";
 import type { Body, Stage } from "./types.ts";
 
@@ -53,7 +55,10 @@ interface Scene {
   way: T.Vector3;
   wound: T.Vector3;
   pull: T.Vector3;
+  big: number;
 }
+
+const times = ([from, to]: readonly [number, number], by: number) => [from * by, to * by] as const;
 
 const shed = (stage: Stage, { dt, skin }: Scene, rate: number, act: () => void) => {
   const many = rate * dt * (stage.low ? 0.5 : 1);
@@ -65,8 +70,34 @@ const shed = (stage: Stage, { dt, skin }: Scene, rate: number, act: () => void) 
   }
 };
 
+const ignites = (stage: Stage, { big, wound }: Scene) => {
+  flames(stage, {
+    at: wound,
+    color: "#ff6a22",
+    count: 16,
+    drag: 2.4,
+    life: [0.4, 0.8],
+    over: 0.25,
+    radius: 0.55,
+    rise: 2.6,
+    size: times([0.2, 0.42], big),
+    speed: [0.5, 2],
+    tall: 2,
+    way: up,
+  });
+  embers(stage, {
+    at: wound,
+    color: "#ff7a2a",
+    count: 26,
+    life: [0.6, 1.4],
+    radius: 0.5,
+    size: times([0.012, 0.03], big),
+    speed: [1.5, 4.5],
+  });
+};
+
 const burns = (stage: Stage, scene: Scene) => {
-  const { p, wound } = scene;
+  const { big, p, wound } = scene;
   const front = p * 1.45 - 0.12;
 
   shed(stage, scene, 260, () => {
@@ -81,9 +112,9 @@ const burns = (stage: Stage, scene: Scene) => {
         at: spot,
         count: 1,
         life: [0.3, 0.58],
-        size: [0.12, 0.28],
+        size: times([0.14, 0.3], big),
         speed: 0.2,
-        tall: 1.55,
+        tall: 1.7,
       });
     } else if (Math.random() < 0.5) {
       rubble(stage, {
@@ -94,12 +125,19 @@ const burns = (stage: Stage, scene: Scene) => {
         heat: 0.5,
         life: [1.1, 2],
         long: 0.16,
-        size: [0.012, 0.034],
+        size: times([0.02, 0.05], big),
         speed: [0.3, 1.1],
         spread: 0.9,
       });
     } else {
-      embers(stage, { at: spot, color: "#ff7a2a", count: 1, life: [0.7, 1.5], speed: [0.3, 1.2] });
+      embers(stage, {
+        at: spot,
+        color: "#ff7a2a",
+        count: 1,
+        life: [0.7, 1.5],
+        size: times([0.01, 0.024], big),
+        speed: [0.3, 1.2],
+      });
     }
 
     if (Math.random() < 0.1) {
@@ -155,43 +193,65 @@ const freezes = (stage: Stage, scene: Scene) => {
   });
 };
 
-const shatters = (stage: Stage, { body, skin, way }: Scene) => {
-  const many = stage.low ? 44 : 120;
+const entombs = (stage: Stage, { big, body }: Scene) => {
+  body.chest(other).setY(0);
+
+  for (let i = 0; i < 9; i += 1) {
+    const turn = (i / 9) * Math.PI * 2 + Math.random() * 0.5;
+    const far = 0.45 + Math.random() * 0.4;
+    spot.set(other.x + Math.cos(turn) * far, 0, other.z + Math.sin(turn) * far);
+
+    spike(stage, {
+      at: spot,
+      color: "#5fb4e6",
+      delay: 0.3 + Math.random() * 0.25,
+      hold: 0.2,
+      lean: turn + Math.PI,
+      melts: 0.1,
+      tall: (0.7 + Math.random() * 0.6) * big,
+      tilt: 0.3 + Math.random() * 0.4,
+      wide: 0.13 * big,
+    });
+  }
+};
+
+const shatters = (stage: Stage, { big, body, skin, way }: Scene) => {
+  const many = stage.low ? 44 : 110;
   body.chest(other);
 
   for (let i = 0; i < many; i += 1) {
     skin.point(spot);
     head.copy(spot).sub(other).multiplyScalar(0.9).addScaledVector(way, 0.5);
     head.y = Math.abs(head.y) * 0.6 + 0.7;
-    const big = i % 3 === 0;
+    const large = i % 3 === 0;
 
     shards(stage, {
       at: spot,
       color: i % 3 === 0 ? "#b9def2" : "#5faede",
       count: 1,
       life: [1.1, 1.9],
-      long: big ? [1.1, 1.8] : [1.4, 3],
-      size: big ? [0.09, 0.17] : [0.03, 0.07],
-      speed: [1.2, 4.4],
+      long: large ? [1.1, 1.8] : [1.4, 3],
+      size: times(large ? [0.1, 0.19] : [0.035, 0.08], big),
+      speed: [1.6, 5.6],
       spread: 0.5,
       way: head,
     });
   }
 
-  flash(stage, { at: other, color: "#bfeaff", life: 0.16, size: 0.9 });
+  flash(stage, { at: other, color: "#bfeaff", life: 0.18, size: 1.4 * big });
   flare(stage, { at: other, color: "#9fdcff", intensity: 16, life: 0.25 });
   dust(stage, {
     at: other,
     color: "#d4e8f6",
-    count: 4,
-    density: 0.2,
-    life: [0.4, 0.8],
-    radius: 0.7,
-    size: [0.25, 0.5],
-    speed: [0.6, 1.6],
+    count: 9,
+    density: 0.4,
+    life: [0.35, 0.7],
+    radius: 0.6,
+    size: times([0.25, 0.5], big),
+    speed: [1.5, 4],
   });
   other.setY(0);
-  crack(stage, { at: other, color: "#8fd0f0", life: 3, radius: 1.5, style: "frost" });
+  crack(stage, { at: other, color: "#8fd0f0", life: 3, radius: 2.1, style: "frost" });
   sparks(stage, {
     at: spot,
     color: "#dff4ff",
@@ -207,8 +267,40 @@ const shatters = (stage: Stage, { body, skin, way }: Scene) => {
   stage.shake(other, 0.2);
 };
 
+const ascends = (stage: Stage, { big, body }: Scene) => {
+  body.chest(other).setY(0);
+  column(stage, {
+    at: other,
+    color: "#ffbe4a",
+    delay: 0.35,
+    life: 0.75,
+    tall: 9,
+    width: 0.34 * big,
+  });
+  dustRing(stage, {
+    at: other,
+    color: "#e9c48a",
+    count: 14,
+    delay: 0.4,
+    density: 0.4,
+    inner: "#ffb43c",
+    life: [0.4, 0.8],
+    size: times([0.16, 0.34], big),
+    speed: [2.5, 5],
+  });
+  crack(stage, {
+    at: other,
+    color: "#ffb43c",
+    delay: 0.35,
+    heat: 1.4,
+    life: 3,
+    radius: 1.7,
+    spread: 0.3,
+  });
+};
+
 const shines = (stage: Stage, scene: Scene) => {
-  const { body, p } = scene;
+  const { big, body, p } = scene;
   body.chest(other);
 
   stage.shine({
@@ -227,9 +319,23 @@ const shines = (stage: Stage, scene: Scene) => {
       gravity: -1.5,
       heat: 1.7,
       life: [0.7, 1.5],
-      size: [0.008, 0.026],
+      size: times([0.01, 0.03], big),
       speed: [0.2, 0.8],
     });
+
+    if (p > 0.25 && Math.random() < 0.2) {
+      shards(stage, {
+        at: spot,
+        color: "#f0a838",
+        count: 1,
+        gravity: -3.4,
+        heat: 0.45,
+        life: [0.7, 1.2],
+        long: [1.2, 2.2],
+        size: times([0.02, 0.055], big),
+        speed: [0.3, 1],
+      });
+    }
 
     if (p > 0.3 && Math.random() < 0.09) {
       other.copy(spot).setY(spot.y + 0.9 + Math.random() * 1.4);
@@ -238,16 +344,60 @@ const shines = (stage: Stage, scene: Scene) => {
         from: spot,
         heat: 1.35,
         life: 0.45,
-        solid: 0.5,
+        solid: 0.7,
         to: other,
-        width: 0.02,
+        width: 0.035 * big,
       });
     }
   });
 };
 
+const struck = (stage: Stage, { big, body }: Scene) => {
+  body.chest(other).setY(0.05);
+
+  for (const delay of [0, 0.5]) {
+    spot.set(other.x + Math.random() * 3 - 1.5, 9, other.z + Math.random() * 3 - 1.5);
+    bolt(stage, {
+      branches: 4,
+      color: tones.storm,
+      delay,
+      from: spot,
+      life: 0.26,
+      stray: 0.12,
+      to: other,
+      width: 0.34 * big,
+    });
+    flash(stage, { at: other, color: "#9ff5de", delay, life: 0.12, size: 1.1 * big });
+    rubble(stage, {
+      at: other,
+      color: "#2a2b2b",
+      count: 9,
+      delay,
+      heat: 0.3,
+      life: [0.7, 1.2],
+      size: times([0.03, 0.08], big),
+      speed: [3, 6],
+      spread: 0.8,
+      way: up,
+    });
+    dustRing(stage, {
+      at: other,
+      color: "#4a4f50",
+      count: 9,
+      delay,
+      density: 0.45,
+      life: [0.4, 0.8],
+      size: times([0.16, 0.34], big),
+      speed: [2, 4],
+    });
+  }
+
+  flare(stage, { at: other, color: tones.storm, intensity: 26, life: 0.3 });
+  stage.shake(other, 0.14);
+};
+
 const discharges = (stage: Stage, scene: Scene) => {
-  const { body, p } = scene;
+  const { big, body, p } = scene;
   const fierce = 1 - T.MathUtils.smoothstep(p, 0.55, 0.9);
   body.chest(other);
 
@@ -269,7 +419,7 @@ const discharges = (stage: Stage, scene: Scene) => {
       life: 0.12,
       stray: 0.26,
       to: other,
-      width: 0.08,
+      width: 0.12 * big,
     });
     sparks(stage, {
       at: other,
@@ -295,7 +445,13 @@ const discharges = (stage: Stage, scene: Scene) => {
         });
       } else {
         const ash = { color: "#15191a", gravity: 2.4, life: [0.7, 1.3] as const, long: 0.2 };
-        rubble(stage, { ...ash, at: spot, count: 1, size: [0.01, 0.028], speed: [0.3, 1.3] });
+        rubble(stage, {
+          ...ash,
+          at: spot,
+          count: 1,
+          size: times([0.016, 0.045], big),
+          speed: [0.3, 1.3],
+        });
       }
 
       if (Math.random() < 0.1) {
@@ -315,9 +471,9 @@ const discharges = (stage: Stage, scene: Scene) => {
 };
 
 const swallows = (stage: Stage, scene: Scene) => {
-  const { p, pull } = scene;
+  const { big, p, pull } = scene;
   const force = Math.sin(Math.PI * Math.min(1, p * 1.02));
-  stage.lens(pull, 0.55, 0.9 * force);
+  stage.lens(pull, 0.55 * big, 0.9 * force);
 
   shed(stage, scene, p < 0.72 ? 46 : 0, () => {
     other.copy(pull).sub(spot);
@@ -327,13 +483,13 @@ const swallows = (stage: Stage, scene: Scene) => {
       at: spot,
       color: "#1b1024",
       count: 1,
-      density: 0.5,
+      density: 0.8,
       drag: 0.6,
       heat: 0.5,
       inner: "#7a35c8",
       life: [0.35, 0.6],
       rise: 0,
-      size: [0.14, 0.34],
+      size: times([0.16, 0.38], big),
       speed: far * 1.7,
       spread: 0.2,
       way: other,
@@ -341,50 +497,51 @@ const swallows = (stage: Stage, scene: Scene) => {
 
     if (Math.random() < 0.5) {
       other.copy(spot).lerp(pull, 0.5);
-      other.x += (Math.random() - 0.5) * 0.9;
-      other.z += (Math.random() - 0.5) * 0.9;
+      other.x += (Math.random() - 0.5) * 1.5;
+      other.z += (Math.random() - 0.5) * 1.5;
       streak(stage, {
         color: Math.random() < 0.5 ? "#2a1240" : "#a866e8",
         from: spot,
         life: 0.34,
         over: other,
-        solid: 0.75,
+        solid: 0.9,
         to: pull,
-        width: 0.03,
+        width: 0.07 * big,
       });
     }
   });
 };
 
-const closes = (stage: Stage, { pull }: Scene) => {
-  flash(stage, { at: pull, color: "#b070ff", life: 0.16, size: 0.7 });
+const closes = (stage: Stage, { big, pull }: Scene) => {
+  flash(stage, { at: pull, color: "#b070ff", life: 0.18, size: 1.2 * big });
   flare(stage, { at: pull, color: "#9a4cf0", intensity: 14, life: 0.3 });
   sparks(stage, {
     at: pull,
     color: "#c18cff",
-    count: 18,
+    count: 26,
     gravity: 2,
     life: [0.25, 0.6],
-    speed: [1.5, 5],
+    size: times([0.01, 0.022], big),
+    speed: [2, 7],
     spread: 3,
   });
   dust(stage, {
     at: pull,
     color: "#1b1024",
-    count: 6,
-    density: 0.42,
-    life: [0.5, 1],
-    size: [0.25, 0.5],
-    speed: [0.6, 2],
+    count: 9,
+    density: 0.7,
+    life: [0.35, 0.75],
+    size: times([0.2, 0.42], big),
+    speed: [1.5, 4.5],
     spread: 3,
   });
   stage.shock(pull, 0.4);
 };
 
 const parted = (stage: Stage, scene: Scene) => {
-  const { p, skin, way } = scene;
+  const { big, p, skin, way } = scene;
   const open = 1 - (1 - Math.min(1, p / 0.55)) ** 3;
-  const far = open * 0.24 + p * 0.34;
+  const far = open * 0.38 + p * 0.4;
   const { cutA, cutB, fate, slide } = skin.uniforms;
   const a = cutA.value;
   const b = cutB.value;
@@ -413,8 +570,8 @@ const parted = (stage: Stage, scene: Scene) => {
   fate.value.z = 0;
 
   if (p > 0.3) {
-    shed(stage, scene, 90, () => {
-      if (Math.random() < 0.25) {
+    shed(stage, scene, 130, () => {
+      if (Math.random() < 0.4) {
         shards(stage, {
           at: spot,
           color: "#3aa6e0",
@@ -423,7 +580,7 @@ const parted = (stage: Stage, scene: Scene) => {
           heat: 0.35,
           life: [0.4, 0.8],
           long: [2, 5],
-          size: [0.008, 0.024],
+          size: times([0.014, 0.04], big),
           speed: [0.2, 0.8],
         });
       } else {
@@ -433,11 +590,12 @@ const parted = (stage: Stage, scene: Scene) => {
   }
 };
 
-const sever = (stage: Stage, { body, skin, way }: Scene) => {
+const sever = (stage: Stage, { big, body, skin, way }: Scene) => {
   body.head(head);
   body.foot(foot).setY(0.1);
   const { cutA, cutB } = skin.uniforms;
   const chest = body.chest(new T.Vector3());
+  const lifted = way.clone().setY(0.7).normalize();
   const long = new T.Vector3().subVectors(foot, head);
 
   if (long.length() < 1.2) {
@@ -458,25 +616,37 @@ const sever = (stage: Stage, { body, skin, way }: Scene) => {
 
     const from = at
       .clone()
-      .addScaledVector(reach, -0.95)
-      .setY(at.y + 0.55);
+      .addScaledVector(reach, -1.7)
+      .setY(at.y + 1);
 
     const to = at
       .clone()
-      .addScaledVector(reach, 0.95)
+      .addScaledVector(reach, 1.7)
       .setY(Math.max(0.04, at.y - 0.25));
 
     streak(stage, {
       color: "#bff0ff",
       from,
       heat: 1.6,
-      life: 0.26,
+      life: 0.34,
       share: 0.9,
-      solid: 0.95,
+      solid: 1,
       to,
-      width: 0.05,
+      width: 0.11 * big,
     });
-    flash(stage, { at, color: tones.rift, life: 0.16, size: 0.7, way: reach });
+    flash(stage, { at, color: tones.rift, life: 0.16, size: 1.1 * big, way: reach });
+    shards(stage, {
+      at,
+      color: "#3aa6e0",
+      count: 10,
+      heat: 0.5,
+      life: [0.6, 1],
+      long: [2, 4],
+      size: times([0.025, 0.06], big),
+      speed: [2.5, 6],
+      spread: 0.9,
+      way: lifted,
+    });
     sparks(stage, {
       at,
       color: "#9fe8ff",
@@ -488,7 +658,7 @@ const sever = (stage: Stage, { body, skin, way }: Scene) => {
     });
   }
 
-  flare(stage, { at: spot, color: tones.rift, intensity: 18, life: 0.35 });
+  flare(stage, { at: spot, color: tones.rift, intensity: 26, life: 0.35 });
 };
 
 const splash = (stage: Stage, { body }: Scene) => {
@@ -569,7 +739,9 @@ const acts: Record<
   }
 > = {
   ember: {
-    begin: (stage, { wound }) => {
+    begin: (stage, scene) => {
+      const { wound } = scene;
+      ignites(stage, scene);
       flare(stage, { at: wound, color: "#ff7a2a", intensity: 14, life: 1.5, rise: 0.25 });
       crack(stage, {
         at: wound,
@@ -585,7 +757,9 @@ const acts: Record<
     run: burns,
   },
   ice: {
-    begin: (stage, { wound }) => {
+    begin: (stage, scene) => {
+      const { wound } = scene;
+      entombs(stage, scene);
       crack(stage, {
         at: wound,
         color: "#8fd0f0",
@@ -601,7 +775,22 @@ const acts: Record<
   lava: { begin: splash, run: burns },
   rift: {
     begin: sever,
-    end: (_, { skin }) => {
+    end: (stage, { big, skin, wound }) => {
+      flash(stage, { at: wound, color: tones.rift, life: 0.16, size: 1.1 * big });
+
+      shards(stage, {
+        at: wound,
+        color: "#3aa6e0",
+        count: 26,
+        heat: 0.45,
+        life: [0.7, 1.2],
+        long: [2, 4],
+        radius: 0.6,
+        size: times([0.025, 0.07], big),
+        speed: [2, 5.5],
+        spread: 3,
+      });
+
       for (const { mesh } of skin.pieces()) {
         mesh.visible = false;
       }
@@ -609,7 +798,9 @@ const acts: Record<
     run: parted,
   },
   storm: {
-    begin: (stage, { wound }) => {
+    begin: (stage, scene) => {
+      const { wound } = scene;
+      struck(stage, scene);
       crack(stage, {
         at: wound,
         color: "#62e8cc",
@@ -622,7 +813,7 @@ const acts: Record<
     },
     run: discharges,
   },
-  sun: { run: shines },
+  sun: { begin: ascends, run: shines },
   void: { end: closes, run: swallows },
 };
 
@@ -644,6 +835,7 @@ const make = (stage: Stage) => {
       const skin = skinOf(body.model, stage);
 
       scene = {
+        big: T.MathUtils.clamp(body.chest(spot).distanceTo(stage.camera.position) / 5, 1, 1.8),
         body,
         dt: 0,
         p: 0,

@@ -1,41 +1,42 @@
-# Reference study
+# Art direction
 
-The [Spellscape gallery](https://meshy.land/games/spellscape-pp4uxn2byqco) shows a lean silver-haired combatant with a short ivory jacket, fitted dark trousers, metallic trim and trailing split panels. In the city view warm particles stand out against dark structures. In the ice shot wisps surround a white beam core. In the rocky desert frame the hero is offset against a monumental skyline. In the ruins shot bright particles make the impact direction readable against dark distant geometry.
+A ruined colosseum in the sky over a lake of lava, in late warm sun. Painted characters in real light: hard shadows, worn stone and little neon. Everything is original. References teach quality, never designs.
 
-The [gameplay preview](https://spellscape-pp4uxn2byqco.meshy.art/landing-assets/3d-games/spellscape-pp4uxn2byqco/listing/01a2abc2-f29f-716e-aea2-0bd96ed437ec/preview.mp4) uses sweeping energy bands, a bright core, and debris that persists after a strike. Riftveil uses original shaders for moving bands and fragments. Spell impacts briefly darken the sky over the citadel. Cael has silver hair and an ivory jacket, Varr has an orange scarf and a large bronze-trimmed pauldron, and Iria has an ice-blue braid and white sleeves. Check that the three silhouettes remain distinct facing away from the camera and that the glowing effects leave the reticle and danger zones readable.
+## Light and color
 
-The six [custom Meshy fighters](MOTION.md) use textured skinned meshes. Colored spell glows follow each hand. The shoulder camera follows manual aim. A crosshair and ground markings show spell direction and reach. The original Sky Citadel returns with an inlaid stone platform, floating rocks, spires and a lava field. A shrinking ring marks an imminent lightning strike.
+- One warm sun low over the arena, cool blue fill and a faint cool rim. Shadows are hard and fall the same way everywhere.
+- `src/fx/finish.ts` ends the picture: a film curve that is cool in the shade, warm in the sun and rolls off to white. Only what is brighter than sunlit stone glows.
+- White-hot is for the moment of contact. A spell keeps its color in its edges and embers, not in a fog of light.
+- Great spells darken the day for a moment. They never hide a fighter, the crosshair or a marked place.
 
-The new visual reference alternates a warm green valley with a blue evening battle. Painted portraits, hand lettering and uneven paper edges carry into the fighter and spell selection screens. The lower-left health bar, upper compass, transient prompts and lower-right hit grade keep the middle clear. At phone widths, the spell buttons move within reach of the right thumb. The reference video and its audio are not bundled.
+## The arena
 
-Combat research included the [Warlock FAQ](https://www.warlockbrawl.com/faq/), [original map description](https://wc3maps.com/map/35270), [Thrust handbook](https://www.warlockbrawl.com/handbook/thrust.html), and [strategy discussion](https://forum.warlockbrawl.com/d/344-best-way-to-improve). The design keeps recoverable lava, increasing knockback and round progression. The free-for-all uses manual aiming, a primary attack, a dodge, three chosen spells and between-round upgrades.
+The floor has four quarters, each with its own stone: ivory colonnade, clay gate, mossy guardians and dusk obelisks with light in their cuts. The stands behind repeat them, so the color tells you where you face. Violet crystals in the middle break, stone pillars don't.
 
-## Character and spell effects
+- All ruins are one geometry with one material. Light and shadow that do not move are baked into `public/shade.bin`.
+- The floor carries inlays, puddles that mirror the world, and the glow of the edge as it falls.
+- Haze grows with distance, so fighters stand out against the far side.
 
-[Honey Greenhouse](https://github.com/azakhary/honey-greenhouse) and the supplied combat footage informed the timing, cel shading and layered impacts. The fighters use warm highlights, cool shadow bands and a narrow dark edge. Watch the throwing hand as the fighter turns. The stroke should follow the palm and taper away as the projectile takes over.
+## Fighters
 
-Each primary spell has its own silhouette. Flare spins around a round core, Salvo splits into three short wakes, Shard has flat facets, Sunburst glints, Gale sweeps a broad crescent and Eclipse twists around a long point. At impact, Nova curls outward in a low wave, Blast fans upward, Meteor kicks out tumbling rocks and Storm forks before it strikes a second time. Vortex coils inward. The near side of a wave fades so the target stays visible. The floor splash stops at the edge of the arena.
+Each must be known from behind by shape and one color: Cael by silver hair, an ivory jacket and a teal scarf, Varr by red hair and bronze shoulders, Iria by white sleeves and ice blue, Sola by gold and dark curls, Ren by green robes, Nyx by black and violet. A narrow dark edge holds them off the stone. See the [motion notes](MOTION.md).
 
-## Elemental hits
+## Spells
 
-The [GameDev-AI gallery](https://github.com/csdjk/GameDev-AI) informed this pass. Ember Brand inspired the spreading heat and glowing seams. Frost Shatter informed the crystalline surface and release of ice fragments. Storm Aegis inspired the branching arcs, and Vortex Portal informed the moving layers around Vortex. Riftveil uses its own shaders, geometry and timing.
+A spell reads in this order: where it will land, who casts it, the moment it strikes, what it leaves.
 
-The markings on a fighter follow the original mesh coordinates, so they stay attached to the skin as the joints turn. Small flames, ice crystals and lightning branches follow twelve points on the skeleton. Burn pulls the shoulders back, chill hunches the chest and shock jolts the arms. The nearest projectile casts colored light on nearby surfaces. Read the countdowns beside health and check the symbols over opponents. A Ward cast should remove all three conditions immediately.
+- Each fighter has one matter: Cael cut light and steel, Varr molten slabs, Iria ice, Sola sunlight and glass, Ren wind drawn as ink, Nyx dusk, feathers and smoke. No two abilities share an effect, an icon or a pose.
+- The matter is solid and lit. Slabs break out of the floor, stand for a while, cast shadows and sink.
+- A wind-up gathers at the hands, the strike is the brightest frame, and what is left cools down.
+- A hit shows on the victim: a flash on the body, sparks along the push, then burn, chill or shock on the skin. A death belongs to the element that caused it.
+- A mark on the ground is a light line next to a dark one in the spell's color, so one of them shows on any stone. A hair line closes in and meets it as the blow falls. Your own marks are fainter than the ones that threaten you.
 
-The outer circle marks the danger zone of a delayed spell. The inner ring contracts to its center at impact. Storm draws sparks upward, Meteor drops a rotating mass of hot rock and Vortex pulls light into a sphere above the target.
+## The screen
 
-## Sky Citadel lighting
+Painted portraits, ink outlines and hand lettering. The clock and compass are at the top, health at the lower left, the spells at the lower right, and the middle is clear. On phones health moves to the top and the icons sit under the right thumb.
 
-The opening view places a warm break in the clouds over a cool, dark arena. The gold floor inlay should read differently from the worn blue stone when the camera moves. Look for contact shadows beneath fighters and pillars, warm light at the amber crystal bases and a moving boundary of molten rock and sparks. The distant lava fades so fighters remain visible against the far edge. The pillars use separate stone, brass and crystal responses. Each face projects its texture along its dominant axis.
+## Two tiers
 
-At full quality the main camera draws the original fighter meshes. The shadow and mirror cameras share a lighter index buffer for each fighter type. The same vertices, bones and pose drive all passes. The floating stones, spires, ornaments and halos use four batches. Check their alignment while moving and after a resize.
+Touch devices draw straight to the screen, without glow, mirror or motion blur, with a smaller shadow map. Fighters and ruins lose triangles with distance, by less than a pixel, and are left out when out of view (`src/silhouette.ts`, `raise` in `src/world/ruins.ts`). Under load the desktop drops the mirror first, then resolution, then detail on distant opponents. It never touches the HUD or the simulation.
 
-On desktops that support multisampled floating-point render targets, highlights feed a quarter-resolution bright pass and an eighth-resolution blur. The final pass applies bloom, highlight compression, a slight vignette and dithering before the HUD. Touch devices and unsupported contexts render directly. Reduced motion stops the cloud drift, shard movement and lava animation, removes airborne cinders and reduces the flash and bloom. The arena still contracts and combat indicators stay active.
-
-## Combat visibility
-
-An active enemy strike uses inward chevrons and a warm boundary. A personal strike uses diamonds and a cyan boundary. The contracting inner circle tracks the remaining cast time. Preview circles are faint until focused. Keep the local fighter’s outlined foot ring legible through the surface of Nova. The ring must still pass behind geometry.
-
-The HUD warns about the earliest enemy ground strike covering the player. It checks the current horizontal position and projects jump height, dash protection and wards to the detonation tick. It does not predict future steering. During a warning, a gold highlight identifies an available movement skill. The warning clears outside the area and during spectating.
-
-Under sustained load, the mirror fades to a sky tint first. Further reductions lower scene resolution and reuse the lighter shadow mesh for opponents beyond 13 world units. Full detail returns within 11 units. The followed fighter always keeps the full mesh. Severe stalls bypass the intermediate steps. After several seconds of consistently short frame times, quality recovers one step at a time. The simulation tick, controls and HUD dimensions are independent of these steps.
+Reduced motion stops shake, flashes, drifting clouds and dust. Marks, warnings and the falling floor stay.

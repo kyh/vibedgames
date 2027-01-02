@@ -9,7 +9,7 @@ import {
   obstruction,
   resolveCover,
 } from "./arena.ts";
-import { closest } from "./bots.ts";
+import { byBot, closest, hunt } from "./bots.ts";
 import { boltFor, emit, interrupt, strike, untouchable } from "./combat.ts";
 import { advanceBurn, effectTime, noEffects, recharge } from "./elements.ts";
 import { boltRadius, isSpellSlot, spellsFor } from "./heroes.ts";
@@ -42,9 +42,15 @@ export const upgradesFor = (a: Fighter) =>
     return { spell, slot, rank: 1 + ranks(a, slot), benefit: benefitFor(spell.kind) };
   });
 
+const post = (i: number, n: number) => {
+  const angle = (2 * Math.PI * i) / n;
+  const radius = n === 2 ? 7.5 : 12.5;
+
+  return { x: radius * Math.sin(angle), z: radius * Math.cos(angle) };
+};
+
 const start = (roster: Pick<Fighter, "kit" | "up">[]) => {
   const n = roster.length;
-  const radius = n === 2 ? 7.5 : 17;
 
   const round: Round = {
     phase: "ready",
@@ -54,21 +60,25 @@ const start = (roster: Pick<Fighter, "kit" | "up">[]) => {
     shots: [],
     zones: [],
     p: roster.map(({ kit, up }, i) => {
-      const angle = (2 * Math.PI * i) / n;
-      const d = Math.cos(angle);
-      const f = Math.sin(angle);
+      const { x, z } = post(i, n);
+      const partner = i % 2 === 0 ? i + 1 : i - 1;
+      const foe = partner < n ? partner : -1;
+      const ahead = foe < 0 ? { x: 0, z: 0 } : post(foe, n);
+      const gap = len(ahead.x - x, ahead.z - z) || 1;
 
       return {
-        x: f * radius,
-        z: d * radius,
+        x,
+        z,
         target: -1,
+        foe,
+        bot: false,
         h: 100,
         vx: 0,
         vz: 0,
         dx: 0,
         dz: 0,
-        fx: -f,
-        fz: -d,
+        fx: (ahead.x - x) / gap,
+        fz: (ahead.z - z) / gap,
         cd: inputSlots.map(() => 0),
         dash: 0,
         ward: 0,
@@ -81,6 +91,10 @@ const start = (roster: Pick<Fighter, "kit" | "up">[]) => {
         doubleJumped: false,
         jumpHeld: false,
         jumpCd: 0,
+        jumpWish: 0,
+        dashWish: 0,
+        fireWish: 0,
+        fireHeld: false,
         escapeCd: 0,
         recovery: 0,
         dashHeld: false,
@@ -206,6 +220,24 @@ const slack = 0.05;
 export const inReach = (spell: Spell, a: Point, aim: Point) =>
   spell.area === "self" || len(aim.x - a.x, aim.z - a.z) <= spell.range + slack;
 
+const leniency = 1.2;
+
+const settleAim = (spell: Spell, a: Point, aim: Point) => {
+  const distance = len(aim.x - a.x, aim.z - a.z);
+
+  if (spell.area === "self") {
+    return { x: a.x, z: a.z };
+  }
+
+  if (!(distance <= spell.range + leniency)) {
+    return null;
+  }
+
+  const k = Math.min(1, spell.range / (distance || 1));
+
+  return { x: a.x + (aim.x - a.x) * k, z: a.z + (aim.z - a.z) * k };
+};
+
 const wind = (a: Fighter, dt: number) => {
   const wasLeaping = a.leap > 0;
   a.cd = recharge(a.cd, spellsFor(a.kit), a.shock, dt);
@@ -221,6 +253,9 @@ const wind = (a: Fighter, dt: number) => {
     "reel",
     "leap",
     "jumpCd",
+    "jumpWish",
+    "dashWish",
+    "fireWish",
     "escapeCd",
     "recovery",
   ] as const) {
@@ -252,18 +287,24 @@ const evade = (a: Fighter, u: Input, tapped: boolean) => {
 
   if (tapped && a.recovery > 0 && at(a.cd, 1) > 0 && a.escapeCd === 0) {
     a.escapeCd = 7;
+    a.dashWish = 0;
 
     return "escape";
   }
 
-  if (u.keys?.[1] === true && at(a.cd, 1) === 0 && (tapped || !teleports(spell))) {
+  const wanted = a.dashWish > 0 || (u.keys?.[1] === true && !teleports(spell));
+
+  if (wanted && at(a.cd, 1) === 0) {
     a.cd[1] = spell.cooldown;
+    a.dashWish = 0;
 
     return "dodge";
   }
 
   return "";
 };
+
+const landingTime = 0.05;
 
 const jump = (a: Fighter) => {
   if (a.air > 0 ? a.doubleJumped : a.jumpCd > 0) {
@@ -273,7 +314,8 @@ const jump = (a: Fighter) => {
   a.doubleJumped = a.air > 0;
   a.airStart = jumpHeight(a.air);
   a.air = jumpTime;
-  a.jumpCd = 1.25;
+  a.jumpCd = jumpTime + landingTime;
+  a.jumpWish = 0;
 
   return true;
 };
@@ -281,24 +323,29 @@ const jump = (a: Fighter) => {
 const begin = (a: Fighter, u: Input) => {
   const spells = spellsFor(a.kit);
 
-  const slot =
-    [...spellSlots, 0].find((k) => {
-      const spell = at(spells, k);
+  const aimFor = (slot: number) => settleAim(at(spells, slot), a, u.aim ?? a);
+  const free = (slot: number) => a.cd[slot] === 0;
 
-      return u.keys?.[k] === true && a.cd[k] === 0 && (k === 0 || inReach(spell, a, u.aim ?? a));
-    }) ?? -1;
+  const spellSlot = spellSlots.find(
+    (slot) => u.keys?.[slot] === true && free(slot) && aimFor(slot) !== null,
+  );
+
+  const fires = free(0) && (u.keys?.[0] === true || a.fireWish > 0);
+  const slot = spellSlot ?? (fires ? 0 : -1);
 
   if (slot < 0) {
     return slot;
   }
 
   const spell: Spell = at(spells, slot);
+  const aim = aimFor(slot);
   a.cd[slot] = spell.cooldown;
 
-  if (isSpellSlot(slot)) {
-    const aim = spell.area === "self" ? undefined : u.aim;
-    a.castX = aim?.x ?? a.x;
-    a.castZ = aim?.z ?? a.z;
+  if (spellSlot === undefined) {
+    a.fireWish = 0;
+  } else if (aim) {
+    a.castX = aim.x;
+    a.castZ = aim.z;
     a.castSlot = slot;
     a.cast = spell.windup;
     face(a, a.castX, a.castZ);
@@ -332,6 +379,11 @@ const windUp = (a: Fighter, dt: number) => {
 };
 
 const fade = (a: Fighter, dt: number) => {
+  if (!spellsFor(a.kit).some(({ kind }) => kind === a.aura)) {
+    a.aura = "";
+    a.auraT = 0;
+  }
+
   const { aura } = a;
   a.auraT = effectTime(a.auraT, dt);
 
@@ -347,13 +399,37 @@ const fade = (a: Fighter, dt: number) => {
 
 const still = { x: 0, z: 0 };
 
+const patience = 0.2;
+
+const listen = (a: Fighter, u: Input) => {
+  const fire = u.keys?.[0] === true;
+  const dash = u.keys?.[1] === true;
+  const jumps = u.jump === true;
+  const tapped = dash && (!a.dashHeld || u.dashTap === true);
+
+  if (fire && !a.fireHeld) {
+    a.fireWish = patience;
+  }
+
+  if (tapped) {
+    a.dashWish = patience;
+  }
+
+  if (jumps && !a.jumpHeld) {
+    a.jumpWish = patience;
+  }
+
+  a.fireHeld = fire;
+  a.dashHeld = dash;
+  a.jumpHeld = jumps;
+
+  return tapped;
+};
+
 const act = (a: Fighter, u: Input, dt: number, health: readonly number[]) => {
   const move = moveIntent(u);
   wind(a, dt);
-  const lift = u.jump === true && !a.jumpHeld;
-  a.jumpHeld = u.jump === true;
-  const tapped = u.keys?.[1] === true && (!a.dashHeld || u.dashTap === true);
-  a.dashHeld = u.keys?.[1] === true;
+  const tapped = listen(a, u);
 
   const result: Act = {
     move,
@@ -381,7 +457,7 @@ const act = (a: Fighter, u: Input, dt: number, health: readonly number[]) => {
   } else if (a.castSlot >= 0) {
     result.released = windUp(a, dt);
   } else if (a.hold === 0) {
-    result.jumped = lift && jump(a);
+    result.jumped = a.jumpWish > 0 && jump(a);
     result.begun = begin(a, u);
   }
 
@@ -705,6 +781,7 @@ const conclude = (s: Game, alive: boolean[]) => {
 const fight = (s: Game, inputs: Input[], dt: number) => {
   s.r = Math.max(0.01, arenaRadius - Math.max(0, closingTime - s.time) * 0.3);
   const alive = s.p.map((a) => a.h > 0);
+  hunt(s);
 
   const acts = s.p.map((a, i) => {
     if (a.h <= 0) {
@@ -812,6 +889,7 @@ export const step = (s: Game, inputs: Input[], dt = 1 / 60) => {
   }
 
   for (const [i, fighter] of s.p.entries()) {
+    fighter.bot = byBot(inputs[i]);
     turn(fighter, inputs[i]?.aim);
   }
 

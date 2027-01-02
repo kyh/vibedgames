@@ -34,7 +34,7 @@ void main(){
 const fragmentShader = `varying vec2 spot;
 uniform vec2 from,aim,way;
 uniform vec3 tint,stop;
-uniform float ground,range,cut,radius,arc,denied,shown,clock;
+uniform float warm,ground,range,cut,radius,arc,denied,shown,clock;
 uniform int form;
 float pixel;
 float hash(vec2 p){p=fract(p*vec2(.3183,.3678)+.1);p*=17.;return fract(p.x*p.y*(p.x+p.y));}
@@ -114,11 +114,17 @@ void main(){
   vec3 dark=mix(tint*.09,vec3(.055,.03,.045),.6);
   vec3 bright=mix(hue*1.25+.06,hue,bad);
   vec4 paint=vec4(0.);
-  over(paint,mix(hue*.5,hue,rough),body*(.15+.15*rough+.36*pool*pool)*mix(1.,1.3,bad)*(1.-.5*spent));
-  over(paint,hue*1.3+.12,body*stroke*fade*.62*(.4+.6*rough)*(1.-bad));
-  over(paint,dark,body*hatch*bad*.62);
+  /* Warm pigment on sandstone is stone on stone: it gets a bed of ink, and light in the strokes. */
+  float heat=max(warm,bad);
+  over(paint,dark,body*heat*(.5+.15*pool));
+  over(paint,mix(hue*.5,hue,rough),body*(.15+.15*rough+.36*pool*pool+.16*heat*rough)*mix(1.,1.3,bad)*(1.-.5*spent));
+  over(paint,mix(hue*1.3+.12,vec3(1.25,1.,.62),warm*.6),body*stroke*fade*.62*(.4+.6*rough)*(1.-bad));
+  over(paint,hue*1.15+.05,body*hatch*bad*.85);
   over(paint,dark,ink*.95);
-  over(paint,bright,max(rim,line(d+.1,max(.1,pixel*1.1))*gap*denied));
+  float wet=.35+1.1*noise(vec2(t*.8,4.));
+  over(paint,bright,line(d+.11,max(.13*wet,pixel*1.3))*gap*heat);
+  over(paint,mix(bright,vec3(1.3,1.05,.8),.75),line(d+.11,max(.035*wet,pixel*.5))*gap*heat*start*smoothstep(.5,.9,wet));
+  over(paint,bright,(1.-heat*.6)*max(rim,line(d+.1,max(.1,pixel*1.1))*gap*denied));
   if(form<2){
     /* How far the spell reaches: a quiet dotted line until the aim is past it. */
     float dots=mix(step(.5,fract(turn*.159155*84.)),1.,denied);
@@ -147,6 +153,7 @@ void main(){
 export const reticle = (scene: T.Scene, ground: T.IUniform<number>) => {
   const uniforms = {
     ground,
+    warm: { value: 0 },
     form: { value: 0 },
     from: { value: new T.Vector2() },
     aim: { value: new T.Vector2() },
@@ -210,6 +217,7 @@ export const reticle = (scene: T.Scene, ground: T.IUniform<number>) => {
     uniforms.arc.value = spell.arc;
     uniforms.denied.value = Number(!allowed);
     pigment(uniforms.tint.value, spell.color, allowed);
+    uniforms.warm.value = Number(uniforms.tint.value.b < 0.3);
 
     mesh.scale.setScalar(2 * (Math.max(spell.range, distance) + spell.radius + 2));
   };

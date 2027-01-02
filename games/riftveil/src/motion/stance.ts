@@ -10,6 +10,35 @@ const { clamp, degToRad } = T.MathUtils;
 /** A stance as numbers: see `slot` in track.ts. */
 export const newStance = () => new Float64Array(size);
 
+const flipped = [
+  slot.hips,
+  ...[slot.pelvis, slot.spine, slot.look].flatMap((at) => [at + 1, at + 2]),
+  ...[slot.LeftFoot, slot.RightFoot].flatMap((at) => [at, at + 2]),
+  slot.spin,
+];
+
+const pairs: [number, number][] = [
+  [slot.Left, slot.Right],
+  [slot.LeftFoot, slot.RightFoot],
+];
+
+const swapped = pairs.flatMap(([a, b]) =>
+  Array.from({ length: b - a }, (_, i) => ({ one: a + i, other: b + i })),
+);
+
+/** Turns a stance into the same one with left and right changed over. */
+export const mirror = (s: Float64Array) => {
+  for (const at of flipped) {
+    s[at] = -(s[at] ?? 0);
+  }
+
+  for (const { one, other } of swapped) {
+    const held = s[one] ?? 0;
+    s[one] = s[other] ?? 0;
+    s[other] = held;
+  }
+};
+
 const back = [
   ["Spine", 0.28],
   ["Spine1", 0.36],

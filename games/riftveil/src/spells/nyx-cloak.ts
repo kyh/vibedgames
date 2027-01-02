@@ -8,10 +8,10 @@ import { bone, clamp01, dusk, smooth } from "./nyx-ink.ts";
 
 const CLOTH_VERTEX = `
 uniform sampler2D noise;
-uniform float now,seed,wide,melt;
+uniform float now,seed,wide,melt,front,worn;
 uniform vec3 drift,crown;
 varying vec3 vAt,vEye;
-varying float vDown;
+varying float vDown,vGap;
 void main(){
   float down=1.-position.y,turn=position.x*6.28318;
   vec2 round_=vec2(cos(turn),sin(turn));
@@ -20,7 +20,13 @@ void main(){
   float r=.02+.19*ramp(0.,.1,down)+.15*ramp(.15,.28,down)+wide*.2*raise(down,2.);
   r+=(sin(turn*5.+seed*9.+lump*5.)*.06+sin(turn*11.-seed*5.)*.025)*down*(1.+wide);
   float curl=texture2D(noise,round_*.6+vec2(now*.3+seed,down*.8-now*.7)).r-.5;
-  r+=(lump*(.1+.55*down)+curl*.34*ramp(0.,.3,down))*wide;
+  // Worn, it hangs from the shoulders, falls in at the waist and is open in front.
+  float ahead=cos(turn-front);
+  float hung=.17*ramp(0.,.06,down)-.05*ramp(.09,.15,down)+.2*ramp(.15,.22,down)-.12*ramp(.28,.5,down)+.24*wide*raise(ramp(.5,1.,down),1.5)*(.75-.35*ahead);
+  r=mix(r,hung+sin(turn*7.+seed*9.+lump*6.)*.06*down,worn);
+  float loose=1.-.55*worn;
+  vGap=worn*ramp(.1,.75,ahead)*ramp(.2,.42,down);
+  r+=(lump*(.1+.55*down)+curl*.34*ramp(0.,.3,down))*wide*loose;
   float tall=mix(crown.y+.24,.05,melt);
   float y=(1.-down)*tall+mix(.12,.0,melt);
   // What melts runs down and out.
@@ -38,9 +44,9 @@ void main(){
 const CLOTH_FRAGMENT = `
 uniform sampler2D noise;
 uniform vec3 pale,murk,sunlight,sun;
-uniform float now,seed,power,gone,thin;
+uniform float now,seed,power,gone,thin,worn;
 varying vec3 vAt,vEye;
-varying float vDown;
+varying float vDown,vGap;
 void main(){
   float a=vAt.x;
   float smoke=wrapped(noise,vec2(a*2.+seed,vDown*.55-now*.55)).g;
@@ -49,7 +55,8 @@ void main(){
   float rag=wrapped(noise,vec2(a*4.+seed*3.,vDown*.12-now*.12)).g;
   float mass=smoke*.4+wisp*.35+rag*.4;
   // Torn open from the hem upwards, and everywhere as it goes.
-  float left_=mass+.1-thin-ramp(.22,1.,vDown)*.5-gone*1.1;
+  float left_=mass+.1-thin-ramp(.22,1.,vDown)*.5-gone*1.1-vGap*.9;
+  left_-=worn*(.6-rag)*2.4*ramp(.34,.8,vDown);
   float body=ramp(0.,.16,left_);
   if(body<.01)discard;
   vec3 facing=normalize(cross(dFdx(vEye),dFdy(vEye)));
@@ -89,6 +96,7 @@ const makeCloak = (stage: Stage) => {
   const own = {
     crown: { value: new T.Vector3(0, 1.74, 0) },
     drift: { value: new T.Vector3() },
+    front: { value: 0 },
     gone: { value: 0 },
     melt: { value: 0 },
     murk: { value: new T.Color(dusk) },
@@ -97,11 +105,12 @@ const makeCloak = (stage: Stage) => {
     thin: { value: 0.1 },
     seed: { value: 0 },
     wide: { value: 1 },
+    worn: { value: 0 },
   };
 
   const uniforms = { ...stage.uniforms, ...own };
   const object = new T.Group();
-  const shell = new T.PlaneGeometry(1, 1, 40, 16);
+  const shell = new T.PlaneGeometry(1, 1, 40, 30);
   shell.translate(0.5, 0.5, 0);
 
   const cloth = new T.Mesh(
@@ -153,6 +162,8 @@ const head = new T.Vector3();
 const makeShroud = (stage: Stage) => {
   const { object, own } = makeCloak(stage);
   const last = new T.Vector3();
+  const facing = new T.Vector3();
+  const wind = new T.Vector3();
   let body: Body | undefined;
   let age = 0;
   let whole = 0;
@@ -167,6 +178,7 @@ const makeShroud = (stage: Stage) => {
       own.seed.value = Math.random();
       own.drift.value.setScalar(0);
       own.melt.value = 0;
+      own.worn.value = 1;
     },
     update: (dt: number) => {
       age += dt;
@@ -185,6 +197,11 @@ const makeShroud = (stage: Stage) => {
       if (dt > 0) {
         const fast = Math.min(7, last.length() / dt);
         last.setLength(fast * 0.13 + 1e-5);
+        body.forward(facing);
+        own.front.value = Math.atan2(facing.z, facing.x);
+        const idle = 1 - Math.min(1, fast / 3);
+        wind.set(-facing.z, 0, facing.x).addScaledVector(facing, -0.25);
+        last.addScaledVector(wind, idle * (0.36 + 0.14 * Math.sin(age * 5)));
         own.drift.value.lerp(last, 1 - Math.exp(-dt * 9));
       }
 

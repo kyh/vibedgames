@@ -204,7 +204,7 @@ export const brokenBlock = (cells: number) => {
     .setAttribute("edge", new T.Float32BufferAttribute(edge, 3));
 };
 
-/** A needle along z from -1 to 1, its head sharper than its tail. */
+/** A spear along z from -1 to 1, its head sharper than its tail, with four barbs swept back around it. */
 export const needleForm = () => {
   const random = dice(97);
 
@@ -253,6 +253,24 @@ export const needleForm = () => {
           edge.push(0.3, 0, 0, 0, 0, 0, 0, 0, 0);
         }
       }
+    }
+  }
+
+  const shaft = position.length;
+  const point = new T.Vector3();
+
+  for (const [i, grand] of [1, 0.72, 0.9, 0.62].entries()) {
+    const turn = (i / 4) * Math.PI * 2 + 0.3;
+
+    for (let k = 0; k < shaft; k += 3) {
+      point.fromArray(position, k);
+      const back = (0.9 - point.z) * 0.95 * grand;
+      position.push(
+        Math.cos(turn) * back + point.x * 0.36,
+        Math.sin(turn) * back + point.y * 0.36,
+        point.z * 0.5 * grand - 0.3,
+      );
+      edge.push(...edge.slice(k, k + 3));
     }
   }
 

@@ -34,6 +34,19 @@ export const createStates = (stage: Stage, body: Body) => {
   let spark = 0;
   let bound = false;
 
+  const edge = () => {
+    body.foot(foot);
+
+    for (let i = 0; i < 6; i += 1) {
+      skin.point(spot);
+      const high = spot.y - foot.y;
+
+      if (high < 0.55 || (high > 1 && high < 1.35)) {
+        return;
+      }
+    }
+  };
+
   const freeze = (root: number) => {
     body.foot(foot);
 
@@ -101,15 +114,16 @@ export const createStates = (stage: Stage, body: Body) => {
 
       while (fire > 1) {
         fire -= 1;
-        skin.point(spot);
+        edge();
 
         flames(stage, {
           at: spot,
           count: 1,
           life: [0.3, 0.55],
-          size: [0.13, 0.27],
+          rise: 0.5,
+          size: [0.09, 0.19],
           speed: 0.15,
-          tall: 1.6,
+          tall: 1.9,
         });
 
         if (Math.random() < 0.5) {
@@ -138,7 +152,7 @@ export const createStates = (stage: Stage, body: Body) => {
 
       while (cold > 1) {
         cold -= 1;
-        skin.point(spot);
+        edge();
 
         if (Math.random() < 0.45) {
           shards(stage, {

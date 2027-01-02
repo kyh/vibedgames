@@ -43,7 +43,7 @@ export const castPrompt = () => {
 const keyboard = [
   [cap("W") + cap("A") + cap("S") + cap("D"), "Move"],
   ["Mouse", "Aim. Look up to aim further"],
-  [cap("Left click"), "Attack"],
+  [cap("Left click") + cap("F"), "Attack"],
   [cap("Space"), "Jump, and again in the air"],
   [cap("Shift"), "Dodge. Also breaks you free after a blow"],
   [

@@ -43,7 +43,7 @@ export const faceted = (
   }
 };
 
-export const tube = (
+const tube = (
   m: Mason,
   from: T.Vector3,
   to: T.Vector3,

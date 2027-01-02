@@ -1,6 +1,7 @@
 import * as T from "three";
-import { crack, dust, dustRing, flare, rubble, slab, sparks } from "../fx/index.ts";
+import { crack, dust, dustRing, flare, rubble, sparks } from "../fx/index.ts";
 import type { Body, SpellFx, Stage } from "../fx/types.ts";
+import { settle } from "./varr-lava.ts";
 import { stone } from "./varr-stone.ts";
 import type { Stone } from "./varr-stone.ts";
 
@@ -30,6 +31,7 @@ interface Piece {
   roll: number;
   far: number;
   flight: number;
+  stands: boolean;
   landed: boolean;
 }
 
@@ -53,6 +55,7 @@ const makeArmor = (stage: Stage) => {
       flight: 1,
       landed: false,
       roll: 0,
+      stands: k === 1,
       stone: undefined,
     })),
   );
@@ -96,14 +99,18 @@ const makeArmor = (stage: Stage) => {
     const gone = clamp(t / piece.flight, 0, 1);
     const angle = piece.angle + spin;
     const out = lerp(piece.out + 0.1, piece.far, gone);
-    const rest = piece.size * 0.8;
+    const rest = piece.stands ? piece.size * 0.8 : 0.1;
     const arc = piece.y * (1 - gone) + rest * gone + Math.sin(gone * Math.PI) * 0.5;
     const sink = clamp((t - stands - piece.delay) / sinks, 0, 1);
     at.set(Math.sin(angle) * out, arc - sink * sink * piece.size * 2.4, Math.cos(angle) * out).add(
       hub,
     );
     turn.setFromAxisAngle(up, angle);
-    tip.setFromAxisAngle(side, lerp(-piece.lean, 0.5 + piece.roll, gone) + (1 - gone) * gone * 5);
+    tip.setFromAxisAngle(
+      side,
+      lerp(-piece.lean, (piece.stands ? 0.5 : 1.4) + piece.roll * 0.5, gone) +
+        (1 - gone) * gone * 5,
+    );
     turn.multiply(tip).multiply(tip.setFromAxisAngle(face, piece.roll * 2));
     scale.set(piece.size * 1.55, piece.size * 1.95, piece.size * 1.5);
     piece.stone?.place(at, turn, scale, 1.2 * Math.exp(-t * 1.1), 0.5);
@@ -141,7 +148,7 @@ const makeArmor = (stage: Stage) => {
       burst = age;
 
       for (const piece of pieces) {
-        piece.far = radius * between(0.66, 0.93);
+        piece.far = radius * (piece.stands ? between(0.8, 0.93) : between(0.55, 0.9));
         piece.flight = between(0.15, 0.24) + piece.y * 0.05;
       }
     },
@@ -262,20 +269,24 @@ export const shell: SpellFx = {
       const far = radius * between(0.28, 0.6);
       const width = between(0.3, 0.62);
 
-      slab(stage, {
-        delay: (far / radius) * 0.12,
-        ember,
-        heat: 1,
-        hold: between(1.6, 2.4),
-        lean: angle + between(-0.3, 0.3),
-        lift: width * between(0.15, 0.4),
-        sinks: between(0.45, 0.7),
-        thick: width * between(0.35, 0.6),
-        tilt: between(0.3, 0.75),
-        width,
-        x: center.x + Math.cos(angle) * far,
-        z: center.z + Math.sin(angle) * far,
-      });
+      settle(
+        stage,
+        {
+          delay: (far / radius) * 0.12,
+          ember,
+          heat: 1,
+          hold: between(1.6, 2.4),
+          lean: angle + between(-0.3, 0.3),
+          lift: width * between(0.15, 0.4),
+          sinks: between(0.45, 0.7),
+          thick: width * between(0.35, 0.6),
+          tilt: between(0.3, 0.75),
+          width,
+          x: center.x + Math.cos(angle) * far,
+          z: center.z + Math.sin(angle) * far,
+        },
+        false,
+      );
     }
 
     for (let i = 0; i < 8; i += 1) {

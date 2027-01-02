@@ -6,10 +6,15 @@ import type { Pose, Side } from "./skeleton.ts";
 
 const { clamp, damp, smoothstep } = T.MathUtils;
 
-/** How the feet behave. Standing ones step over when left behind; running ones just let go. */
-export type Footing = "stand" | "run" | "free";
+/**
+ * How the feet behave. Standing ones step over when left behind; running ones just let go. In a
+ * skid they scrape along, braced on the line of the push, and trail by no more than the leash.
+ */
+export type Footing = "stand" | "run" | "free" | "skid";
 
 const stepTime = 0.17;
+
+const leash = 0.3;
 
 interface Foot {
   side: Side;
@@ -27,6 +32,7 @@ interface Foot {
   late: number;
   stood: boolean;
   fresh: boolean;
+  stray: number;
 }
 
 const newFoot: (side: Side) => Foot = (side) => ({
@@ -45,6 +51,7 @@ const newFoot: (side: Side) => Foot = (side) => ({
   late: 0,
   stood: false,
   fresh: true,
+  stray: 0,
 });
 
 /** Where the body is, and how far its hips gave way for a stance below the floor they came from. */
@@ -54,6 +61,9 @@ export interface Ground {
   yaw: number;
   height: number;
   sunk: number;
+  /** Which way a blow pushes the fighter, as a unit vector. */
+  slideX: number;
+  slideZ: number;
 }
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -91,6 +101,7 @@ const step = (foot: Foot, mode: Footing, dt: number) => {
 export const footing = (frame: Frame, body: Figure, limb: Limbs) => {
   const feet = { Left: newFoot("Left"), Right: newFoot("Right") };
   const ball = new T.Vector3();
+  const brace = new T.Vector3();
   const ankle = { Left: new T.Vector3(), Right: new T.Vector3() };
   const turned = { Left: new T.Quaternion(), Right: new T.Quaternion() };
   const toes = { Left: new T.Quaternion(), Right: new T.Quaternion() };
@@ -100,6 +111,7 @@ export const footing = (frame: Frame, body: Figure, limb: Limbs) => {
   const none = new T.Quaternion();
   const vertical = new T.Vector3(0, 1, 0);
   let sunk = 0;
+  let last: Footing = "stand";
 
   const heading = (q: T.Quaternion) => {
     point.set(1, 0, 0).applyQuaternion(q);
@@ -128,6 +140,32 @@ export const footing = (frame: Frame, body: Figure, limb: Limbs) => {
     return (far > 0.07 || Math.abs(turn) > 0.5) && (!busy || far > 0.3);
   };
 
+  const scrape = (foot: Foot, at: Ground, yaw: number, dt: number) => {
+    if (!foot.held) {
+      foot.held = true;
+      foot.spot.copy(ball).add(foot.off).setY(0);
+      foot.yaw = yaw + foot.turn;
+    }
+
+    const ahead = at.slideX * Math.sin(at.yaw) + at.slideZ * Math.cos(at.yaw);
+    const left = at.slideX * Math.cos(at.yaw) - at.slideZ * Math.sin(at.yaw);
+    const own = foot.side === "Left" ? 1 : -1;
+    const fore = own * (Math.abs(left) > 0.5 ? Math.sign(left) : Math.sign(ahead)) * 0.3;
+    const out = own * 0.12 * Math.abs(ahead);
+    const x = at.x + (at.slideX * fore + Math.cos(at.yaw) * out) * frame.leg;
+    const z = at.z + (at.slideZ * fore - Math.sin(at.yaw) * out) * frame.leg;
+    brace.set(x, 0, z);
+    foot.off.subVectors(foot.spot, brace);
+    const far = foot.off.length();
+    const allowed = last === "skid" ? foot.stray * Math.exp(-14 * dt) : far;
+    foot.stray = Math.min(far * Math.exp(-12 * dt), Math.max(leash, allowed));
+    foot.off.setLength(foot.stray);
+    foot.spot.copy(brace).add(foot.off);
+    foot.off.subVectors(foot.spot, ball);
+    foot.yaw = yaw + wrap(foot.yaw - yaw) * Math.exp(-12 * dt);
+    foot.turn = wrap(foot.yaw - yaw);
+  };
+
   const pin = (foot: Foot, mode: Footing, bears: boolean, yaw: number, dt: number) => {
     let arc = 0;
 
@@ -135,9 +173,17 @@ export const footing = (frame: Frame, body: Figure, limb: Limbs) => {
       foot.off.subVectors(foot.spot, ball);
       foot.turn = wrap(foot.yaw - yaw);
 
+      if (foot.off.length() > leash + 0.06) {
+        foot.off.setLength(leash + 0.06);
+      }
+
       if (!bears || isLost(foot, mode)) {
         release(foot);
       }
+    }
+
+    if (!foot.held && mode === "stand" && last !== "stand") {
+      release(foot);
     }
 
     if (!foot.held) {
@@ -214,7 +260,14 @@ export const footing = (frame: Frame, body: Figure, limb: Limbs) => {
         toes[side].copy(body.turned[`${side}ToeBase`]);
         ball.set(at.x + joint.x * cos + joint.z * sin, 0, at.z - joint.x * sin + joint.z * cos);
         const yaw = at.yaw + heading(turned[side]);
-        const arc = pin(foot, mode, planted[side] && mode !== "free", yaw, dt);
+        let arc = 0;
+
+        if (mode === "skid") {
+          scrape(foot, at, yaw, dt);
+        } else {
+          arc = pin(foot, mode, planted[side] && mode !== "free", yaw, dt);
+        }
+
         swing.setFromAxisAngle(vertical, foot.turn);
         turned[side].premultiply(swing);
         toes[side].premultiply(swing);
@@ -229,7 +282,13 @@ export const footing = (frame: Frame, body: Figure, limb: Limbs) => {
         }
       }
 
-      sunk = damp(sunk, mode === "run" ? Math.min(sink, 0.06) : sink, 26, dt);
+      last = mode;
+      sunk = damp(
+        sunk,
+        mode === "run" ? Math.min(sink, 0.06) : sink,
+        mode === "skid" ? 17 : 26,
+        dt,
+      );
 
       if (sunk > 1e-4) {
         pose.hips.y -= sunk / frame.leg;
