@@ -15,9 +15,6 @@
       ],
       "ignoreBinaries": ["uv"]
     },
-    "apps/openai-plugin": {
-      "entry": ["scripts/zip.ts"]
-    },
     "apps/zero": {
       "ignoreBinaries": ["vg"]
     },

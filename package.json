@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "turbo run build",
+    "build:openai-plugin": "node apps/openai-plugin/scripts/zip.ts",
     "clean": "rm -rf .turbo node_modules",
     "clean:workspaces": "turbo run clean",
     "db:push": "pnpm -F db push",

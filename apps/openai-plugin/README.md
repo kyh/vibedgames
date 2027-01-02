@@ -5,7 +5,7 @@ Connect the Vibedgames plugin in ChatGPT or Codex to design games, generate asse
 The skills in [`skills/`](../../skills) reach agents three ways: the Vibedgames MCP
 server (`https://www.vibedgames.com/mcp`, which requests OAuth when a tool needs account access)
 serves them over MCP's skills extension, `vg init --skills` installs them into a project
-from `/.well-known/agent-skills`, and `node apps/openai-plugin/scripts/zip.ts` packs them with the
+from `/.well-known/agent-skills`, and `pnpm build:openai-plugin` packs them with the
 OpenAI (ChatGPT and Codex) manifest in this folder (`plugin.json`, `mcp.json`,
 `assets/`) into the zip that directory takes. Prefer connected tools for hosted jobs. Use the [CLI](../cli) for local operations such as project scaffolding, interactive browser controls and distribution.
 

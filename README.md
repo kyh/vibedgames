@@ -117,7 +117,7 @@ apps/
   party/         PartyServer: real-time multiplayer backend
   media/         Worker + Containers running hosted asset, playtest and check jobs
   zero/          Vibedgames Zero: a studio of agents that builds a game from one line (npm: @vibedgames/zero)
-  openai-plugin/ ChatGPT/Codex plugin manifest (node apps/openai-plugin/scripts/zip.ts packs it with skills/)
+  openai-plugin/ ChatGPT/Codex plugin manifest (pnpm build:openai-plugin packs it with skills/)
 games/           Example games
 packages/
   contract/      oRPC contract shared by the web app, CLI and MCP
