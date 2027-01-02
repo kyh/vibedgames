@@ -176,6 +176,8 @@ vg games delete <slug> --yes
   confirmation an agent has to pass explicitly (`--yes`).
 - **No prompts without a TTY.** Anything destructive refuses with exit 2 and
   names the flag to pass instead of waiting for input.
+- **One spelling for flags.** Flags take dashes and a tool's fields take underscores, as their names do:
+  `vg blender rig --model-url` is `blender_rig` with `model_url`. `vg generate run` takes a model's own inputs the same way.
 - **One name everywhere.** Each command that reaches the server calls the same API
   procedure as its MCP tool: `vg games list`, `games_list` and `games.list`. Blender
   and asset jobs are under `asset`: `vg blender session` is `asset.blenderSession`. The full API is at [`/openapi.json`](https://www.vibedgames.com/openapi.json).
