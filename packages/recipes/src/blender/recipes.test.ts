@@ -1206,6 +1206,91 @@ assert old.sum() > 300 and kept > 0.75, ("the eyes or the hair are gone or moved
     );
   });
 
+  test("a side picture marks the ears of a face, and not its cheeks", async () => {
+    await execute(
+      "cheeks",
+      `
+from parts import *
+clear()
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), paint("skin", "#c89070"))
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), paint("coat", "#4060a0"))
+bpy.ops.export_scene.gltf(filepath=${py("cheeks-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 512, triangles: 300 },
+      files: { model_url: at("cheeks-parts.glb") },
+      out: at("cheeks-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, view: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 768, transparent: false, view },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const [front, left] = await Promise.all([
+      seen(model.path, "front", "cheeks-front"),
+      seen(model.path, "left", "cheeks-left"),
+    ]);
+
+    const head = `
+import bpy
+import numpy as np
+def head_of(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    rows, cols = np.nonzero(px[..., 0] > px[..., 2] + .1)
+    low, tall, near, deep = rows.min(), np.ptp(rows), cols.min(), np.ptp(cols)
+    spots = [(slice(low + int(tall * .4), low + int(tall * .6)),
+              slice(near + int(deep * a), near + int(deep * (a + .12)))) for a in (.2, .7)]
+    return image, px, spots
+`;
+
+    await execute(
+      "cheeks-marked",
+      `${head}
+image, px, spots = head_of(${JSON.stringify(left)})
+for spot in spots:
+    px[spot][..., :3] *= .86
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, left_url: left, model_url: model.path },
+      out: at("cheeks-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    await execute(
+      "cheeks-compared",
+      `${head}
+_, px, spots = head_of(${JSON.stringify(await seen(glb.path, "left", "cheeks-after"))})
+light = px[..., :3].mean(-1)
+skin = np.median(light[spots[0][0].start - 20 : spots[0][0].start - 10, spots[0][1].start : spots[1][1].stop])
+cheek, ear = (float(skin - np.median(light[spot])) for spot in spots)
+assert ear > .05 and cheek < .5 * ear, ("marks on the cheek and the ear", cheek, ear)
+`,
+    );
+  });
+
   test("a part that a picture was drawn without keeps its own colour", async () => {
     await execute(
       "tailed",

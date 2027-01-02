@@ -764,6 +764,16 @@ for p in range(len(parts)):
             marked = in_front[spots] & (p not in checked)
             fade = np.where(marked, MARK / np.maximum(mark, MARK), 1)
             detail *= np.where(fade < 1, fade**3, 1)[:, None]
+        # On skin even the faint marks of a second face show double, and so does what the front
+        # draws at the edge of its own. There, the pictures give little more than their tone. The
+        # ears, halfway back, are for the side pictures.
+        skinned = spots[on_face[spots]]
+        if len(skinned):
+            ahead = (-normal[skinned, 1] - 0.25) / 0.3
+            if not front:
+                near, far = np.ptp(place[on_face, 1]) * np.array([0.45, 0.55])
+                ahead = (place[skinned, 1] - place[on_face, 1].min() - near) / (far - near)
+            detail[on_face[spots]] *= 0.25 + 0.75 * np.clip(ahead, 0, 1)[:, None]
         done[spots] += detail * keep[:, None]
         weight[spots] += keep
     sure = np.clip(weight[mine] / 0.02, 0, 1)[:, None]
