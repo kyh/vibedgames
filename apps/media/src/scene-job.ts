@@ -105,6 +105,12 @@ export class SceneJob extends DurableObject<Env> {
         status: "done",
       });
       await session.settle(answer.billing).catch(() => null);
+
+      if (body.recipe === "blender-export" && body.params.objects === undefined) {
+        await this.env.SCENES.getByName(body.userId)
+          .exported(sessionId, z.number().parse(answer.result.revision))
+          .catch(() => null);
+      }
     } catch (error) {
       if (billed !== null) {
         await session.unbill(billed).catch(() => null);
