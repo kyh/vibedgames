@@ -415,9 +415,6 @@ importers:
       phaser:
         specifier: ^4.3.0
         version: 4.3.0
-      playwright-core:
-        specifier: ^1.66.1
-        version: 1.66.1
       pngjs:
         specifier: ^7.0.0
         version: 7.0.0

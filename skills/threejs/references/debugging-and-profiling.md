@@ -2,12 +2,13 @@
 
 A scene that builds but renders black, or runs at 12fps on a phone, is the most common Three.js failure. This is the triage order and the fixes.
 
-**Verify objectively, not by eyeballing.** Use `vg playtest canvas` to confirm a running build actually draws non-blank pixels — it loads the page in headless Chromium, screenshots the canvas, and reports pixel variance. A green check beats "looks fine to me," and it catches black-screen regressions in CI / before `vg deploy`.
+**Verify objectively, not by eyeballing.** While you work, take a picture of the running build and read its errors; before `vg deploy`, run `vg playtest run`, which fails at once when the screen stays blank or the page throws.
 
 ```bash
-# runs locally with playwright in the project, otherwise on Vibedgames' servers against dist/ (`--where cloud` forces it)
-vg playtest canvas http://localhost:5173 --out /tmp/frame.png
-# exit 0 = rendered; 1 = blank/solid or uncaught page error; 2 = error
+vg playtest open http://localhost:5173
+vg playtest screenshot canvas /tmp/frame.png   # look at it: is anything drawn?
+vg playtest errors                             # must be empty
+vg playtest run --url 'http://localhost:5173/?test=1' --out /tmp/start.png   # exit 1 = blank, threw, or doesn't play
 ```
 
 ---
@@ -48,7 +49,7 @@ console.log(renderer.info.memory); // { geometries, textures }
 
 ### Render budget starting points
 
-Measure the **worst active-play view**, not the menu. These are starting contracts, not hard limits — overrun deliberately, but know you did. `vg playtest canvas` compares these numbers automatically when the page exposes diagnostics (see below).
+Measure the **worst active-play view**, not the menu. These are starting contracts, not hard limits — overrun deliberately, but know you did. Publish `renderer.info` in the game's diagnostics (see below) and compare them with `vg playtest eval "window.__GAME_DIAGNOSTICS__.renderer" --json`.
 
 | Metric (worst active-play view)       | Desktop | Mobile |
 | ------------------------------------- | ------- | ------ |
@@ -167,7 +168,7 @@ vg playtest screenshot /tmp/first.png
 
 Capture the first stable frame, then capture again after moving the camera and interacting: several rows below only fail at a grazing angle or after a transition. With no browser available, check the causes from source and label each finding **inferred, not observed** — reading code and guessing is how you "fix" a defect that was never there.
 
-**Know which GPU drew the frame.** SwiftShader — Playwright's bundled headless shell, any headless run without a GPU — draws lit materials correctly, so its stills are valid evidence of the picture; its frame times are not (often 3–20 fps). Lit materials black while unlit/additive draw is a NaN environment map (row 8 above), not SwiftShader. For timing, launch `channel: "chrome"`, or headed with `--enable-gpu --use-angle=metal --ignore-gpu-blocklist`; `vg playtest canvas` prints the renderer in its `gpu` block and flags `SOFTWARE`. Under Vite HMR a hot-reloaded module spawns a second scene instance in the page and debug hooks point at the stale one — reload before probing.
+**Know which GPU drew the frame.** SwiftShader — Playwright's bundled headless shell, any headless run without a GPU — draws lit materials correctly, so its stills are valid evidence of the picture; its frame times are not (often 3–20 fps). Lit materials black while unlit/additive draw is a NaN environment map (row 8 above), not SwiftShader. For timing, launch `channel: "chrome"`, or headed with `--enable-gpu --use-angle=metal --ignore-gpu-blocklist`; `vg playtest run --json` names the renderer in its `gpu` field and says if it is `softwareRendered`. Under Vite HMR a hot-reloaded module spawns a second scene instance in the page and debug hooks point at the stale one — reload before probing.
 
 A row fails only when the evidence shows the failure condition.
 
@@ -243,7 +244,7 @@ console.log({
 
 | Problem                                            | First thing to check                                                                                                          |
 | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Black screen                                       | scene.add → light → camera position (`vg playtest canvas` to confirm objectively)                                             |
+| Black screen                                       | scene.add → light → camera position (`vg playtest screenshot canvas` to see it)                                               |
 | Low FPS                                            | `renderer.info.render.calls`, then DPR cap                                                                                    |
 | FPS drops over time                                | allocation in the loop, then undisposed resources                                                                             |
 | Bad on mobile only                                 | DPR cap, then resize handling                                                                                                 |

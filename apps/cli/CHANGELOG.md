@@ -6,7 +6,9 @@
 - **Breaking:** `vg deploy --source` is gone. Every deploy commits the project's source to the game's Git history. A new game is remixable (anyone can read and fork its source); `--no-remixable` keeps it to you, `--remixable` shares it again
 - `vg games source <slug> [--out dir]` lists or downloads a game's source; `vg games update <slug> [--name] [--remixable|--no-remixable]` renames a game or shares its source
 - `vg games list` shows which games are remixable and which are forks
-- `vg playtest scripted` no longer fails a working game on a slow machine, such as Vibedgames' servers: it holds each step until the page has drawn enough frames, and compares the game's frames with the page's
+- **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays
+- `vg playtest run --out shot.png` saves a picture of the game as play starts
+- `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's
 
 ## 0.18.0 — 2027-01-02
 

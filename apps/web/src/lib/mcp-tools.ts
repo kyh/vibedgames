@@ -127,7 +127,7 @@ const generateTools = {
   generate_upload: asTool(appRouter.generate.upload, {
     annotations: external,
     description:
-      "Upload a game asset, model input or built game archive. PUT the bytes to `uploadUrl` within 15 minutes with the returned `headers`. Pass `fileUrl` to the next tool, for example as `archive_url` for playtest_run, playtest_canvas or playtest_scripted. Publishing uses deploy's own upload slot.",
+      "Upload a game asset, model input or built game archive. PUT the bytes to `uploadUrl` within 15 minutes with the returned `headers`. Pass `fileUrl` to the next tool, for example as `archive_url` for playtest_run. Publishing uses deploy's own upload slot.",
     name: "generate_upload",
     title: "Upload a game file",
   }),
@@ -521,20 +521,10 @@ export const tools = {
     ),
   ...recipeTools,
   ...hostedTools,
-  playtest_canvas: asTool(appRouter.playtest.canvas, {
-    annotations: external,
-    name: "playtest_canvas",
-    title: "Check that a built game draws",
-  }),
   playtest_run: asTool(appRouter.playtest.run, {
     annotations: external,
     name: "playtest_run",
     title: "Let a model playtest a built game",
-  }),
-  playtest_scripted: asTool(appRouter.playtest.scripted, {
-    annotations: external,
-    name: "playtest_scripted",
-    title: "Play a built game with scripted input",
   }),
   games_browse: asTool(appRouter.games.browse, {
     _meta: {

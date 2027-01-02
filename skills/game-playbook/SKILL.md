@@ -57,7 +57,7 @@ how they fit together and how to make the result _fun_.
    (the boss, the landing, the last wave), so you can reproduce a report,
    inspect state beside a screenshot, change code and rerun the same check
    without the person replaying it for you. Contract: `playtest` →
-   `references/scripted-playtest.md`.
+   `references/diagnostics-contract.md`.
 
    **For a 3D game, plan the big picture first.** Read
    [`references/aaa-techniques.md`](references/aaa-techniques.md): what the

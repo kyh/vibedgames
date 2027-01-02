@@ -262,6 +262,7 @@ const published = (records: JsonValue[], extra: Record<string, JsonValue> = {}) 
   completedAtTick: null,
   done: true,
   error: null,
+  pageFrames: 120,
   records,
   usage: {},
   wallMs: 2000,
@@ -356,6 +357,22 @@ test("verdict passes a live, responsive run and only warns about progress by def
   assert.equal(unscored.decisions.progress, null);
   const short = report(opts, runResult({ lastWindow: window({ frame: 60 }), wallMs: 1500 }));
   assert.deepEqual(verdict(short, opts).failures, []);
+});
+
+test("verdict holds the game to the frames the page drew, so a slow machine is not a stall", () => {
+  const opts = options();
+  const slow = { lastWindow: window({ frame: 42 }), wallMs: 13_000 };
+  assert.deepEqual(
+    verdict(report(opts, runResult({ ...slow, pageFrames: 24 })), opts).failures,
+    [],
+  );
+
+  const frozen = verdict(report(opts, runResult({ ...slow, pageFrames: 780 })), opts).failures;
+  assert.equal(frozen.length, 1);
+  assert.match(frozen[0] ?? "", /game loop stalled .* while the page drew 780/u);
+
+  const dead = { lastWindow: window({ frame: 20 }), pageFrames: 0, wallMs: 13_000 };
+  assert.match(verdict(report(opts, runResult(dead)), opts).failures[0] ?? "", /stalled/u);
 });
 
 test("verdict fails a stalled loop, dead input, a wedged player and page errors", () => {

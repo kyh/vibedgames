@@ -9,7 +9,7 @@ timed out all count as crashes.
 - **Soak, don't smoke.** Run many complete sessions with real input, long
   enough to reach late-game states (boss, wave 20, the tenth level switch),
   and count crashes per hundred sessions. A bot that plays
-  (`vg playtest run`, or a scripted input loop from `playtest`) is the cheap
+  (`vg playtest run`, or held keys in a loop, by hand) is the cheap
   way to get there.
 - **Crash reports survive the reload.** On `error` and `unhandledrejection`,
   write a record to `localStorage` before the page dies: message, stack, build
@@ -45,13 +45,13 @@ Each crash class gets a guard in the structure, not a patch on the one case:
 ## Builds
 
 - **Test hooks ship only behind `import.meta.env.DEV || ?test=1`.**
-  `vg playtest run` and `vg playtest scripted` drive the built `dist`
+  `vg playtest run` drives the built `dist`
   and deployed URLs, locally and on Vibedgames' servers, so the hooks stay in
   the build behind that gate. A test session is a throwaway: it never writes
   saves, progress or unlocks, never joins online play, and resets on reload.
   No other URL parameter, console global or key grants items, skips progress
   or disables a check. `__GAME_DIAGNOSTICS__` is read-only. The same rule:
-  `playtest` → `references/scripted-playtest.md` § Shipping the Hooks.
+  `playtest` → `references/diagnostics-contract.md` § Shipping the Hooks.
 - **Boot the fallback path on every change to defaults**: if the game prefers
   WebGPU, a gate also boots and plays it on WebGL2, and records which backend
   it got.

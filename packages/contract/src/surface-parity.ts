@@ -202,13 +202,6 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.asset.status, contract.generate.status],
   },
-  "playtest canvas": {
-    noFlag: {
-      names: ["archive_url", "args", "site"],
-      why: "the command packs --build and passes its other flags through as args",
-    },
-    procedures: [contract.playtest.canvas],
-  },
   "playtest run": {
     noFlag: {
       names: ["archive_url", "args", "site"],
@@ -234,13 +227,6 @@ export const CAPABILITIES: Capabilities = {
       why: "the playtester's own flags, which the tool takes in args",
     },
     procedures: [contract.playtest.run],
-  },
-  "playtest scripted": {
-    noFlag: {
-      names: ["archive_url", "args", "site"],
-      why: "the command packs --build and passes its other flags through as args",
-    },
-    procedures: [contract.playtest.scripted],
   },
   "references get": {
     procedures: [contract.references.get],
