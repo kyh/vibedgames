@@ -103,6 +103,8 @@ Fix what you find in the document itself.
    score, the action isn't needed, however good the choices are. Put something in reach
    only of the action done well, such as a prize that holding still never gets to. Repeating
    a button press is no fault when getting into place is the skill and lazy driving loses.
+   The score has to tell a clean run from a clumsy one that also wins: count what good
+   play saves, such as time, blows or hits taken, so that the top score asks for it.
    Only play that ignores the board or the threat is a shortcut. Re-aiming at every new
    target, or a rule of thumb that reads the board, is a player getting good.
 2. **Rejection gates** (`game-design-review`), those that paper can fail: no real decision
