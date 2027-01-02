@@ -225,6 +225,8 @@ def spilled(likely, part, mine, front, patterned, face, pic, parts):
     rows = np.nonzero(face.any(1))[0]
     marks = face & (pic.sum(-1) < parts[skin].sum())
     marks[: int(rows.mean()) if len(rows) else 0] = False
+    upper = face.copy()
+    upper[: int(rows.mean()) if len(rows) else 0] = False
     for p in range(len(likely)):
         here = part == p
         box = around(here, NEARBY)
@@ -240,15 +242,17 @@ def spilled(likely, part, mine, front, patterned, face, pic, parts):
         ran = spread(here[box], 3, np.logical_or) & loose
         ran &= likely[p][box] > top[box] - 1.5
         # Brows and lashes as dark as the hair are no hair, so hair and a hat clear them only right
-        # at the edge of the face. What lies within it, such as a moustache, clears all it spilled.
+        # at the edge of the face. What lies within it, such as a moustache, clears all it spilled,
+        # and so does a collar on the chin, where there are no brows. Hair over a cheek stays.
         within = (here & whole).sum() > 0.6 * here.sum()
+        below = len(rows) > 0 and np.nonzero(here.any(1))[0].mean() < rows.mean()
         # A dark eye where a white brow should be is no brow either: it must look like its part.
         like = [((pic[box] - parts[q]) ** 2).sum(-1) for q in (p, skin)]
         loose &= ~marks[box] | (like[0] < like[1])
         open_to, ran = loose, ran & loose
         for far in range(2 * NEARBY):
             if far == EDGE and not within:
-                open_to = loose & ~face[box]
+                open_to = loose & ~(upper if below else face)[box]
             for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 ran |= slide(ran, *step) & open_to
         # The fine end of a curl is half skin, too pale to count as loose. Its colour lies between
@@ -967,11 +971,14 @@ for p in range(len(parts)):
     sunk, deep, light = sunk[here], deep[here], light[here]
     folded = np.clip((deep - FOLDS[0]) / (FOLDS[1] - FOLDS[0]), 0, 1)
     drawn = 0.9 * (near - wide) - 0.8 * np.maximum(0, near - light - 0.03)
-    # Shading is faint: what stands out more is dirt, a scratch or trim, and stays. On one sheet of
-    # cloth, not stacked panels or locks, the darker marks are deep folds.
+    # Shading is faint: what stands out more is dirt, a scratch or trim, and stays. Where the cloth
+    # is one sheet, not stacked panels or locks, the darker marks are deep folds.
     few = at[here[folded > 0.5]][::20]
+    if not len(few):
+        continue
     bends = 1 - np.linalg.norm(smooth(normal[mine], 0.004 * tall, few), axis=1)
-    one_sheet = len(few) > 0 and np.median(bends) < ONE_SHEET
+    bends = np.repeat(bends[:, None], 3, 1)
+    one_sheet = Tone(few, bends, np.ones(len(few)), 0.02 * tall)(at[here])[:, 0] < ONE_SHEET
     odd = (light - wide) * np.where(one_sheet & (light < wide), 0.3, 1)
     drawn *= np.clip(2 - np.abs(odd) / STAIN, 0, 1)
     sunk = np.clip(sunk / deep, -3, 1.5)
