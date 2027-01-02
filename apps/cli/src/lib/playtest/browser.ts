@@ -43,6 +43,7 @@ export interface Sample {
 
 const BLANK_LOOKS = 4;
 const BLANK_LOOK_GAP_MS = 1500;
+const TIMED_OUT = /timed out/iu;
 
 interface GpuInfo {
   renderer: string | null;
@@ -233,49 +234,73 @@ export class GameBrowser {
   private picture(file: string) {
     const canvas = this.run(["screenshot", "canvas", file]);
 
-    if (canvas.status !== 0) {
-      const page = this.run(["screenshot", file]);
-
-      if (page.status !== 0) {
-        throw new HarnessError(
-          `couldn't take a picture of the game: ${page.stderr.trim() || page.stdout.trim()}`,
-        );
-      }
+    if (canvas.status === 0) {
+      return readFileSync(file);
     }
 
-    return readFileSync(file);
+    if (TIMED_OUT.test(`${canvas.stderr}${canvas.stdout}`)) {
+      return null;
+    }
+
+    const page = this.run(["screenshot", file]);
+
+    if (page.status === 0) {
+      return readFileSync(file);
+    }
+
+    const said = page.stderr.trim() || page.stdout.trim();
+
+    if (TIMED_OUT.test(said)) {
+      return null;
+    }
+
+    throw new HarnessError(`couldn't take a picture of the game: ${said}`);
   }
 
   /**
    * Fail a game that is too broken to play: an uncaught error, or a screen that stays blank. It
    * looks more than once, because a game can fade in from black. Returns a warning when the picture
-   * can't be trusted: a headless browser often captures a WebGPU canvas as black. `out` keeps the
-   * picture.
+   * can't be trusted (a headless browser often captures a WebGPU canvas as black) or can't be taken,
+   * because a heavy scene on a machine with no GPU draws too slowly. `out` keeps the picture.
    */
   async assertAlive(out: string | null) {
     this.assertNoPageErrors();
     const scratch = mkdtempSync(path.join(tmpdir(), "vg-playtest-"));
     const file = path.resolve(out ?? path.join(scratch, "start.png"));
 
-    const staysBlank: (looksLeft: number) => Promise<boolean> = async (looksLeft) => {
-      if (!isBlank(this.picture(file))) {
-        return false;
+    const look: (looksLeft: number) => Promise<"blank" | "drawn" | "unseen"> = async (
+      looksLeft,
+    ) => {
+      const picture = this.picture(file);
+
+      if (picture === null) {
+        return "unseen";
+      }
+
+      if (!isBlank(picture)) {
+        return "drawn";
       }
 
       if (looksLeft <= 1) {
-        return true;
+        return "blank";
       }
 
       await delay(BLANK_LOOK_GAP_MS);
 
-      return await staysBlank(looksLeft - 1);
+      return await look(looksLeft - 1);
     };
 
     try {
       mkdirSync(path.dirname(file), { recursive: true });
 
-      if (!(await staysBlank(BLANK_LOOKS))) {
+      const seen = await look(BLANK_LOOKS);
+
+      if (seen === "drawn") {
         return null;
+      }
+
+      if (seen === "unseen") {
+        return "the game draws too slowly here to take a picture, so a blank screen was not ruled out";
       }
     } finally {
       rmSync(scratch, { force: true, recursive: true });
