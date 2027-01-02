@@ -51,9 +51,11 @@ skill to stay in the flow channel.
   real-world knowledge (red = damage, coins = money, arrows = direction).
 - **Show what makes the action good, before the press.** If a hit needs a run-up, an
   angle or a charge, the preview itself changes with it: a short arrow up close, a long
-  one from further back, and the target lights up only when the hit would do the job. A
-  marker that lights up as soon as the player is near teaches the wrong thing. The first
-  challenge that needs the good version asks for nothing else.
+  one from further back. It shows what the action will do, and the player judges whether
+  that is enough. A target that lights up when the shot is right plays the game for them:
+  drive until it lights up, let go. Use that in the first challenge at most, then take it
+  away. A marker that lights up as soon as the player is near teaches the wrong thing. The
+  first challenge that needs the good version asks for nothing else.
 - **Hints are adaptive, not up-front**: "Try planting further left!" only
   after the relevant failure (3 in a row) or 60–90 s stuck, a nudge first and
   a clearer one later. No modal popups that pause play, and an off switch.
