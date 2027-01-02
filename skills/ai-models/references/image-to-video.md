@@ -1,6 +1,6 @@
 # Image-to-Video Endpoints
 
-Curated picks across 6 use cases. **Seedance 2.5** is the default for general I2V (native audio, first and last frame); **Kling 4.0** and **FLUX 3 Max** are the newest alternatives; **Kling O3 / V3** specializes in reference-to-video and 4K; **Sora 2** is included for I2V. Avatar/lipsync has its own large bucket. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks across 6 use cases. **Seedance 2.5** is the default for general I2V (native audio, first and last frame); **Kling 4.0** and **FLUX 3 Max** are the newest alternatives; **Kling O3 / V3** specializes in reference-to-video and 4K; **Sora 2** is included for I2V. Avatar/lipsync has its own large bucket. Verify with `vg generate models --endpoint-id <id> --json` before running.
 
 ## Premium quality
 

@@ -14,7 +14,7 @@ Endpoint-first navigation for production work. Each modality reference lists cur
 ## Endpoint-first rule
 
 1. Pick the endpoint ID from the right modality reference.
-2. Verify it: `vg generate models --endpoint_id <endpoint_id> --json`.
+2. Verify it: `vg generate models --endpoint-id <endpoint_id> --json`.
 3. Inspect it: `vg generate schema <endpoint_id> --json`.
 4. Check cost when relevant: `vg generate pricing <endpoint_id> --json`.
 5. Use text search only if the routed endpoint is missing, deprecated, rejected, or the role is not covered here:
@@ -43,7 +43,7 @@ The endpoint each task uses when the user names none. The Vibedgames MCP server'
 | 3D from an image             | `meshy/v7.1/image-to-3d`                   |
 | 3D from front, left and back | `tripo3d/h3.5/multiview-to-3d`             |
 | 3D from front and back only  | `meshy/v7.1/multi-image-to-3d`             |
-| Rig + animate a character    | none: `blender_rig` (`references/3d.md`)   |
+| Rig + animate a character    | none: `model_rig` (`references/3d.md`)     |
 | Background removal           | `bria/guided-remove-background`            |
 
 GPT Image 2.6 took over from 2.5 as the default. On sprite pose boards (an edit from a reference; one character, ten boards) it is faster at about the same price, but it draws the body about 15% shorter than the reference, and asking for the height in the prompt did not fix it. Its own boards agree with each other. When a sheet must match an older one or a tall reference, run every board of that character on `openai/gpt-image-2.5/flare/edit`. Transparent sprites and UI text are not compared.

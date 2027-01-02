@@ -1,6 +1,6 @@
 # Prompting Seedance
 
-ByteDance's video family. Seedance 2.5 is the default video model: `vg generate video` runs text-to-video from a prompt and image-to-video when `--image_url` is given. It makes one clip of 4-30 s with synchronized sound (effects, ambience, music, lip-synced speech) from a single prompt. Everything below comes from ByteDance's Seedance 2.5 and 2.0 prompt guides and the endpoint schemas, except where a line says it is untested.
+ByteDance's video family. Seedance 2.5 is the default video model: `vg generate video` runs text-to-video from a prompt and image-to-video when `--image-url` is given. It makes one clip of 4-30 s with synchronized sound (effects, ambience, music, lip-synced speech) from a single prompt. Everything below comes from ByteDance's Seedance 2.5 and 2.0 prompt guides and the endpoint schemas, except where a line says it is untested.
 
 | Endpoint                                       | Starts from                                | Notes                                                                                       |
 | ---------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------- |
@@ -72,7 +72,7 @@ ByteDance's advice is to write visual storytelling, not a list of tags. Describe
 
 ## Audio
 
-Sound is on by default. Pass `--generate_audio false` for a silent clip when the game will add its own sound (the `audio` skill owns game sound). Otherwise, write the sound into the prompt:
+Sound is on by default. Pass `--generate-audio false` for a silent clip when the game will add its own sound (the `audio` skill owns game sound). Otherwise, write the sound into the prompt:
 
 - **Brackets mark the kind of sound** (2.5 tutorial): `(music)`, `<sound effect>`, `{dialogue}`. Example: `(slow war drums) <chains rattling> The warden says in English: {Open the gate.}`
 - **Name the language before each line** that isn't Chinese. 2.5 speaks 11 languages, including English, Spanish, Japanese, Korean and Portuguese. Keep one language per clip.
@@ -105,7 +105,7 @@ Subtitles can still appear: ByteDance says they can't be ruled out completely. C
 **Trailer shot** (text-to-video, 16:9, 10 s):
 
 ```bash
-vg generate video --aspect_ratio 16:9 --duration 10 --resolution 1080p --prompt "$(cat <<'EOF'
+vg generate video --aspect-ratio 16:9 --duration-seconds 10 --resolution 1080p --prompt "$(cat <<'EOF'
 Stylized fantasy key-art look: an airship armada breaks through storm clouds above a floating-island kingdom at dawn.
 0-3s: extreme wide shot, clouds part to reveal the islands linked by chain bridges, warm sun low on the horizon.
 3-7s: the camera tracks alongside the lead airship; its canvas sails snap taut and cannon ports slide open.
@@ -120,8 +120,8 @@ EOF
 
 ```bash
 vg generate run bytedance/seedance-2.5/us/reference-to-video \
-  --image_urls "$HERO_URL" --image_urls "$VILLAIN_URL" --image_urls "$CRYPT_URL" \
-  --aspect_ratio 16:9 --duration 8 --resolution 1080p --prompt "$(cat <<'EOF'
+  --image-urls "$HERO_URL" --image-urls "$VILLAIN_URL" --image-urls "$CRYPT_URL" \
+  --aspect-ratio 16:9 --duration-seconds 8 --resolution 1080p --prompt "$(cat <<'EOF'
 @Image1 is Mira, the young ranger. @Image2 is the Lich King. @Image3 is the crypt.
 Mira confronts the Lich King in the crypt from @Image3, cel-shaded 3D game-cinematic style.
 0-3s: medium shot, Mira steps into blue torchlight, bow half drawn. <boots on wet stone>
@@ -136,8 +136,8 @@ EOF
 **Character idle loop from a sprite reference** (image-to-video, for a character-select or title screen):
 
 ```bash
-vg generate video --image_url ./art/knight_select.png --end_image_url ./art/knight_select.png \
-  --duration 4 --generate_audio false --prompt "$(cat <<'EOF'
+vg generate video --image-url ./art/knight_select.png --end-image-url ./art/knight_select.png \
+  --duration-seconds 4 --generate-audio false --prompt "$(cat <<'EOF'
 2D pixel-art style kept exactly as in the image, hard pixel edges, same palette.
 Locked-off camera. The knight breathes slowly, cloak stirs in a light breeze, torch flame flickers,
 then settles back into the starting pose. Background stays still.

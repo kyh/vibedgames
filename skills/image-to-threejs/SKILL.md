@@ -44,7 +44,7 @@ changes when `vg` does; `references/spec-contract.md` is verified against that
 version.
 
 Nothing else to install. The pipeline's Python runs inside `vg` (it uses `uv`
-instead when that is on PATH, which is faster; `VG_PYTHON=bundled` or `VG_PYTHON=uv` forces one). `vg asset render-model` renders in
+instead when that is on PATH, which is faster; `VG_PYTHON=bundled` or `VG_PYTHON=uv` forces one). `vg asset render-threejs` renders in
 the project's own browser when it has `three`, `vite` and `playwright` with its
 Chromium; otherwise it packs the factory, the local modules it imports and the
 `public/` files it loads and renders on Vibedgames (billed from $0.01).
@@ -67,7 +67,7 @@ vg generate image \
   --prompt "A single <object>, <identity-defining features>, three-quarter view, centered, \
 isolated game-prop reference on a plain flat light-grey background, even diffuse studio lighting, \
 no cast shadow, full object visible with margin, sharp focus, no text, no props" \
-  --image_size square_hd --download "./ref/<name>.{ext}" --json
+  --image-size square_hd --download "./ref/<name>.{ext}" --json
 ```
 
 That runs the default model; `ai-models` picks another if you need one.
@@ -229,7 +229,7 @@ first render.
 vg asset rebuild-object generate-threejs-factory spec.json \
     --out src/model/<name>-factory.generated.ts --pass-id blockout --force
 
-vg asset render-model \
+vg asset render-threejs \
     --project <vite-project> --factory src/model/<name>-factory.generated.ts \
     --export create<Name>Model --out-dir runs/blockout --views front,three-quarter
 ```
@@ -238,7 +238,7 @@ vg asset render-model \
 existing file — that is a normal loop step, unlike `new-sculpt-spec --force`,
 which wipes your pass credits and is never routine.
 
-`vg asset render-model` mounts the factory in a throwaway Vite entry, frames it by its
+`vg asset render-threejs` mounts the factory in a throwaway Vite entry, frames it by its
 own bounding box, and shoots fixed angles — the gate wants a browser render and
 upstream leaves producing one to you. Run it **twice per pass**: once lit, once
 with `--map-stripped` (a whole-run material override that writes
@@ -347,7 +347,7 @@ note, which is correct: it is an armature, not a part.
 ## Rendering gotchas that read as broken models
 
 - **Metal renders pure black without an environment map.** A high-`metalness`
-  PBR material has nothing to reflect. `vg asset render-model` supplies a
+  PBR material has nothing to reflect. `vg asset render-threejs` supplies a
   `RoomEnvironment`; a game scene must too. The generated material
   **binarises metalness at 0.5** (`0.49 → 0`, `0.5 → 1`) and clamps albedo
   channels to 30–240, so there is no "slightly metallic" — a dielectric with

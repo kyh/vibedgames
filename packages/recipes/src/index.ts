@@ -10,12 +10,12 @@ import type { RecipeContext, RecipeFiles, RecipeOutcome, JsonValue } from "./rec
 import type { Tools } from "./tools.ts";
 import { runBlender } from "./blender/run.ts";
 import { runSceneOnce } from "./blender/warm-scene.ts";
-import { renderModel } from "./browser/recipe.ts";
+import { renderThreejs } from "./browser/recipe.ts";
 import { exec } from "./exec.ts";
 import { audioMaster } from "./ffmpeg/audio-master.ts";
 import { framesToVideo } from "./ffmpeg/frames-to-video.ts";
 import { referenceClip } from "./ffmpeg/reference-clip.ts";
-import { textureCompress } from "./ffmpeg/texture-compress.ts";
+import { compressTextures } from "./ffmpeg/compress-textures.ts";
 import { trailerRender } from "./ffmpeg/trailer-render.ts";
 import { inspectVideo } from "./ffmpeg/inspect-video.ts";
 import { videoToSheet } from "./ffmpeg/video-to-sheet.ts";
@@ -51,14 +51,14 @@ const HANDLERS: Record<RecipeName, Handler> = {
 
   "audio-master": audioMaster,
   bake: async (ctx) => await runBlender(ctx, "bake"),
-  "fbx-to-glb": async (ctx) => await runBlender(ctx, "fbx-to-glb"),
+  convert: async (ctx) => await runBlender(ctx, "convert"),
   "frames-to-video": framesToVideo,
   decimate: async (ctx) => await runBlender(ctx, "decimate"),
   measure: async (ctx) => await runBlender(ctx, "measure"),
   "playtest-run": playtestRun,
   "reference-clip": referenceClip,
   render: async (ctx) => await runBlender(ctx, "render"),
-  "render-model": renderModel,
+  "render-threejs": renderThreejs,
   "project-texture": async (ctx) => {
     const { by_part, only_changes } = RECIPES["project-texture"].input
       .pick({ by_part: true, only_changes: true })
@@ -68,7 +68,7 @@ const HANDLERS: Record<RecipeName, Handler> = {
   },
   rig: async (ctx) => await runBlender(ctx, "rig"),
   "add-animations": async (ctx) => await runBlender(ctx, "add-animations"),
-  "texture-compress": textureCompress,
+  "compress-textures": compressTextures,
   tool: runTool,
   "trailer-render": trailerRender,
   "inspect-video": inspectVideo,

@@ -20,9 +20,9 @@ Use when the model supports only one shot at a time.
 2. Generate or upload a reference frame for each shot.
 3. Run each shot with unique download templates.
 4. Record endpoint, request id, prompt, local output path, and defects.
-5. Join the clips in shot order with `vg asset trailer-render --video_urls …
-   --clips '<in/out per shot>'` (`--crossfade_seconds` for dissolves,
-   `--music_url` for a bed).
+5. Join the clips in shot order with `vg asset trailer-render --video-urls …
+   --clips '<in/out per shot>'` (`--crossfade-seconds` for dissolves,
+   `--music-url` for a bed).
 
 ## First-frame to last-frame
 
@@ -97,7 +97,7 @@ Input: the script, runtime, voice direction, the game's art direction.
 3. Generate images or clips per scene.
 4. Lay each scene's audio on its clip with `vg asset trailer-render`
    (`asset-pipeline` → `references/video-with-audio.md`).
-5. Join the scenes with `vg asset trailer-render` (`--keep_clip_audio`), or
+5. Join the scenes with `vg asset trailer-render` (`--keep-clip-audio`), or
    keep them as separate scene files.
 6. Add subtitles.
 ```

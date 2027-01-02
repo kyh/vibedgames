@@ -8,15 +8,15 @@ import { consola } from "consola";
 import { create as tarCreate } from "tar";
 import { z } from "zod";
 
-import { RECIPES, RENDER_MODEL_VIEWS } from "@repo/contract/asset/recipe-schema";
-import { loadChromium, renderFactory } from "@repo/recipes/render-model";
+import { RECIPES, RENDER_THREEJS_VIEWS } from "@repo/contract/asset/recipe-schema";
+import { loadChromium, renderFactory } from "@repo/recipes/render-threejs";
 
 import { createClient } from "../../lib/api.ts";
 import { uploadFile } from "../../lib/media-upload.ts";
 import { finish, followJob } from "../../lib/recipe-job.ts";
 import { chooseWhere, parseWhere } from "../../lib/where.ts";
 
-const USAGE = `Usage: vg asset render-model --factory <file> --export <name> --out-dir <dir> [options]
+const USAGE = `Usage: vg asset render-threejs --factory <file> --export <name> --out-dir <dir> [options]
 
 Render a generated three.js factory from fixed cameras for review. Writes <view>.png,
 contact.json (mesh/material/geometry counts, sockets, pivots, bounds, page errors) and
@@ -30,7 +30,7 @@ and renders on Vibedgames' servers (billed from $0.01).
   --factory <file>      Factory module, relative to --project
   --export <name>       Factory export, e.g. createChestModel
   --out-dir <dir>       Where the renders go
-  --views <list>        ${RENDER_MODEL_VIEWS.join(",")}, or az<degrees> (default: three-quarter,front,side)
+  --views <list>        ${RENDER_THREEJS_VIEWS.join(",")}, or az<degrees> (default: three-quarter,front,side)
   --size <px>           Square image size (default: 768)
   --elevation <deg>     Camera pitch for every view: match the reference's before comparing silhouettes
   --map-stripped        Neutral matte on every material; writes <view>-stripped.png and contact-stripped.json
@@ -39,7 +39,7 @@ and renders on Vibedgames' servers (billed from $0.01).
   --keep-harness        Leave the temporary page in <project>/.i2t-render (local runs only)
   --where <where>       auto (default), local or cloud`;
 
-/** Its flags; `surface-parity.test.ts` holds them to the fields `asset_render_model` takes. */
+/** Its flags; `surface-parity.test.ts` holds them to the fields `asset_render_threejs` takes. */
 export const OPTIONS = {
   elevation: { type: "string" },
   export: { type: "string" },
@@ -56,7 +56,7 @@ export const OPTIONS = {
   where: { default: "auto", type: "string" },
 } as const;
 
-const params = RECIPES["render-model"].input.omit({ project_url: true, wait_seconds: true });
+const params = RECIPES["render-threejs"].input.omit({ project_url: true, wait_seconds: true });
 
 type Params = z.output<typeof params>;
 
@@ -214,7 +214,7 @@ const cloudResult = z.object({
 
 const submitPacked = async (project: string, input: Params) => {
   const files = projectFiles(project, input.factory);
-  const dir = mkdtempSync(path.join(tmpdir(), "vg-render-model-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "vg-render-threejs-"));
   const tarball = path.join(dir, "project.tar");
 
   try {
@@ -230,7 +230,7 @@ const submitPacked = async (project: string, input: Params) => {
 
     const job = await followJob(
       client,
-      await client.asset.renderModel({ ...input, project_url: url, wait_seconds: 20 }),
+      await client.asset.renderThreejs({ ...input, project_url: url, wait_seconds: 20 }),
     );
 
     return job;
@@ -242,8 +242,8 @@ const submitPacked = async (project: string, input: Params) => {
 const renderInCloud = async (project: string, input: Params, outDir: string) => {
   const job = await submitPacked(project, input);
 
-  if (job.status === "failed") {
-    die(`render-model failed: ${job.error ?? "no reason given"}`);
+  if (job.status !== "done") {
+    die(`render-threejs failed: ${job.error ?? "no reason given"}`);
   }
 
   await finish(job, outDir);

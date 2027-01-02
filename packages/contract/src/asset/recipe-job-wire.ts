@@ -49,7 +49,7 @@ export const recipeJobState = z.object({
   recipe: z.string(),
   result: z.json().nullable(),
   seconds: z.number().nullable(),
-  status: z.enum(["queued", "running", "done", "failed"]),
+  status: z.enum(["queued", "running", "done", "failed", "cancelled"]),
   userId: z.string(),
 });
 
@@ -62,4 +62,4 @@ export const recipeJobWait = z.coerce.number().int().min(0).max(MAX_WAIT_SECONDS
 
 /** True once a job has stopped running, whatever its outcome. */
 export const recipeJobEnded = (state: Pick<RecipeJobState, "status">) =>
-  state.status === "done" || state.status === "failed";
+  state.status === "done" || state.status === "failed" || state.status === "cancelled";

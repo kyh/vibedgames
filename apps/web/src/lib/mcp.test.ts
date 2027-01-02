@@ -274,6 +274,29 @@ describe("mcp endpoint", () => {
     }
   });
 
+  test("describes every field of every tool", async () => {
+    const tools = z
+      .array(
+        z.object({
+          inputSchema: z.looseObject({
+            properties: z
+              .record(z.string(), z.looseObject({ description: z.string().optional() }))
+              .default({}),
+          }),
+          name: z.string(),
+        }),
+      )
+      .parse(await listTools());
+
+    const blank = tools.flatMap(({ inputSchema, name }) =>
+      Object.entries(inputSchema.properties).flatMap(([field, { description }]) =>
+        description === undefined ? [`${name}.${field}`] : [],
+      ),
+    );
+
+    assert.deepStrictEqual(blank, []);
+  });
+
   test("marks reads read-only and the delete destructive", async () => {
     const tools = await listTools();
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
@@ -288,7 +311,7 @@ describe("mcp endpoint", () => {
       "references_search",
       "skills",
       "generate_pricing",
-      "asset_inspect_model",
+      "model_inspect",
     ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, true, name);
     }
@@ -303,8 +326,8 @@ describe("mcp endpoint", () => {
       "generate_image",
       "asset_pack_spritesheet",
       "deploy",
-      "asset_optimize",
-      "blender_add_animations",
+      "model_optimize",
+      "model_add_animations",
     ]) {
       assert.strictEqual(byName.get(name)?.annotations?.readOnlyHint, false, name);
     }
@@ -376,14 +399,14 @@ describe("mcp endpoint", () => {
     assert.notStrictEqual(result.isError, true);
 
     const { games } = z
-      .object({ games: z.array(z.object({ playUrl: z.string(), slug: z.string() })) })
+      .object({ games: z.array(z.object({ play_url: z.string(), slug: z.string() })) })
       .parse(result.structuredContent);
 
     assert.deepStrictEqual(
       games.map((game) => game.slug),
       ["flappy-dragons", "pacman", "pong"],
     );
-    assert.strictEqual(games[0]?.playUrl, "https://flappy-dragons.vibedgames.com");
+    assert.strictEqual(games[0]?.play_url, "https://flappy-dragons.vibedgames.com");
     assert.match(result.content[0]?.text ?? "", /flappy-dragons/u);
   });
 
@@ -564,19 +587,22 @@ describe("mcp endpoint", () => {
 
     for (const name of ["blender_render", "blender_export"]) {
       const input = fields(name);
-      assert.ok("session_id" in input && "model_url" in input);
+      assert.ok("session_id" in input && !("model_url" in input));
+    }
+
+    for (const name of ["model_render", "model_convert"]) {
+      const input = fields(name);
+      assert.ok("model_url" in input && !("session_id" in input));
     }
 
     const status = fields("job_status");
     assert.ok("job_id" in status && "endpoint_id" in status && "request_id" in status);
   });
 
-  test("rejects mixed sources and conflicting job ids before submitting work", async () => {
-    const mixed = { session_id: crypto.randomUUID(), model_url: "https://example.com/mesh.glb" };
-
+  test("rejects settings that don't go together and conflicting job ids before submitting work", async () => {
     const cases = [
-      ["blender_render", mixed],
-      ["blender_export", mixed],
+      ["asset_scale_image", { image_url: "https://example.com/a.png", factor: 2, size: "8x8" }],
+      ["asset_sprite_prompt", { direction: "e", mode: "repair" }],
       [
         "job_status",
         { job_id: "rcp_blender_12345678", request_id: "request", endpoint_id: "fal-ai/test" },
@@ -856,13 +882,13 @@ describe("mcp endpoint", () => {
 
 describe("deployGuidance", () => {
   const staged = {
-    bundleUpload: null,
-    deploymentId: "dep_1",
-    fileCount: 2,
-    gameId: "game_1",
+    bundle_upload: null,
+    deployment_id: "dep_1",
+    file_count: 2,
+    game_id: "game_1",
     published: false,
-    sourceUpload: null,
-    totalBytes: 10,
+    source_upload: null,
+    total_bytes: 10,
     uploads: [],
     url: null,
   };
@@ -871,8 +897,8 @@ describe("deployGuidance", () => {
 
   test("after a bundle slot, says to PUT the tar and publish with the deployment's id", () => {
     assert.match(
-      deployGuidance("pong", { ...staged, bundleUpload: upload }),
-      /PUT the built game.*call deploy with slug "pong", deploymentId "dep_1" and publish: true\./u,
+      deployGuidance("pong", { ...staged, bundle_upload: upload }),
+      /PUT the built game.*call deploy with slug "pong", deployment_id "dep_1" and publish: true\./u,
     );
   });
 
@@ -886,14 +912,14 @@ describe("deployGuidance", () => {
   test("uploads every staged file and the source archive before publishing", () => {
     const advice = deployGuidance("pong", {
       ...staged,
-      bundleUpload: upload,
-      sourceUpload: upload,
+      bundle_upload: upload,
+      source_upload: upload,
       uploads: [{ ...upload, path: "cover.png" }],
     });
 
     assert.match(
       advice,
-      /bundleUpload\.url.*each file in uploads.*sourceUpload\.url.*publish: true/u,
+      /bundle_upload\.url.*each file in uploads.*source_upload\.url.*publish: true/u,
     );
   });
 

@@ -7,10 +7,7 @@ import { test } from "node:test";
 
 import { getAll, getFlag, getString, parseArgs } from "../src/args.ts";
 import { must } from "./must.ts";
-import { isJsonObject } from "../src/asset/json.ts";
-import type { JsonValue } from "../src/asset/json.ts";
-import { LuaParseError, parseLua } from "../src/asset/lua.ts";
-import { checkManifest, exportManifest } from "../src/asset/manifest.ts";
+import { checkManifest } from "../src/asset/manifest.ts";
 import { parseFrame, prettyPath, toPythonJson, walkFiles } from "../src/asset/paths.ts";
 import { analyzeBaseline, probeSheet } from "../src/asset/sheet.ts";
 import { inspectImage } from "../src/asset/inspect-image.ts";
@@ -19,22 +16,6 @@ import { frameGeometry, runQc } from "../src/sprite/qc.ts";
 import { roundHalfToEven } from "../src/pymath.ts";
 
 const workspace = () => mkdtempSync(path.join(tmpdir(), "vg-asset-"));
-
-const asTable = (value: JsonValue | undefined) => {
-  if (!isJsonObject(value)) {
-    throw new Error(`expected a table, got ${JSON.stringify(value)}`);
-  }
-
-  return value;
-};
-
-const asList = (value: JsonValue | undefined) => {
-  if (!Array.isArray(value)) {
-    throw new TypeError(`expected a list, got ${JSON.stringify(value)}`);
-  }
-
-  return value;
-};
 
 const buildSheet = (
   file: string,
@@ -266,74 +247,14 @@ test("prettyPath prefers a cwd-relative rendering", () => {
   );
 });
 
-test("parses Lua manifests into JSON-shaped data", () => {
-  const parsed = parseLua(`
-    -- a comment
-    --[[ a long
-         comment ]]
-    return {
-      meta = { root = "assets", version = 2 },
-      sprites = {
-        { name = "hero", path = "assets/hero.png", frameW = 32, ratio = 1.5 },
-      },
-      flags = { true, false, nil },
-      [3] = "sparse",
-      escaped = "a\\tb",
-    }
-  `);
-
-  const root = asTable(parsed);
-  assert.deepEqual(root.meta, { root: "assets", version: 2 });
-  assert.ok(Array.isArray(root.sprites));
-  assert.deepEqual(root.flags, [true, false, null]);
-  assert.equal(root.escaped, "a\tb");
-  assert.equal(root["3"], "sparse");
-});
-
-test("reports Lua syntax errors instead of silently returning junk", () => {
-  assert.throws(() => parseLua("return { unterminated = 'oops }"), LuaParseError);
-  assert.throws(() => parseLua("return { } trailing"), /Trailing tokens/u);
-  assert.throws(() => parseLua("return { key = someFunction }"), /Unsupported identifier/u);
-});
-
-test("manifest-export renames terse keys and rebases paths", () => {
-  const dir = workspace();
-  const manifest = path.join(dir, "assets_index.lua");
-  writeFileSync(
-    manifest,
-    `return {
-       meta = { root = "assets" },
-       sprites = { { path = "${path.join(dir, "hero.png").replaceAll("\\", "/")}", w = 4, h = 8, frameW = 2, frameH = 3, tileW = 5, tileH = 6 } },
-     }`,
-  );
-  buildSheet(path.join(dir, "hero.png"), 1, 1, 8);
-
-  const exported = asTable(exportManifest(manifest, true));
-  const sprite = asTable(asList(exported.sprites)[0]);
-  assert.deepEqual(Object.keys(sprite).toSorted(), [
-    "frameHeight",
-    "frameWidth",
-    "height",
-    "path",
-    "tileHeight",
-    "tileWidth",
-    "width",
-  ]);
-  assert.equal(sprite.path, "hero.png", "path rebased onto the manifest folder");
-  assert.equal(asTable(exported.meta).root, ".", "root reset once paths are relative");
-});
-
 test("manifest-check separates undeclared art from missing art", () => {
   const dir = workspace();
   buildSheet(path.join(dir, "declared.png"), 1, 1, 8);
   buildSheet(path.join(dir, "undeclared.png"), 1, 1, 8);
-  const manifest = path.join(dir, "assets_index.lua");
+  const manifest = path.join(dir, "assets_index.json");
   writeFileSync(
     manifest,
-    `return { sprites = {
-       { path = "declared.png" },
-       { path = "ghost.png" },
-     } }`,
+    JSON.stringify({ sprites: [{ path: "declared.png" }, { path: "ghost.png" }] }),
   );
 
   const report = checkManifest(manifest, dir);
@@ -347,72 +268,23 @@ test("manifest-check separates undeclared art from missing art", () => {
 
 test("manifest-check reads JSON manifests and honours meta.root", () => {
   const dir = workspace();
-  buildSheet(path.join(dir, "hero.png"), 1, 1, 8);
+  mkdirSync(path.join(dir, "assets"));
+  buildSheet(path.join(dir, "assets", "hero.png"), 1, 1, 8);
   const manifest = path.join(dir, "assets_index.json");
-  writeFileSync(manifest, JSON.stringify({ meta: { root: "." }, sprites: [{ path: "hero.png" }] }));
+  writeFileSync(
+    manifest,
+    JSON.stringify({ meta: { root: "assets" }, sprites: [{ path: "hero.png" }] }),
+  );
   const report = checkManifest(manifest, dir);
   assert.deepEqual(report.missing, []);
   assert.deepEqual(report.extra, []);
 });
 
-test("manifest-check honours meta.root in Lua manifests too", () => {
+test("manifest-check refuses a manifest that is not JSON", () => {
   const dir = workspace();
-  mkdirSync(path.join(dir, "assets"), { recursive: true });
-  buildSheet(path.join(dir, "assets", "hero.png"), 1, 1, 8);
   const manifest = path.join(dir, "assets_index.lua");
-  writeFileSync(
-    manifest,
-    `return {
-       meta = { version = 1, root = "assets", defaultFps = 10 },
-       sprites = { { path = "hero.png" } },
-     }`,
-  );
-
-  const report = checkManifest(manifest, path.join(dir, "assets"));
-  assert.deepEqual(report.extra, [], "hero.png is declared and present, not absent");
-  assert.deepEqual(report.missing, [], "hero.png is on disk and declared, not undeclared");
-});
-
-test("manifest-export resolves relative paths through meta.root, not the cwd", () => {
-  const dir = workspace();
-  mkdirSync(path.join(dir, "assets", "Tilesets"), { recursive: true });
-  buildSheet(path.join(dir, "assets", "Tilesets", "desert.png"), 1, 1, 8);
-  const manifest = path.join(dir, "assets_index.lua");
-  writeFileSync(
-    manifest,
-    `return {
-       meta = { root = "assets" },
-       tilesets = { desert = { path = "Tilesets/desert.png" } },
-     }`,
-  );
-
-  const exported = asTable(exportManifest(manifest, true));
-  const desert = asTable(asTable(exported.tilesets).desert);
-  assert.equal(
-    desert.path,
-    "assets/Tilesets/desert.png",
-    "meta.root is folded into the path, so root can become '.'",
-  );
-  assert.equal(asTable(exported.meta).root, ".");
-});
-
-test("manifest-export rebases onto the output folder when one is given", () => {
-  const dir = workspace();
-  mkdirSync(path.join(dir, "assets"), { recursive: true });
-  mkdirSync(path.join(dir, "tmp"), { recursive: true });
-  buildSheet(path.join(dir, "assets", "hero.png"), 1, 1, 8);
-  const manifest = path.join(dir, "assets_index.lua");
-  writeFileSync(
-    manifest,
-    `return { meta = { root = "assets" }, sprites = { { path = "hero.png" } } }`,
-  );
-
-  const exported = asTable(
-    exportManifest(manifest, true, path.join(dir, "tmp", "assets_index.json")),
-  );
-
-  const sprite = asTable(asList(exported.sprites)[0]);
-  assert.equal(sprite.path, "../assets/hero.png", "relative to the output folder, as documented");
+  writeFileSync(manifest, `return { sprites = { { path = "hero.png" } } }`);
+  assert.throws(() => checkManifest(manifest, dir), /must be JSON/u);
 });
 
 test("written PNGs are readable by the decoder that wrote them", () => {

@@ -5,15 +5,15 @@ import { filterGames, gameUrl, SITE_URL } from "@repo/contract/games/featured-ga
 export const browseGames = (input: BrowseInput) => {
   const games = filterGames(input).map((game) => ({
     categories: [...game.categories],
-    coverUrl: `${SITE_URL}${game.preview}`,
+    cover_url: `${SITE_URL}${game.preview}`,
     description: game.description,
     name: game.name,
-    playUrl: gameUrl(game.slug),
-    portraitUrl:
+    play_url: gameUrl(game.slug),
+    portrait_url:
       game.previewPortrait === undefined ? undefined : `${SITE_URL}${game.previewPortrait}`,
     slug: game.slug,
     tags: [...game.tags],
   }));
 
-  return { galleryUrl: `${SITE_URL}/discover`, games } satisfies BrowseOutput;
+  return { gallery_url: `${SITE_URL}/discover`, games } satisfies BrowseOutput;
 };

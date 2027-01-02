@@ -23,7 +23,7 @@ vg fork <source-slug> [new-slug]
 - Downloads the source archive, extracts it into `./<new-slug>/`, and rewrites
   `vibedgames.json` + `package.json` to the new slug (clean slate — no link
   back to the original).
-- `--json` emits `{ slug, dir, forkedFrom }` for agent parsing.
+- `--json` emits `{ slug, dir, forked_from }` for agent parsing.
 - `--force` overwrites an existing target directory.
 
 Then build on it and redeploy under your own slug:

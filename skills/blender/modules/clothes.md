@@ -1,12 +1,12 @@
 # Make a coat or skirt move like cloth
 
-`blender_rig` already lets a coat, skirt or cape follow the legs without tearing. This is for a rig from elsewhere, or for cloth that still looks wrong in its preview.
+`model_rig` already lets a coat, skirt or cape follow the legs without tearing. This is for a rig from elsewhere, or for cloth that still looks wrong in its preview.
 
 Most auto-riggers tie each point of the mesh to the nearest bones. A long coat is nearest to the legs, so it wraps round them like trousers: the hem stretches between the knees and a heel comes through the back. This script finds the cloth by its colour, gives it four panels of its own (front and back, left and right) that hang from the hips and bend once half way down, and leans each one only as far as its own cloth would touch the leg, in every clip. Last, it takes away the back of the legs that the cloth always hides. The result is ordinary bones and keyframes: nothing to simulate in the game.
 
 Use it when [`rig-check.md`](rig-check.md) and your own eyes both say a coat, skirt, robe or tabard is wrong. Leave clothes that already move well alone, and look at the idle and the walk afterwards as well as the run: the new bones move the cloth in all of them.
 
-1. Import the rigged character with all its clips (`blender_add_animations` first), so every clip gets the new motion.
+1. Import the rigged character with all its clips (`model_add_animations` first), so every clip gets the new motion.
 2. Set `PARTS`. Read the cloth's colour off the texture, not off a lit render. The `z` box runs 0 to 1 from the feet to the top of the head: start it above the boots and end it at the waist.
 3. Run it. It prints how many vertices it found and how far each panel leans.
 4. Look at four frames of the run from the back and from three-quarters. Patches of coat still stuck to a leg: raise `NEAR` or add a second colour. Boots or trousers swinging with the coat: narrow the box or lower `NEAR`.

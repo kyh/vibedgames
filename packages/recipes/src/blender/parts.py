@@ -1,8 +1,8 @@
-"""Builds a model from parts whose sizes are read off straight-on pictures, as `blender measure`
+"""Builds a model from parts whose sizes are read off straight-on pictures, as `model measure`
 shows them with a grid. Metres; the model faces -Y, its own left is +X, its soles stand on z = 0.
 
 A part is a skin through cuts (`loft`, `block`), a strand (`limb`), a `ball`, a `box`, or a `plate`
-laid on another part. A name says which bones may move the part, for `blender rig`:
+laid on another part. A name says which bones may move the part, for `model rig`:
 `loft("sleeve@LeftArm,LeftForeArm", ...)` bends between two, `block("pad@LeftArm", ...)` is stiff.
 """
 
@@ -36,7 +36,7 @@ def paint(name, colour, rough=0.8, metal=0.0):
 
 
 def joint(name, at):
-    """Tells `blender rig` where a joint is: joint("LeftArm", (0.19, 0.05, 1.47))."""
+    """Tells `model rig` where a joint is: joint("LeftArm", (0.19, 0.05, 1.47))."""
     o = bpy.data.objects.new("joint " + name, None)
     o.location = at
     bpy.context.collection.objects.link(o)

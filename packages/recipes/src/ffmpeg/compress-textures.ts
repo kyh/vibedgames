@@ -24,13 +24,13 @@ const assertKtx2 = async (file: string) => {
   }
 };
 
-export const textureCompress = async (ctx: RecipeContext<RecipeInput<"texture-compress">>) => {
+export const compressTextures = async (ctx: RecipeContext<RecipeInput<"compress-textures">>) => {
   const cli = need(ctx.tools.gltfTransform, "gltf-transform");
   const model = one(ctx.files, "model_url");
   const p = ctx.params;
   const resized = path.join(ctx.work, "resized.glb");
   const output = path.join(ctx.out, "model.glb");
-  const size = String(p.max_size);
+  const size = String(p.size);
 
   await ctx.run(cli, ["resize", model, resized, "--width", size, "--height", size]);
 
@@ -65,7 +65,7 @@ export const textureCompress = async (ctx: RecipeContext<RecipeInput<"texture-co
       bytes_in: statSync(model).size,
       bytes_out: statSync(output).size,
       format: p.format,
-      max_size: p.max_size,
+      size: p.size,
     },
   };
 };

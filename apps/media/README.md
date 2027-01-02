@@ -1,8 +1,8 @@
 # @repo/media
 
 Cloudflare Worker + Containers that run hosted recipes: the cloud side of
-`vg blender`, `vg asset <recipe> --where cloud`, `vg playtest run --where cloud`,
-and the `blender_*`, `asset_*` and `playtest_*` MCP tools.
+`vg blender`, `vg model <recipe> --where cloud`, `vg asset <recipe> --where cloud`, `vg playtest run --where cloud`,
+and the `blender_*`, `model_*`, `asset_*` and `playtest_*` MCP tools.
 
 The same recipe code (`@repo/recipes`) runs on the user's machine when the tools
 are installed. This Worker is the fallback for everyone else, including chat
@@ -13,12 +13,12 @@ apps with no machine at all.
 One container per job (a Blender scene keeps one per scene instead), picked by the recipe's `image` in `RECIPES`
 (`@repo/contract/asset/recipe-schema`):
 
-| Image     | Durable Object     | Holds                                                              | Recipes                                                                                                            |
-| --------- | ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `tools`   | `ToolsContainer`   | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `texture-compress`, `tool`, `trailer-render`, `inspect-video`, `video-to-sheet` |
-| `blender` | `BlenderContainer` | Blender                                                            | `add-animations` (cross-rig), `bake`, `fbx-to-glb`, `render`, `rig`                                                |
-| `blender` | `SceneContainer`   | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                       |
-| `browser` | `BrowserContainer` | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-model`, `playtest-run`                                                                                     |
+| Image     | Durable Object     | Holds                                                              | Recipes                                                                                                             |
+| --------- | ------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| `tools`   | `ToolsContainer`   | ffmpeg, KTX, gltf-transform, the built `vg` CLI                    | `audio-master`, `frames-to-video`, `compress-textures`, `tool`, `trailer-render`, `inspect-video`, `video-to-sheet` |
+| `blender` | `BlenderContainer` | Blender                                                            | `add-animations` (cross-rig), `bake`, `convert`, `render`, `rig`                                                    |
+| `blender` | `SceneContainer`   | the same image, one warm container per scene                       | `blender-*` scene calls (see Blender scenes)                                                                        |
+| `browser` | `BrowserContainer` | headless Chromium, vite + three, agent-browser, the built `vg` CLI | `render-threejs`, `playtest-run`                                                                                    |
 
 Dockerfiles and the in-container HTTP server are in [`container/`](./container).
 

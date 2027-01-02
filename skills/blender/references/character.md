@@ -6,13 +6,13 @@ Costs about $0.45, nearly all of it pictures. Expect 60 to 150 parts and three t
 
 It suits people, robots, armour, uniforms, cartoon and stylised figures. Use `generate_3d` instead (`ai-models` → `references/3d.md`) for a realistic human face seen close up, fur, or big loose hair, when the person wants it quickly, or when three rounds haven't brought the likeness.
 
-| Step        | MCP tool                                                     | Shell                                                                 |
-| ----------- | ------------------------------------------------------------ | --------------------------------------------------------------------- |
-| 1. Pictures | `generate_image`                                             | `vg generate image`                                                   |
-| 2. Measure  | `blender_measure`                                            | `vg blender measure`                                                  |
-| 3. Build    | `blender_execute_code`, `blender_preview`                    | your own Blender ([`local.md`](local.md))                             |
-| 4. Compare  | `blender_export`, `blender_measure` with `model_url`, `fit`  | the same                                                              |
-| 5. Finish   | `blender_decimate`, `blender_project_texture`, `blender_rig` | `vg blender decimate`, `vg blender project-texture`, `vg blender rig` |
+| Step        | MCP tool                                                  | Shell                                                           |
+| ----------- | --------------------------------------------------------- | --------------------------------------------------------------- |
+| 1. Pictures | `generate_image`                                          | `vg generate image`                                             |
+| 2. Measure  | `model_measure`                                           | `vg model measure`                                              |
+| 3. Build    | `blender_execute_code`, `blender_preview`                 | your own Blender ([`local.md`](local.md))                       |
+| 4. Compare  | `blender_export`, `model_measure` with `model_url`, `fit` | the same                                                        |
+| 5. Finish   | `model_decimate`, `model_project_texture`, `model_rig`    | `vg model decimate`, `vg model project-texture`, `vg model rig` |
 
 ## 1. Four pictures
 
@@ -34,7 +34,7 @@ When no picture can be drawn, go on with the front alone: every step takes one p
 
 ## 2. Measure
 
-`blender_measure` with every picture you have and `height_meters` lays a numbered grid in metres over them. x runs to the character's own left, so it is on the right of the front picture. In the side pictures the numbers across are y: the face is on the minus side. z goes up from the soles. A letter in the corner says which one runs across, and a number means the same place in every picture.
+`model_measure` with every picture you have and `height_meters` lays a numbered grid in metres over them. x runs to the character's own left, so it is on the right of the front picture. In the side pictures the numbers across are y: the face is on the minus side. z goes up from the soles. A letter in the corner says which one runs across, and a number means the same place in every picture.
 
 Then zoom in with `area` (`[from, bottom, to, top]`), a front and a side picture in separate calls since they cut x and y: the head from the front and from the left, the torso, one hand, one foot, and anything intricate. Read the numbers off the enlarged pictures. Guessing from the whole figure is what makes a face wrong.
 
@@ -182,23 +182,23 @@ for s, E in ((1, "Left"), (-1, "Right")):  # their left is +x
 
 ## 4. Compare, then correct
 
-Stay in this step until the shape is right. Every round is the script, an export and `blender_measure` on the whole figure and on the head, front and side: under two minutes. Decimating, painting and rigging take longer than that and have to be done again after every change, so they come once, at the end.
+Stay in this step until the shape is right. Every round is the script, an export and `model_measure` on the whole figure and on the head, front and side: under two minutes. Decimating, painting and rigging take longer than that and have to be done again after every change, so they come once, at the end.
 
 1. `blender_preview` with `mode: "angles"`, and once more with `target` on the head. Look for parts that float, sink in or point the wrong way.
 2. `blender_export` as GLB. Its URL is the `model_url` of the next steps.
-3. `blender_measure` with the pictures and that `model_url`. Under the pictures, or beside a single tall one, it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
+3. `model_measure` with the pictures and that `model_url`. Under the pictures, or beside a single tall one, it draws the model on the same grid. In the pictures red is where the model sticks out, blue where it falls short, and `sticks_out` lists `[height, left edge, right edge]` in metres at 20 heights, as the picture shows left and right, minus where it falls short. Correct the cuts by those numbers.
 4. Then work down `differs`: the largest patches the model has too much of (`extra`) or lacks (`missing`), each with its place and how thick it is. Every one is a cut, a lock or a sole in the wrong place, and a silhouette lost there is a likeness lost. Two drawn views can disagree, so leave a patch that only one side picture asks for and the front contradicts. Stop when every part is there, sits in the right place and has the right kind of shape, and the front overlaps by about 0.92.
 5. Do the same on the head with `area`, front and side in separate calls. Now cyan lines draw the model's own edges over the picture (brow, lids, nose, lips, hairline, collar), and `sticks_out` and `differs` cover the area. Every line must lie on the thing it stands for: move the part by the distance you read off the grid. On the head no entry of `sticks_out` may stay above .005, and a patch of blue is a part that is missing or too small. Check the side as closely as the front, since a part can look right from the front and sit 2 cm too far forward. Then the chest, one hand and one foot. An outline says nothing about any of these, and this is where most of the likeness is won.
-6. `blender_measure` once more, with the front and side pictures and `fit: true`. It bends the parts the last few centimetres by itself: a crown that flares, a toe that curls, a waist. It moves and sizes the head only as a whole, so a jaw that is too wide stays too wide: get the face right in step 5 first. It returns the bent parts as `model.glb`: use that URL from here on, for `blender_decimate` and as `parts_url`. Look at the sheet it draws. Where a part came out crooked its shape was too far off, so correct the script, export and `fit` again. Do that after every later change to the script too.
+6. `model_measure` once more, with the front and side pictures and `fit: true`. It bends the parts the last few centimetres by itself: a crown that flares, a toe that curls, a waist. It moves and sizes the head only as a whole, so a jaw that is too wide stays too wide: get the face right in step 5 first. It returns the bent parts as `model.glb`: use that URL from here on, for `model_decimate` and as `parts_url`. Look at the sheet it draws. Where a part came out crooked its shape was too far off, so correct the script, export and `fit` again. Do that after every later change to the script too.
 
 ## 5. Finish
 
-1. `blender_decimate` with the bent GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
-2. `blender_project_texture` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Call the one that carries the face's skin `head@Head`: it is painted as one piece from the front picture, with the eyes and brows set in it, so they end up where they were drawn. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
+1. `model_decimate` with the bent GLB, `triangles: 30000` (or a tenth under its own count, when that is lower), `size: 2048`, `matte: true`, `drop_hidden: true`.
+2. `model_project_texture` with that result, the same pictures and `by_part: true`. Parts named `@Head` get extra texture for the face. Call the one that carries the face's skin `head@Head`: it is painted as one piece from the front picture, with the eyes and brows set in it, so they end up where they were drawn. Look at `fit.png` and at close renders of the face from the front and at three-quarters.
 3. A part that took the wrong paint has too similar a colour to its neighbour, or sits too far from its place in the picture: a hem that ends above the drawn one leaves the trousers' pattern on the shoe. Fix the script and run steps 1 and 2 again. A small smear goes away with `only_changes`.
-4. `blender_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour. Keep the clips' own poses: arms held out further to miss a wide body look like a mannequin's. For a wide body pick `death_back` over `death`. In `roll` the hem of a long apron or robe dips under the floor for two or three frames. Leave that: lifting the body to avoid it makes the character float.
-5. `asset_optimize` for the game.
+4. `model_rig` with the painted GLB, `parts_url`, `height_meters` and the clips. Look at `preview.png`: a gap or a stretch is a wrong `@` list or a part that doesn't reach far enough inside its neighbour. Keep the clips' own poses: arms held out further to miss a wide body look like a mannequin's. For a wide body pick `death_back` over `death`. In `roll` the hem of a long apron or robe dips under the floor for two or three frames. Leave that: lifting the body to avoid it makes the character float.
+5. `model_optimize` for the game.
 
 When a long robe or coat wraps or stiffly follows the legs in `preview.png`, [`clothes.md`](../modules/clothes.md) gives the cloth its own bones.
 
-The `uploadUrl` from `generate_upload` takes a file for 15 minutes. Check that the PUT succeeded before you use the `fileUrl`, and ask for a new pair for every new version of a script.
+The `upload_url` from `generate_upload` takes a file for 15 minutes. Check that the PUT succeeded before you use the `file_url`, and ask for a new pair for every new version of a script.

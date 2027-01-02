@@ -9,7 +9,7 @@ import type { RecipeContext } from "../recipe.ts";
 import { need, RecipeError } from "../recipe.ts";
 import ADD_ANIMATIONS from "./add_animations.py";
 import BAKE from "./bake.py";
-import FBX_TO_GLB from "./fbx_to_glb.py";
+import CONVERT from "./convert.py";
 import DECIMATE from "./decimate.py";
 import MEASURE from "./measure.py";
 import BEND from "./bend.py";
@@ -26,7 +26,7 @@ import RIG_PART from "./rig_part.py";
 const BLENDER_SCRIPTS = {
   "add-animations": ADD_ANIMATIONS,
   bake: BAKE,
-  "fbx-to-glb": FBX_TO_GLB,
+  convert: CONVERT,
   decimate: DECIMATE,
   measure: MEASURE,
   render: RENDER,

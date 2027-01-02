@@ -186,8 +186,8 @@ const main = async () => {
   await step("credits.me reads the ledger", async () => {
     const credits = await browser.credits.me();
 
-    if (!Number.isInteger(credits.balanceMicro)) {
-      fail(`credits.me answered a balance of ${String(credits.balanceMicro)}`);
+    if (!Number.isInteger(credits.balance_micro)) {
+      fail(`credits.me answered a balance of ${String(credits.balance_micro)}`);
     }
   });
 

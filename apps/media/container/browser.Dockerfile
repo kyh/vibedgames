@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Recipes that need a browser: render-model (headless Chromium with SwiftShader WebGL, plus the vite
+# Recipes that need a browser: render-threejs (headless Chromium with SwiftShader WebGL, plus the vite
 # and three a generated factory is served with), and the playtest recipes, which run the built vg
 # CLI's `vg playtest run` against an uploaded build through agent-browser on that same
 # Chromium. Built from apps/media/container by cf deploy.

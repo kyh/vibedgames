@@ -34,6 +34,7 @@ export const mainCommand = defineCommand({
     init: lazy(async () => await import("./commands/init.ts"), "initCommand"),
     login: lazy(async () => await import("./commands/login.ts"), "loginCommand"),
     logout: lazy(async () => await import("./commands/logout.ts"), "logoutCommand"),
+    model: lazy(async () => await import("./commands/model.ts"), "modelCommand"),
     new: lazy(async () => await import("./commands/new.ts"), "newCommand"),
     playtest: async () => {
       const { playtestCommand } = await import("./commands/playtest.ts");

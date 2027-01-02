@@ -54,7 +54,7 @@ export const generateContract = {
 
   model3d: asset(
     "Generate a 3D model",
-    `Generates a textured 3D model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to blender rig. ${billed} Backs \`vg generate 3d\`.`,
+    `Generates a textured 3D model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with model optimize's \`turn_degrees: -90\`); a low \`triangles\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to model rig. ${billed} Backs \`vg generate 3d\`.`,
   )
     .input(model3dInput)
     .output(runOutput),
@@ -176,7 +176,7 @@ export const generateContract = {
     .meta(requiresScope("generate"))
     .meta(
       documented({
-        description: `Opens an upload slot for a model input or a built game archive for hosted checks. PUT the bytes to \`uploadUrl\`, a 15-minute signed URL on this server, with the \`headers\` given. Files are kept for ${KEEP_DAYS} days. Then pass \`fileUrl\` to the model or hosted check. Backs \`vg generate upload\`.`,
+        description: `Opens an upload slot for a model input or a built game archive for hosted checks. PUT the bytes to \`upload_url\`, a 15-minute signed URL on this server, with the \`headers\` given. Files are kept for ${KEEP_DAYS} days. Then pass \`file_url\` to the model or hosted check. Backs \`vg generate upload\`.`,
         errors: [412, 502],
         summary: "Upload a model input or test archive",
       }),
@@ -184,9 +184,9 @@ export const generateContract = {
     .input(uploadInput)
     .output(
       z.object({
-        fileUrl: z.string(),
+        file_url: z.string(),
         headers: z.object({ "content-type": z.string() }),
-        uploadUrl: z.string(),
+        upload_url: z.string(),
       }),
     ),
 };

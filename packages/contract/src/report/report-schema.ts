@@ -25,7 +25,7 @@ export const reportIssueInput = z.object({
     .trim()
     .max(100)
     .optional()
-    .describe("The tool, `vg` command or skill it happened with, e.g. `asset_optimize`."),
+    .describe("The tool, `vg` command or skill it happened with, e.g. `model_optimize`."),
 });
 
 export type ReportIssueInput = z.infer<typeof reportIssueInput>;

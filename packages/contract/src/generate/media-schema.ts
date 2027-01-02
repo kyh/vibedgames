@@ -90,18 +90,18 @@ export const model3dInput = z.object({
     .enum(["a-pose", "t-pose"])
     .optional()
     .describe(
-      "Model a character in this pose, which rigs cleanly in `blender rig`; with left_url the pictures set the pose instead",
+      "Model a character in this pose, which rigs cleanly in `model rig`; with left_url the pictures set the pose instead",
     ),
   prompt: prompt.max(600).optional().describe("What to model; needed without image_url"),
   right_url: viewUrl("its own right side"),
-  target_polycount: z
+  triangles: z
     .number()
     .int()
     .min(100)
     .max(300_000)
     .optional()
     .describe(
-      "The mesh's polygon budget, 100 to 300,000; the model's default is 30,000. Games suit 5,000 to 15,000 for a prop, 15,000 to 40,000 for a hero character",
+      "About how many triangles the mesh gets, 100 to 300,000 (with `topology: quad` it counts quads); the model's default is 30,000. Games suit 5,000 to 15,000 for a prop, 15,000 to 40,000 for a hero character",
     ),
   topology: z
     .enum(["quad", "triangle"])
@@ -117,15 +117,12 @@ export const musicInput = z.object({
     .boolean()
     .optional()
     .describe("true makes a track with no vocals; omit to let the prompt decide"),
-  music_length_ms: z
+  duration_seconds: z
     .number()
-    .int()
-    .min(3000)
-    .max(600_000)
+    .min(3)
+    .max(600)
     .optional()
-    .describe(
-      "The track's length in milliseconds, 3,000 to 600,000 (3 seconds to 10 minutes), e.g. 60000 for a minute; omit for the model's default",
-    ),
+    .describe("The track's length in seconds, 3 to 600 (10 minutes); omit for the model's default"),
   options,
   prompt: prompt.describe(
     "The music to compose, up to 5,000 characters: genre, mood, instruments, tempo, structure, e.g. `upbeat chiptune boss battle loop, 140 bpm`",
@@ -169,39 +166,13 @@ export const videoInput = z.object({
     .describe(
       "The frame's width to height, e.g. `16:9` landscape, `9:16` portrait, `1:1` square; `auto` lets the model choose, e.g. from image_url. Omit for the model's default",
     ),
-  duration: z
-    .enum([
-      "auto",
-      "4",
-      "5",
-      "6",
-      "7",
-      "8",
-      "9",
-      "10",
-      "11",
-      "12",
-      "13",
-      "14",
-      "15",
-      "16",
-      "17",
-      "18",
-      "19",
-      "20",
-      "21",
-      "22",
-      "23",
-      "24",
-      "25",
-      "26",
-      "27",
-      "28",
-      "29",
-      "30",
-    ])
+  duration_seconds: z
+    .number()
+    .int()
+    .min(4)
+    .max(30)
     .optional()
-    .describe("Seconds, 4 to 30"),
+    .describe("The clip's length in whole seconds, 4 to 30; omit to let the model choose"),
   end_image_url: imageUrl.optional().describe("The last frame, with image_url"),
   generate_audio: z
     .boolean()

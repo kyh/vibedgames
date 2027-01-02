@@ -43,7 +43,7 @@ export const finish = async (job: Job, out: string, single = false) => {
   return { ...job, outputs, where: "cloud" };
 };
 
-/** Follows a hosted job until it is done or failed. */
+/** Follows a hosted job until it ends. */
 export const followJob = async (client: Client, first: Job) => {
   let job = first;
 
@@ -60,6 +60,6 @@ export const followJob = async (client: Client, first: Job) => {
   return job;
 };
 
-/** Follows a hosted job by its id until it is done or failed. */
-export const waitForJob = async (client: Client, jobId: string) =>
-  await followJob(client, await client.asset.status({ job_id: jobId, wait_seconds: 20 }));
+/** Follows a hosted job by its id until it ends, asking it to stop first when `action` is `cancel`. */
+export const waitForJob = async (client: Client, jobId: string, action: "cancel" | "status") =>
+  await followJob(client, await client.asset.status({ action, job_id: jobId, wait_seconds: 20 }));

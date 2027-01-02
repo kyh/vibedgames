@@ -43,7 +43,7 @@ const RedeemCode = ({
   const redeem = useMutation(
     orpc.credits.redeem.mutationOptions({
       onSuccess: async (data) => {
-        toast.success(`Added ${formatUsd(data.creditedMicro)} of credit`);
+        toast.success(`Added ${formatUsd(data.credited_micro)} of credit`);
         onRedeemed();
 
         await qc.invalidateQueries({ queryKey: orpc.credits.me.key() });
@@ -162,7 +162,7 @@ const BuyCredits = () => {
   const orpc = useORPC();
 
   const checkout = useMutation(
-    orpc.credits.checkout.mutationOptions({
+    orpc.credits.buy.mutationOptions({
       onSuccess: ({ url }) => {
         window.location.assign(url);
       },
@@ -178,10 +178,10 @@ const BuyCredits = () => {
             type="button"
             variant="secondary"
             aria-label={`Buy $${amountUsd} of credit`}
-            disabled={checkout.isPending && checkout.variables?.amountUsd !== amountUsd}
-            loading={checkout.isPending && checkout.variables?.amountUsd === amountUsd}
+            disabled={checkout.isPending && checkout.variables?.amount_usd !== amountUsd}
+            loading={checkout.isPending && checkout.variables?.amount_usd === amountUsd}
             onClick={() => {
-              checkout.mutate({ amountUsd });
+              checkout.mutate({ amount_usd: amountUsd });
             }}
           >
             ${amountUsd}
@@ -251,7 +251,7 @@ export const CreditsSettings = ({
   }, [payment]);
 
   const redeem =
-    credits.data?.mustVerifyEmail === true ? (
+    credits.data?.must_verify_email === true ? (
       <VerifyEmailToRedeem email={email} />
     ) : (
       <RedeemCode defaultValue={code ?? ""} onRedeemed={onCodeRedeemed} />
@@ -261,7 +261,7 @@ export const CreditsSettings = ({
     <AccountPage
       title="Credits"
       description="Credits pay for generating art, audio and 3D. Deploys, hosting and multiplayer are free."
-      action={credits.data?.mustVerifyEmail === false && redeem}
+      action={credits.data?.must_verify_email === false && redeem}
     >
       {!credits.isError && (
         <div className="mb-12">
@@ -271,21 +271,21 @@ export const CreditsSettings = ({
                 <div>
                   <p className="text-muted-foreground text-xs">Balance</p>
                   <p className="type-display mt-1 text-5xl/13 tabular-nums">
-                    {formatUsd(credits.data.balanceMicro)}
+                    {formatUsd(credits.data.balance_micro)}
                   </p>
                   {payment === "waiting" && (
                     <p className="text-muted-foreground mt-2 text-xs">
                       Waiting for your payment to clear…
                     </p>
                   )}
-                  {!credits.data.purchasesEnabled && (
+                  {!credits.data.purchases_enabled && (
                     <p className="text-muted-foreground mt-2 text-xs">
                       Card payments aren’t open yet.
                     </p>
                   )}
                 </div>
-                {credits.data.purchasesEnabled && <BuyCredits />}
-                {credits.data.mustVerifyEmail && redeem}
+                {credits.data.purchases_enabled && <BuyCredits />}
+                {credits.data.must_verify_email && redeem}
               </div>
             )}
           </SkeletonReveal>
@@ -302,19 +302,19 @@ export const CreditsSettings = ({
         {(entry) => (
           <AccountRow
             key={entry.id}
-            name={kindLabel(entry.kind, entry.deltaMicro)}
+            name={kindLabel(entry.kind, entry.delta_micro)}
             details={
               <p className="truncate">
-                {entry.endpointId}
-                <span className="block sm:hidden">{formatDate(entry.createdAt)}</span>
+                {entry.endpoint_id}
+                <span className="block sm:hidden">{formatDate(entry.created_at)}</span>
               </p>
             }
           >
-            <AccountCell wide>{formatDate(entry.createdAt)}</AccountCell>
+            <AccountCell wide>{formatDate(entry.created_at)}</AccountCell>
             <AccountCell>
-              <span className={cn(entry.deltaMicro > 0 && "text-success")}>
-                {entry.deltaMicro > 0 ? "+" : ""}
-                {formatUsd(entry.deltaMicro)}
+              <span className={cn(entry.delta_micro > 0 && "text-success")}>
+                {entry.delta_micro > 0 ? "+" : ""}
+                {formatUsd(entry.delta_micro)}
               </span>
             </AccountCell>
           </AccountRow>

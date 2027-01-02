@@ -2,7 +2,7 @@
 
 Curated picks across 12 use cases (9 editing, 1 derived maps, 2 quality). The dominant pattern: **instruction-based edit endpoints** (`openai/gpt-image-2.6/flare/edit`, `google/nano-banana-2.1/edit`, `blackforestlabs/flux-3/edit-image`, `fal-ai/nano-banana-pro/edit`) handle most needs. Specialist endpoints come in for outpainting, background removal and high-quality upscaling.
 
-Verify with `vg generate models --endpoint_id <id> --json` before running.
+Verify with `vg generate models --endpoint-id <id> --json` before running.
 
 ## Editing: premium identity-preserving
 

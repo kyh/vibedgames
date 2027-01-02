@@ -2,7 +2,7 @@
 
 One loader for every model: compressed meshes and KTX2 textures work, each file is fetched once, what matters comes first, and leaving an area gives its memory back. Tested on a level that streams models in and out: memory returns to where it began.
 
-1. **Compress first.** `vg asset texture-compress --model_url tower.glb --format ktx2 --max_size 1024 --out tower.glb`, then `vg asset optimize --model_url tower.glb --out tower.glb`. KTX2 stays compressed on the graphics card: a 2048 colour texture takes 22 MB there as PNG, JPEG or WebP, and under 6 MB as KTX2. Files may come out larger than WebP, so use it for what fills memory, such as characters and level textures, and look at normal maps and gradients afterwards.
+1. **Compress first.** `vg model compress-textures --model-url tower.glb --format ktx2 --size 1024 --out tower.glb`, then `vg model optimize --model-url tower.glb --out tower.glb`. KTX2 stays compressed on the graphics card: a 2048 colour texture takes 22 MB there as PNG, JPEG or WebP, and under 6 MB as KTX2. Files may come out larger than WebP, so use it for what fills memory, such as characters and level textures, and look at normal maps and gradients afterwards.
 2. **Host the decoder.** Copy `basis_transcoder.js` and `basis_transcoder.wasm` from `node_modules/three/examples/jsm/libs/basis/` into `public/basis/`. A plain `GLTFLoader` stops with "setKTX2Loader must be called before loading KTX2 textures".
 3. Make **one** `Assets` for the game. `load(url, rank)`: 0 for what the first frame shows, 1 for the level, 2 for what is far off. Call `drop` once for each `load`.
 4. **Bar:** divide `received` by the sizes the build wrote down. Never count files.

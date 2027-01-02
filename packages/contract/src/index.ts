@@ -9,9 +9,11 @@ import { assetContract } from "./asset/asset-contract.ts";
 import { apiKeyContract } from "./auth/api-key-contract.ts";
 import { authContract } from "./auth/auth-contract.ts";
 import { connectedAppsContract } from "./auth/connected-apps-contract.ts";
+import { blenderContract } from "./blender/blender-contract.ts";
 import { creditsContract } from "./credits/credits-contract.ts";
 import { gamesContract } from "./games/games-contract.ts";
 import { generateContract } from "./generate/generate-contract.ts";
+import { modelContract } from "./model/model-contract.ts";
 import { playtestContract } from "./playtest/playtest-contract.ts";
 import { referencesContract } from "./references/references-contract.ts";
 import { reportContract } from "./report/report-contract.ts";
@@ -23,10 +25,12 @@ export const contract = {
   apiKeys: apiKeyContract,
   asset: assetContract,
   auth: authContract,
+  blender: blenderContract,
   connectedApps: connectedAppsContract,
   credits: creditsContract,
   games: gamesContract,
   generate: generateContract,
+  model: modelContract,
   playtest: playtestContract,
   references: referencesContract,
   report: reportContract,

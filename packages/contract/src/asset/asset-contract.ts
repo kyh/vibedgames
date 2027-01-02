@@ -2,75 +2,18 @@ import { recipeCliName } from "./workflow.ts";
 import type { AnySchema, ContractBuilderWithInputOutput } from "@orpc/contract";
 import { protectedBase, requiresScope } from "../base.ts";
 import { documented } from "../openapi.ts";
-import { KEEP_DAYS } from "../keep-days.ts";
 import { z } from "zod";
 
-import { inspectInput, optimizeInput } from "./asset-schema.ts";
-import {
-  blenderSessionInput,
-  blenderSearchInput,
-  byHostedToolProcedure,
-  byRecipeProcedure,
-  HOSTED_ASSET_TOOLS,
-  hostedToolInput,
-  RECIPE_HOSTING,
-  RECIPES,
-  SCENE_IDLE_SECONDS,
-  statusInput,
-} from "./recipe-schema.ts";
-import type {
-  AssetRecipe,
-  HostedAssetToolName,
-  HostedToolProcedure,
-  RecipeProcedure,
-} from "./recipe-schema.ts";
-
-const vec3 = z.tuple([z.number(), z.number(), z.number()]);
-
-const assetStats = z.object({
-  animations: z
-    .array(
-      z.object({
-        channels: z.number().int(),
-        duration_seconds: z.number(),
-        name: z.string(),
-      }),
-    )
-    .describe("Each animation clip, by the name a loader finds it under"),
-  bounds: z
-    .object({ max: vec3, min: vec3, size: vec3 })
-    .describe("The default scene's bounding box in metres, y up"),
-  bytes: z.number().int().describe("The GLB's size in bytes"),
-  extensions: z.array(z.string()).describe("The glTF extensions the file uses"),
-  materials: z.number().int(),
-  meshes: z.number().int(),
-  skins: z
-    .array(z.object({ joints: z.number().int(), name: z.string() }))
-    .describe("Each skeleton and its joint count"),
-  textures: z
-    .array(
-      z.object({
-        bytes: z.number().int(),
-        height: z.number().int().nullable(),
-        mime: z.string(),
-        name: z.string(),
-        width: z.number().int().nullable(),
-      }),
-    )
-    .describe("Each texture image, its pixel size and bytes"),
-  triangles: z.number().int(),
-  vertices: z.number().int(),
-});
-
-const processed = z.object({
-  model_url: z.string().describe("The processed GLB's URL, to download or pass to the next step"),
-  stats: assetStats,
-});
+import { IMAGE_TOOLS } from "./image-tools.ts";
+import type { ImageToolName } from "./image-tools.ts";
+import { byRecipeProcedure, RECIPE_HOSTING, RECIPES, statusInput } from "./recipe-schema.ts";
+import type { AssetRecipe, RecipeProcedure } from "./recipe-schema.ts";
 
 const FOR_GAMES =
   "Only for assets of a game the user is building; do not call it for media that has nothing to do with a game.";
 
-const asset = (summary: string, description: string) =>
+/** The base of every procedure that makes or reads a game's assets: its scope, errors and docs. */
+export const asset = (summary: string, description: string) =>
   protectedBase.meta(requiresScope("generate")).meta(
     documented({
       description: `${description} ${FOR_GAMES}`,
@@ -79,12 +22,10 @@ const asset = (summary: string, description: string) =>
     }),
   );
 
-const free = "Runs on Vibedgames' servers and is not billed.";
-
 /** A hosted recipe job as every procedure that starts or follows one answers it. */
 export const recipeJob = z.object({
   cost_usd: z.number().nullable().describe("What the job billed, once it ended"),
-  error: z.string().nullable().describe("Why the job failed"),
+  error: z.string().nullable().describe("Why the job failed or stopped"),
   job_id: z
     .string()
     .nullable()
@@ -102,7 +43,7 @@ export const recipeJob = z.object({
   recipe: z.string(),
   result: z.json().nullable().describe("What the recipe measured or reports, once done"),
   seconds: z.number().nullable().describe("How long it ran"),
-  status: z.enum(["queued", "running", "done", "failed"]),
+  status: z.enum(["queued", "running", "done", "failed", "cancelled"]),
 });
 
 const recipeAsset = (name: AssetRecipe) => {
@@ -110,7 +51,7 @@ const recipeAsset = (name: AssetRecipe) => {
 
   return asset(
     recipe.title,
-    `${recipe.description} ${"hosting" in recipe ? recipe.hosting : `${RECIPE_HOSTING} Backs \`${recipeCliName(name)}\`.`}`,
+    `${recipe.description} ${RECIPE_HOSTING} Backs \`${recipeCliName(name)}\`.`,
   )
     .input(recipe.input)
     .output(recipeJob);
@@ -133,67 +74,36 @@ type RecipeContract = {
   >;
 };
 
-const hostedTool = (name: HostedAssetToolName) => {
-  const tool: (typeof HOSTED_ASSET_TOOLS)[HostedAssetToolName] = HOSTED_ASSET_TOOLS[name];
+const imageTool = <T extends z.ZodObject>(name: ImageToolName, input: T) => {
+  const tool: (typeof IMAGE_TOOLS)[ImageToolName] = IMAGE_TOOLS[name];
 
   return asset(
     tool.title,
-    `${tool.description} Inputs go in through \`input_urls\` or \`archive_url\`; returns every file it writes as an output, and what it printed as \`result.stdout\`. ${RECIPE_HOSTING} Backs \`vg asset ${name} --where cloud\`; with a shell, \`vg asset ${name}\` runs it free on the user's machine.`,
+    `${tool.description} Returns every file it writes as an output, and what it printed as \`result.stdout\`. ${RECIPE_HOSTING} With a shell, \`vg asset ${name}\` does the same free on the user's machine.`,
   )
-    .input(hostedToolInput)
+    .input(input)
     .output(recipeJob);
 };
 
-type HostedToolContract = Record<HostedToolProcedure, ReturnType<typeof hostedTool>>;
-
-const sceneAsset = <T extends z.ZodObject>(recipe: {
-  title: string;
-  description: string;
-  input: T;
-}) =>
-  asset(
-    recipe.title,
-    `${recipe.description} Runs in the session's warm cloud Blender, billed by the second, including the time it stays warm between calls (up to ${SCENE_IDLE_SECONDS / 60} minutes after the last). Poll job_status with job_id.`,
-  )
-    .input(recipe.input)
-    .output(recipeJob);
-
 export const assetContract = {
-  blenderSession: asset(
-    "Manage Blender scenes",
-    `Create, resume, list, fork, restore or delete a private Blender scene. Fork optionally accepts a revision. Restore requires one. A scene is deleted ${KEEP_DAYS} days after its last use once its newest revision is exported whole; list shows when.`,
-  )
-    .input(blenderSessionInput)
-    .output(z.json()),
-  blenderSearchAssets: asset("Search Blender assets", "Find CC0 Poly Haven assets to import by id.")
-    .input(blenderSearchInput)
-    .output(z.json()),
-  blenderExecuteCode: sceneAsset(RECIPES["blender-execute-code"]),
-  blenderGetSceneInfo: sceneAsset(RECIPES["blender-get-scene-info"]),
-  blenderPreview: sceneAsset(RECIPES["blender-preview"]),
-  blenderImportAsset: sceneAsset(RECIPES["blender-import-asset"]),
-  blenderExport: sceneAsset(RECIPES["blender-export"]),
-  blenderRender: sceneAsset(RECIPES["blender-render"]),
-
   ...byRecipeProcedure<RecipeContract>(recipeAsset),
-  ...byHostedToolProcedure<HostedToolContract>(hostedTool),
-  inspectModel: asset(
-    "Inspect a 3D model",
-    `Reports what a GLB holds: triangles and vertices, its bounding box in metres, materials, each texture's pixel size and bytes, each skeleton's joints, each animation clip's name and length, and the extensions it uses. Use it before placing a generated model and after asset optimize to check the result. ${free} Backs \`vg asset inspect-model\`.`,
-  )
-    .input(inspectInput)
-    .output(assetStats),
-
-  optimize: asset(
-    "Normalize, simplify and compress a 3D model",
-    `Makes a GLB game-ready in one pass: turns a z-up model y-up, turns it by \`yaw_degrees\` (e.g. -90 to turn a model facing +x to face +z), scales it to a height or size in metres, moves its pivot to its feet or centre, simplifies it to a triangle budget, removes duplicate and unused data, and quantizes and meshopt-compresses it (\`compress\`). \`strip_meshes\` keeps only the skeleton and animations, for clip files. Textures pass through unchanged (\`asset texture-compress\` shrinks them). Run it on every model \`generate 3d\` or \`blender add-animations\` returns before the game loads it. ${free} Backs \`vg asset optimize\`.`,
-  )
-    .input(optimizeInput)
-    .output(processed),
-
+  alignFraming: imageTool("align-framing", IMAGE_TOOLS["align-framing"].input),
+  chromaClean: imageTool("chroma-clean", IMAGE_TOOLS["chroma-clean"].input),
+  compareReference: imageTool("compare-reference", IMAGE_TOOLS["compare-reference"].input),
+  inspectAseprite: imageTool("inspect-aseprite", IMAGE_TOOLS["inspect-aseprite"].input),
+  inspectImage: imageTool("inspect-image", IMAGE_TOOLS["inspect-image"].input),
+  manifestCheck: imageTool("manifest-check", IMAGE_TOOLS["manifest-check"].input),
+  normalizeCanvas: imageTool("normalize-canvas", IMAGE_TOOLS["normalize-canvas"].input),
+  packSpritesheet: imageTool("pack-spritesheet", IMAGE_TOOLS["pack-spritesheet"].input),
+  pixelSnapper: imageTool("pixel-snapper", IMAGE_TOOLS["pixel-snapper"].input),
+  scaleImage: imageTool("scale-image", IMAGE_TOOLS["scale-image"].input),
+  sliceSpritesheet: imageTool("slice-spritesheet", IMAGE_TOOLS["slice-spritesheet"].input),
+  spriteBaseline: imageTool("sprite-baseline", IMAGE_TOOLS["sprite-baseline"].input),
+  spritePresets: imageTool("sprite-presets", IMAGE_TOOLS["sprite-presets"].input),
+  spritePrompt: imageTool("sprite-prompt", IMAGE_TOOLS["sprite-prompt"].input),
   status: asset(
-    "Follow an asset recipe job",
-    "Reports a recipe job's state, and once it is done its output files and result. Waits up to wait_seconds for it to end. Backs `vg job status`.",
+    "Follow or cancel an asset recipe job",
+    "Reports a recipe job's state, and once it is done its output files and result; `cancel` stops it. Waits up to wait_seconds for it to end. Backs `vg job status`.",
   )
     .input(statusInput)
     .output(recipeJob),

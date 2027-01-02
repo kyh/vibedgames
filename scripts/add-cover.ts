@@ -28,8 +28,8 @@ const addCover = async (slug: string, file: string) => {
 
   const body = readFileSync(file);
 
-  const { coverUrl, upload } = await createClient().games.cover({
-    contentType,
+  const { cover_url: coverUrl, upload } = await createClient().games.cover({
+    content_type: contentType,
     sha256: createHash("sha256").update(body).digest("hex"),
     size: body.byteLength,
     slug,

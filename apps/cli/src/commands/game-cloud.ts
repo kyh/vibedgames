@@ -48,7 +48,7 @@ export const runGameInCloud = async (argv: readonly string[], build?: string) =>
 
   const job = await followJob(client, started);
 
-  if (job.status === "failed") {
+  if (job.status !== "done") {
     die(job.error ?? "vg playtest run failed on Vibedgames.");
   }
 

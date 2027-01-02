@@ -37,7 +37,7 @@ const runArgs = {
     description: `Control scheme: a preset (${PRESET_NAMES.join(", ")}) or a JSON file. Default: the game's window.__GAME_PLAYTEST__ if it publishes one, else ${DEFAULT_PRESET}.`,
     type: "string",
   },
-  expectProgress: {
+  "expect-progress": {
     description: "Assert the objective advances (score rises) during the run.",
     type: "boolean",
   },
@@ -51,8 +51,8 @@ const runArgs = {
     type: "string",
   },
   headed: { description: "Show the browser.", type: "boolean" },
-  keepOpen: { description: "Leave the page open afterwards.", type: "boolean" },
-  minDisplacement: {
+  "keep-open": { description: "Leave the page open afterwards.", type: "boolean" },
+  "min-displacement": {
     description:
       "Per-decision movement that proves input works, in the units of the game's player.x/y (default 5 — pixels; a game in world units needs far less). Overrides the scheme's.",
     type: "string",
@@ -62,13 +62,13 @@ const runArgs = {
     description: "Save a picture of the game as play starts to this PNG.",
     type: "string",
   },
-  pinMove: {
+  "pin-move": {
     description:
       "Hold this one move for the whole run and never call the model — for tuning a reflex deterministically, for free. The report's decisions are then yours, not the model's.",
     type: "string",
   },
   seed: { default: "12345", description: "Seed for the game's RNG.", type: "string" },
-  tickMs: {
+  "tick-ms": {
     default: String(DEFAULT_TICK_MS),
     description: `Minimum time each decision's inputs stay held (ms). The default caps the playtester near a fast player's cadence; 0 = as fast as decisions arrive.`,
     type: "string",
@@ -87,17 +87,17 @@ const runArgs = {
 
 interface ParsedArgs {
   controls?: string;
-  expectProgress?: boolean;
+  "expect-progress"?: boolean;
   game?: string;
   goal?: string;
   headed?: boolean;
-  keepOpen?: boolean;
-  minDisplacement?: string;
+  "keep-open"?: boolean;
+  "min-displacement"?: string;
   model: string;
   out?: string;
-  pinMove?: string;
+  "pin-move"?: string;
   seed: string;
-  tickMs: string;
+  "tick-ms": string;
   ticks: string;
   url?: string;
 }
@@ -157,27 +157,27 @@ const settingsFrom = (args: ParsedArgs) => {
   }
 
   return {
-    expectProgress: args.expectProgress === true,
+    expectProgress: args["expect-progress"] === true,
     explicitControls: args.controls === undefined ? null : readControlsArg(args.controls),
     goal: args.goal ?? null,
     headed: args.headed === true,
-    keepOpen: args.keepOpen === true,
+    keepOpen: args["keep-open"] === true,
     minDisplacement:
-      args.minDisplacement === undefined
+      args["min-displacement"] === undefined
         ? null
         : numberArg(
-            args.minDisplacement,
+            args["min-displacement"],
             "--min-displacement",
             (n) => Number.isFinite(n) && n > 0,
             "a positive number",
           ),
     model: args.model,
     out: args.out ?? null,
-    pinMove: args.pinMove ?? null,
+    pinMove: args["pin-move"] ?? null,
     seed: numberArg(args.seed, "--seed", Number.isFinite, "a finite number"),
     target: isFilled(args.game) ? `game:${args.game ?? ""}` : (args.url ?? ""),
     tickMs: numberArg(
-      args.tickMs,
+      args["tick-ms"],
       "--tick-ms",
       (n) => Number.isFinite(n) && n >= 0 && n <= 5000,
       "between 0 and 5000 milliseconds",

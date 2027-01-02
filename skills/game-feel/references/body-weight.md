@@ -5,7 +5,7 @@ holds for 3D clips, sprite frames and jointed 2D characters alike. **Weight
 comes from the order in which the body moves, not from its speed**: slowing a
 weightless swing gives a slow weightless swing.
 
-Numbers marked "measured" come from the clips `blender_rig` puts on a
+Numbers marked "measured" come from the clips `model_rig` puts on a
 character, with contact taken as the hand's fastest moment. Golf and walking
 numbers come from motion-capture studies (Sources, below). The rest are
 starting points.

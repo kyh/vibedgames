@@ -112,19 +112,23 @@ const balanceCommand = defineCommand({
     const client = createClient();
 
     try {
-      const { balanceMicro, entries, purchasesEnabled } = await client.credits.me();
+      const {
+        balance_micro: balanceMicro,
+        entries,
+        purchases_enabled: purchasesEnabled,
+      } = await client.credits.me();
 
       const payload = {
         balance_micro: balanceMicro,
         balance_usd: balanceMicro / MICRO_PER_USD,
         entries: entries.map((e) => ({
-          created_at: e.createdAt.toISOString(),
-          delta_micro: e.deltaMicro,
-          endpoint_id: e.endpointId,
+          created_at: e.created_at.toISOString(),
+          delta_micro: e.delta_micro,
+          endpoint_id: e.endpoint_id,
           id: e.id,
           kind: e.kind,
           note: e.note,
-          request_id: e.requestId,
+          request_id: e.request_id,
         })),
         purchases_enabled: purchasesEnabled,
       };
@@ -144,10 +148,10 @@ const balanceCommand = defineCommand({
       const now = new Date();
 
       const rows = entries.slice(0, MAX_ENTRIES_SHOWN).map((e) => ({
-        amount: formatSignedUsd(e.deltaMicro),
-        endpoint: e.endpointId ?? "",
-        label: kindLabel(e.kind, e.deltaMicro),
-        when: formatWhen(e.createdAt, now),
+        amount: formatSignedUsd(e.delta_micro),
+        endpoint: e.endpoint_id ?? "",
+        label: kindLabel(e.kind, e.delta_micro),
+        when: formatWhen(e.created_at, now),
       }));
 
       const amountWidth = Math.max(...rows.map((r) => r.amount.length));
@@ -198,9 +202,10 @@ const redeemCommand = defineCommand({
     requireLogin();
 
     try {
-      const { balanceMicro, creditedMicro } = await createClient().credits.redeem({
-        code: args.code,
-      });
+      const { balance_micro: balanceMicro, credited_micro: creditedMicro } =
+        await createClient().credits.redeem({
+          code: args.code,
+        });
 
       const payload = {
         balance_micro: balanceMicro,
@@ -260,7 +265,7 @@ const buyCommand = defineCommand({
     requireLogin();
 
     try {
-      const { url } = await createClient().credits.checkout({ amountUsd });
+      const { url } = await createClient().credits.buy({ amount_usd: amountUsd });
 
       if (writeStructured({ amount_usd: amountUsd, url }, args)) {
         return;

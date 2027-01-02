@@ -7,7 +7,7 @@ Buildings from parameters: bays, storeys, share of windows, damage and a seed. E
 - `damage` 0.35 has lost a corner and 0.7 is a ruin. What is left always stands on something: 90 random ruins, no floating piece. These ruins are stairs of whole panels, so add a torn panel, bare brick and roof beams to `kit` before anyone looks closely.
 - Vary the roof line, width and what stands in front before you vary details. Look at three neighbours together.
 - **Export with the data on each piece**: `blender_export` keeps it. In your own script pass `export_extras=True`. In three.js it is `userData`: `kind`, `building`, `anchored` and `reach`, which is what `SupportGraph` asks for.
-- **In the game**, draw them with `KitPieces` and bring them down with `SupportGraph` and `collapse` (`3d-action` → `modules/destruction.md`). `vg asset optimize` keeps the pieces, their names and their data.
+- **In the game**, draw them with `KitPieces` and bring them down with `SupportGraph` and `collapse` (`3d-action` → `modules/destruction.md`). `vg model optimize` keeps the pieces, their names and their data.
 - **Rocks, roots and idols** come from [`melt.md`](melt.md), and trees, rocks and scanned surfaces from `blender_search_assets`. Spread them with `threejs` → `modules/scatter.md`.
 
 ```python

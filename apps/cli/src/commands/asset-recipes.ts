@@ -14,22 +14,31 @@ import { defineCommand } from "citty";
 import { consola } from "consola";
 import { z } from "zod";
 
-import { assetCommands } from "@repo/contract/asset/workflow";
 import type { RouterOutputs } from "@repo/contract";
 import type {
   AssetRecipe,
+  ModelRecipe,
   RecipeInput,
   RecipeName,
   RecipeTool,
 } from "@repo/contract/asset/recipe-schema";
 import type { RecipeFiles, Tools } from "@repo/recipes";
-import { fileFields, recipeProcedure, RECIPES } from "@repo/contract/asset/recipe-schema";
+import {
+  ASSET_RECIPES,
+  fileFields,
+  isModelRecipe,
+  MODEL_RECIPES,
+  modelProcedure,
+  recipeProcedure,
+  RECIPES,
+} from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { exec, findTools, hasTools, runRecipe } from "@repo/recipes";
 import { GltfInputError, mergeClipsGlb, SkeletonMismatchError } from "@repo/recipes/gltf";
 
 import type { JsonObject, JsonValue } from "../lib/types.ts";
 import { createClient } from "../lib/api.ts";
+import { flagName } from "../lib/media-args.ts";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
 import { uploadFile } from "../lib/media-upload.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
@@ -68,11 +77,11 @@ const dropScratch = () => {
 
 const flagOf = (argv: string[], key: string) => {
   for (const [i, arg] of argv.entries()) {
-    if (arg === `--${key}`) {
+    if (arg === `--${flagName(key)}`) {
       return { index: i + 1, value: argv[i + 1] };
     }
 
-    if (arg.startsWith(`--${key}=`)) {
+    if (arg.startsWith(`--${flagName(key)}=`)) {
       return { index: i, inline: true, value: arg.slice(key.length + 3) };
     }
   }
@@ -100,12 +109,12 @@ const packFolders = async (name: RecipeName, argv: string[], tools: Tools) => {
     }
 
     if (tools.tar === undefined) {
-      throw new Error(`--${key} is a folder; packing it needs tar on PATH.`);
+      throw new Error(`--${flagName(key)} is a folder; packing it needs tar on PATH.`);
     }
 
     const tarball = path.join(scratchDir("vg-pack-"), `${key}.tar`);
     await exec(tools.tar, ["-cf", tarball, "-C", path.resolve(folder), "."]);
-    next[flag.index] = flag.inline === true ? `--${key}=${tarball}` : tarball;
+    next[flag.index] = flag.inline === true ? `--${flagName(key)}=${tarball}` : tarball;
   });
 
   return next;
@@ -145,7 +154,7 @@ const splitInput = async (name: RecipeName, input: JsonObject) => {
     } else if (list.success) {
       files[key] = await runInOrder(list.data, async (item) => await fetchOne(key, item));
     } else {
-      throw new Error(`--${key} takes a path or URL.`);
+      throw new Error(`--${flagName(key)} takes a path or URL.`);
     }
   });
 
@@ -159,7 +168,7 @@ const fail = (message: string): never => {
 };
 
 const toolsFor: (name: RecipeName, argv: string[]) => readonly RecipeTool[] = (name, argv) =>
-  name === "texture-compress" && flagOf(argv, "format")?.value === "ktx2"
+  name === "compress-textures" && flagOf(argv, "format")?.value === "ktx2"
     ? [...RECIPES[name].tools, "ktx"]
     : RECIPES[name].tools;
 
@@ -252,15 +261,20 @@ const mergeHere = async (argv: string[], out: string) => {
 
 type Client = ReturnType<typeof createClient>;
 
-const submit = async <N extends AssetRecipe>(client: Client, name: N, input: RecipeInput<N>) => {
-  // SAFETY: asset.<recipeProcedure(name)> is the procedure whose input schema is RECIPES[name].input (asset-contract.ts derives it), so it takes RecipeInput<N>.
+type FileRecipe = AssetRecipe | ModelRecipe;
+
+const procedureOf = (client: Client, name: FileRecipe) =>
+  isModelRecipe(name) ? client.model[modelProcedure(name)] : client.asset[recipeProcedure(name)];
+
+const submit = async <N extends FileRecipe>(client: Client, name: N, input: RecipeInput<N>) => {
+  // SAFETY: a recipe's procedure takes RECIPES[name].input, alone or (blender.export and blender.render) as one of two, so it takes RecipeInput<N>.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- TypeScript cannot correlate a generic recipe with its procedure's input type
-  const run = client.asset[recipeProcedure(name)] as (input: RecipeInput<N>) => Promise<Job>;
+  const run = procedureOf(client, name) as (input: RecipeInput<N>) => Promise<Job>;
 
   return await run(input);
 };
 
-const runInCloud = async (name: AssetRecipe, argv: string[], out: string) => {
+const runInCloud = async (name: FileRecipe, argv: string[], out: string) => {
   const client = createClient();
   const schema = RECIPES[name].input;
 
@@ -278,7 +292,7 @@ const runInCloud = async (name: AssetRecipe, argv: string[], out: string) => {
 
   const job = await followJob(client, await submit(client, name, parsed.data));
 
-  if (job.status === "failed") {
+  if (job.status !== "done") {
     fail(`${name} failed: ${job.error ?? "no reason given"}`);
   }
 
@@ -299,7 +313,7 @@ const placeOutputs = (outputs: { name: string; path: string }[], target: string)
   only.path = target;
 };
 
-export const recipeCommand = (name: AssetRecipe) => {
+const recipeCommand = (name: FileRecipe) => {
   const fields = RECIPES[name].input.shape;
 
   const args = {
@@ -366,6 +380,7 @@ export const recipeCommand = (name: AssetRecipe) => {
 };
 
 const recipeStatusArgs = {
+  cancel: { description: "Stop the job. It bills the time it ran.", type: "boolean" },
   job_id: { description: "The job id a recipe returned.", required: true, type: "positional" },
   out: { description: "Folder to download the outputs to, once done.", type: "string" },
   ...outputArgs,
@@ -373,10 +388,18 @@ const recipeStatusArgs = {
 
 export const recipeStatusCommand = defineCommand({
   args: recipeStatusArgs,
-  meta: { description: "Follow a hosted recipe job and download its outputs.", name: "status" },
+  meta: {
+    description: "Follow or cancel a hosted recipe job and download its outputs.",
+    name: "status",
+  },
   run: async ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, recipeStatusArgs);
-    const job = await waitForJob(createClient(), args.job_id);
+
+    const job = await waitForJob(
+      createClient(),
+      args.job_id,
+      args.cancel === true ? "cancel" : "status",
+    );
 
     const report =
       args.out === undefined || args.out === "" ? job : await finish(job, path.resolve(args.out));
@@ -385,16 +408,25 @@ export const recipeStatusCommand = defineCommand({
       consola.log(JSON.stringify(report, null, 2));
     }
 
-    if (job.status === "failed") {
-      fail(`${job.recipe} failed: ${job.error ?? "no reason given"}`);
+    if (args.cancel === true && job.status === "done") {
+      consola.warn("It finished before it could be stopped.");
+    }
+
+    if (job.status === "failed" || (job.status === "cancelled" && args.cancel !== true)) {
+      fail(`${job.recipe} ${job.status}: ${job.error ?? "no reason given"}`);
     }
   },
 });
 
-const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-model"]);
+const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-threejs"]);
 
-export const recipeCommands = Object.fromEntries(
-  assetCommands
-    .filter((name) => !CUSTOM_COMMANDS.has(name))
-    .map((name) => [name, recipeCommand(name)]),
+export const assetRecipeCommands = Object.fromEntries(
+  ASSET_RECIPES.filter((name) => !CUSTOM_COMMANDS.has(name)).map((name) => [
+    name,
+    recipeCommand(name),
+  ]),
+);
+
+export const modelRecipeCommands = Object.fromEntries(
+  MODEL_RECIPES.map((name) => [name, recipeCommand(name)]),
 );

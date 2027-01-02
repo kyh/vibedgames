@@ -61,6 +61,8 @@ export const INTERRUPTED =
 
 const callKey = (jobId: string) => `call:${jobId}`;
 
+const CANCELLED = "Cancelled.";
+
 const SETTLE_WAIT_MS = 60_000;
 
 const IDLE_MS = SCENE_IDLE_SECONDS * 1000;
@@ -74,6 +76,13 @@ const IDLE_MS = SCENE_IDLE_SECONDS * 1000;
 export class SceneContainer extends DurableObject<Env> {
   private queue: Promise<unknown> = Promise.resolve();
   private readonly calls = new Map<string, Promise<string>>();
+  private readonly waiting = new Set<string>();
+  private current: {
+    cancelled: boolean;
+    jobId: string;
+    saving: boolean;
+    startedAt: number;
+  } | null = null;
   private settled: Promise<unknown> = Promise.resolve();
   private gate: { at: number; open: () => void } | null = null;
 
@@ -99,8 +108,43 @@ export class SceneContainer extends DurableObject<Env> {
     return await next;
   }
 
+  /**
+   * Stops a call that waits its turn or runs, and answers the seconds it ran; null when it is too
+   * late: it ended, or its edit is being saved. A script cannot be interrupted, so a running call
+   * stops its container, and the next one reopens the scene as it was before.
+   */
+  async cancel(jobId: string) {
+    if (this.waiting.delete(jobId)) {
+      return 0;
+    }
+
+    const { current } = this;
+
+    if (current?.jobId !== jobId || current.saving) {
+      return null;
+    }
+
+    current.cancelled = true;
+    await stopContainer(this.ctx);
+
+    return (Date.now() - current.startedAt) / 1000;
+  }
+
   private async enqueue(call: SceneCall) {
+    this.waiting.add(call.jobId);
+
     const next = this.queue.then(async () => {
+      if (!this.waiting.delete(call.jobId)) {
+        return JSON.stringify({ error: CANCELLED, ok: false });
+      }
+
+      this.current = {
+        cancelled: false,
+        jobId: call.jobId,
+        saving: false,
+        startedAt: Date.now(),
+      };
+
       try {
         if ((await this.ctx.storage.get(callKey(call.jobId))) !== undefined) {
           throw new JobFailureError(INTERRUPTED);
@@ -114,6 +158,8 @@ export class SceneContainer extends DurableObject<Env> {
           error: error instanceof Error ? error.message : String(error),
           ok: false,
         });
+      } finally {
+        this.current = null;
       }
     });
 
@@ -217,6 +263,7 @@ export class SceneContainer extends DurableObject<Env> {
     await startContainer(this.ctx, { idleMs: IDLE_MS, image: "blender" });
     await this.loadRevision(call.sessionId, head);
     const files = await this.stage(call);
+    this.refuseCancelled();
 
     try {
       return await withinCap(sceneCallSeconds(call.recipe), async (beginCommit) => {
@@ -255,6 +302,12 @@ export class SceneContainer extends DurableObject<Env> {
       }
 
       throw error;
+    }
+  }
+
+  private refuseCancelled() {
+    if (this.current?.cancelled === true) {
+      throw new JobFailureError(CANCELLED);
     }
   }
 
@@ -358,6 +411,11 @@ export class SceneContainer extends DurableObject<Env> {
 
     const { stream } = await peek(data.body);
     const store = this.env.SCENES.getByName(call.userId);
+    this.refuseCancelled();
+
+    if (this.current !== null) {
+      this.current.saving = true;
+    }
 
     const checkpoint = await store.commit(
       call.sessionId,

@@ -3,18 +3,14 @@ import { ProcedureContract } from "@orpc/contract";
 import { z } from "zod";
 
 import {
-  HOSTED_ASSET_TOOL_NAMES,
-  HOSTED_ASSET_TOOLS,
-  hostedToolProcedure,
+  ASSET_RECIPES,
+  MODEL_RECIPES,
+  modelProcedure,
   recipeProcedure,
 } from "./asset/recipe-schema.ts";
-import type { HostedAssetToolName } from "./asset/recipe-schema.ts";
-import {
-  assetCommands,
-  blenderExportInput,
-  blenderRenderInput,
-  jobStatusInput,
-} from "./asset/workflow.ts";
+import { IMAGE_TOOL_NAMES, IMAGE_TOOLS, imageToolProcedure } from "./asset/image-tools.ts";
+import type { ImageToolName } from "./asset/image-tools.ts";
+import { jobStatusInput } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
 
@@ -58,24 +54,17 @@ const ANY_MODEL =
 const BROWSER_SESSION =
   "manages the account's own access or other people's accounts, so it needs a person signed in on the site: an API key or app token is refused";
 
-const PACKED_FILES: Difference = {
-  names: ["archive_url", "args", "input_names", "input_urls"],
-  why: "the command passes its own flags through as args and packs the files they name",
-};
-
-const recipeCapability: (recipe: (typeof assetCommands)[number]) => Capability = (recipe) => ({
+const recipeCapability: (recipe: (typeof ASSET_RECIPES)[number]) => Capability = (recipe) => ({
   procedures: [contract.asset[recipeProcedure(recipe)]],
 });
 
-const hostedToolCapability: (name: HostedAssetToolName) => Capability = (name) => {
-  const tool = HOSTED_ASSET_TOOLS[name];
-
-  return {
-    noFlag: PACKED_FILES,
-    noTool: "noTool" in tool ? tool.noTool : undefined,
-    procedures: [contract.asset[hostedToolProcedure(name)]],
-  };
-};
+const imageToolCapability: (name: ImageToolName) => Capability = (name) => ({
+  noFlag: {
+    names: Object.keys(IMAGE_TOOLS[name].input.shape).filter((field) => field !== "wait_seconds"),
+    why: "the command runs on this machine and parses its own flags: the same names with dashes, and paths for files",
+  },
+  procedures: [contract.asset[imageToolProcedure(name)]],
+});
 
 /** Capabilities by their command: the words after `vg`. */
 export interface Capabilities {
@@ -94,12 +83,10 @@ export interface CommandReasons {
  * true.
  */
 export const CAPABILITIES: Capabilities = {
-  "asset inspect-model": { procedures: [contract.asset.inspectModel] },
-  "asset optimize": { procedures: [contract.asset.optimize] },
   ...Object.fromEntries(
-    assetCommands.map((recipe) => [`asset ${recipe}`, recipeCapability(recipe)]),
+    ASSET_RECIPES.map((recipe) => [`asset ${recipe}`, recipeCapability(recipe)]),
   ),
-  "asset render-model": {
+  "asset render-threejs": {
     noFlag: {
       names: ["export_name", "project_url"],
       why: "--export is export_name, and the command packs and uploads the project itself",
@@ -108,44 +95,32 @@ export const CAPABILITIES: Capabilities = {
       names: ["export", "help", "keep_harness", "out_dir", "project"],
       why: "the short name for export_name, and the folders on this machine it reads and writes",
     },
-    procedures: [contract.asset.renderModel],
+    procedures: [contract.asset.renderThreejs],
   },
   ...Object.fromEntries(
-    HOSTED_ASSET_TOOL_NAMES.map((name) => [`asset ${name}`, hostedToolCapability(name)]),
+    IMAGE_TOOL_NAMES.map((name) => [`asset ${name}`, imageToolCapability(name)]),
   ),
 
-  "blender add-animations": { procedures: [contract.asset.addAnimations] },
-  "blender bake": { procedures: [contract.asset.bake] },
-  "blender measure": { procedures: [contract.asset.measure] },
-  "blender decimate": { procedures: [contract.asset.decimate] },
-  "blender project-texture": { procedures: [contract.asset.projectTexture] },
-  "blender rig": { procedures: [contract.asset.rig] },
-  "blender execute-code": { procedures: [contract.asset.blenderExecuteCode] },
-  "blender export": {
-    input: blenderExportInput,
-    procedures: [contract.asset.blenderExport, contract.asset.fbxToGlb],
-  },
-  "blender get-scene-info": { procedures: [contract.asset.blenderGetSceneInfo] },
-  "blender import-asset": { procedures: [contract.asset.blenderImportAsset] },
-  "blender preview": { procedures: [contract.asset.blenderPreview] },
-  "blender render": {
-    input: blenderRenderInput,
-    procedures: [contract.asset.blenderRender, contract.asset.render],
-  },
-  "blender search-assets": { procedures: [contract.asset.blenderSearchAssets] },
-  "blender session": { procedures: [contract.asset.blenderSession] },
+  "blender execute-code": { procedures: [contract.blender.executeCode] },
+  "blender export": { procedures: [contract.blender.export] },
+  "blender get-scene-info": { procedures: [contract.blender.getSceneInfo] },
+  "blender import-asset": { procedures: [contract.blender.importAsset] },
+  "blender preview": { procedures: [contract.blender.preview] },
+  "blender render": { procedures: [contract.blender.render] },
+  "blender search-assets": { procedures: [contract.blender.searchAssets] },
+  "blender session": { procedures: [contract.blender.session] },
 
   credits: { procedures: [contract.credits.me] },
   "credits buy": {
-    noFlag: { names: ["amountUsd"], why: "the amount is the command's one positional" },
+    noFlag: { names: ["amount_usd"], why: "the amount is the command's one positional" },
     noTool: NO_CREDIT_SALES,
-    ownFlags: { names: ["amount"], why: "the positional for amountUsd" },
-    procedures: [contract.credits.checkout],
+    ownFlags: { names: ["amount"], why: "the positional for amount_usd" },
+    procedures: [contract.credits.buy],
   },
   "credits redeem": { noTool: NO_CREDIT_SALES, procedures: [contract.credits.redeem] },
   deploy: {
     noFlag: {
-      names: ["bundle", "deploymentId", "files", "name", "presign", "publish", "sourceArchive"],
+      names: ["bundle", "deployment_id", "files", "name", "presign", "publish", "source_archive"],
       why: "the command packs, uploads and publishes the folder in one go, and reads the name from vibedgames.json",
     },
     ownFlags: { names: ["dir"], why: "the folder on this machine to pack" },
@@ -182,7 +157,7 @@ export const CAPABILITIES: Capabilities = {
   "generate sound": { procedures: [contract.generate.sound] },
   "generate speech": { procedures: [contract.generate.speech] },
   "generate upload": {
-    noFlag: { names: ["contentType", "fileName"], why: "the command reads both off the file" },
+    noFlag: { names: ["content_type", "file_name"], why: "the command reads both off the file" },
     ownFlags: { names: ["path"], why: "the file on this machine, which the command also PUTs" },
     procedures: [contract.generate.upload],
   },
@@ -200,6 +175,14 @@ export const CAPABILITIES: Capabilities = {
     },
     procedures: [contract.asset.status, contract.generate.status],
   },
+  ...Object.fromEntries(
+    MODEL_RECIPES.map((recipe) => [
+      `model ${recipe}`,
+      { procedures: [contract.model[modelProcedure(recipe)]] },
+    ]),
+  ),
+  "model inspect": { procedures: [contract.model.inspect] },
+  "model optimize": { procedures: [contract.model.optimize] },
   "playtest run": {
     noFlag: {
       names: ["archive_url", "args", "site"],
@@ -209,16 +192,16 @@ export const CAPABILITIES: Capabilities = {
       names: [
         "build",
         "controls",
-        "expectProgress",
+        "expect_progress",
         "game",
         "goal",
         "headed",
-        "keepOpen",
-        "minDisplacement",
+        "keep_open",
+        "min_displacement",
         "model",
-        "pinMove",
+        "pin_move",
         "seed",
-        "tickMs",
+        "tick_ms",
         "ticks",
         "url",
       ],
@@ -238,6 +221,8 @@ export const CAPABILITIES: Capabilities = {
 /** Commands that never reach the server for their work, so no tool can do it; a group covers its subcommands. */
 export const LOCAL_COMMANDS: CommandReasons = {
   animation: "drives the local Animation Lab browser session and saves evidence on this machine",
+  "asset rebuild-object":
+    "a pipeline of many steps, each driven from a shell on the project's files",
   "asset tilemap-editor": "an editor in this machine's browser, saving to the project's files",
   "blender parts":
     "writes a Python module beside scripts for the Blender on this machine; cloud scenes have it",

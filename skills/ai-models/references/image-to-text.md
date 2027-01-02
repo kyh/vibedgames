@@ -1,6 +1,6 @@
 # Image-to-Text Endpoints
 
-Curated picks for OCR, captioning/VQA, and detection/segmentation. **Moondream 3** is the dominant pick across all three; **Florence-2** and **SAM-3** complete the toolset. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks for OCR, captioning/VQA, and detection/segmentation. **Moondream 3** is the dominant pick across all three; **Florence-2** and **SAM-3** complete the toolset. Verify with `vg generate models --endpoint-id <id> --json` before running.
 
 ## OCR, extract text from image
 

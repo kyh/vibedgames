@@ -28,7 +28,7 @@ export const readUpload = async (
   { max, name }: { max: number; name: string },
 ) => {
   if (keyOfStoredUrl(context, url) === null) {
-    throw invalid(`Upload ${name} first, and pass the \`fileUrl\` generate upload returned.`);
+    throw invalid(`Upload ${name} first, and pass the \`file_url\` generate upload returned.`);
   }
 
   const response = await openFile(context, url);

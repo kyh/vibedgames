@@ -44,7 +44,7 @@ test(
       });
 
       const look = await runRecipe("blender-preview", {
-        params: { ...params, max_size: 64, views: ["front", "right"] },
+        params: { ...params, size: 64, views: ["front", "right"] },
         files,
         out: path.join(root, "look"),
       });
@@ -62,7 +62,7 @@ test(
       assert.ok(withFarHelper);
 
       const framed = await runRecipe("blender-preview", {
-        params: { ...params, max_size: 64, views: ["front", "right"] },
+        params: { ...params, size: 64, views: ["front", "right"] },
         files: { scene: withFarHelper.path },
         out: path.join(root, "framed"),
       });
@@ -81,7 +81,7 @@ test(
         params: {
           ...params,
           frames: [1, 5],
-          max_size: 64,
+          size: 64,
           mode: "frames",
           views: ["front", "right"],
         },

@@ -14,7 +14,7 @@ export interface Tools {
   gltfTransform?: string;
   ktx?: string;
   tar?: string;
-  /** A folder `vite`, `playwright` (with its Chromium) and `three` resolve from, for `render-model`. */
+  /** A folder `vite`, `playwright` (with its Chromium) and `three` resolve from, for `render-threejs`. */
   renderModules?: string;
   /** The `vg` CLI's entry script, which the `tool` recipe runs `asset <tool>` with. */
   vg?: string;

@@ -19,7 +19,7 @@ export const reportContract = {
       z.object({
         created: z.boolean().describe("False when an open issue already had this title."),
         guidance: z.string().describe("Free text for the agent: what to do next."),
-        issueUrl: z.url(),
+        issue_url: z.url(),
         number: z.number().int(),
       }),
     ),

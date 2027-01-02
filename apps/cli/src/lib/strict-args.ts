@@ -81,6 +81,12 @@ export const assertKnownFlags = (rawArgs: string[], argsDef: Record<string, ArgS
     return;
   }
 
-  process.stderr.write(`unrecognized arguments: ${unknown.join(" ")}\n`);
+  const dashed = unknown.map((flag) => flag.replaceAll("_", "-"));
+
+  const hint = dashed.some((flag, i) => flag !== unknown[i])
+    ? ` (flags take dashes: ${dashed.join(" ")})`
+    : "";
+
+  process.stderr.write(`unrecognized arguments: ${unknown.join(" ")}${hint}\n`);
   process.exit(UNRECOGNIZED_EXIT);
 };

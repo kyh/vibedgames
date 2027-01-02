@@ -48,6 +48,7 @@ const STOPPED = "The container stopped before the job finished.";
 const recipeContainer = (image: RecipeImage) =>
   class extends DurableObject<Env> {
     private readonly book = new JobBook(this.ctx.storage);
+    private startedAt: number | null = null;
 
     constructor(ctx: DurableObjectState, env: Env) {
       super(ctx, env);
@@ -58,9 +59,18 @@ const recipeContainer = (image: RecipeImage) =>
     }
 
     override async fetch(request: Request) {
-      return await this.book.route(request, (body) => {
-        this.ctx.waitUntil(this.runJob(body));
-      });
+      return await this.book.route(
+        request,
+        (body) => {
+          this.ctx.waitUntil(this.runJob(body));
+        },
+        async () => {
+          await this.book.cancel(
+            this.startedAt === null ? 0 : (Date.now() - this.startedAt) / 1000,
+          );
+          await stopContainer(this.ctx);
+        },
+      );
     }
 
     override async alarm() {
@@ -93,6 +103,7 @@ const recipeContainer = (image: RecipeImage) =>
           },
         });
         this.ctx.waitUntil(this.watch());
+        this.startedAt = Date.now();
         await this.book.update({ status: "running" });
 
         const staged = await runInOrder(body.files, async (file, index) => ({
@@ -108,6 +119,12 @@ const recipeContainer = (image: RecipeImage) =>
               }),
           ),
         }));
+
+        if (!(await this.book.stillRunning())) {
+          await stopContainer(this.ctx);
+
+          return;
+        }
 
         await withinCap(RECIPES[recipe].capSeconds, async () => {
           await this.execute(recipe, byField(staged), body.params);

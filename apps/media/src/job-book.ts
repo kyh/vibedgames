@@ -97,6 +97,11 @@ export class JobBook {
     await this.update({ endedAt: Date.now(), error, status: "failed" });
   }
 
+  /** Ends a job its owner stopped, after this many seconds of work. */
+  async cancel(seconds: number) {
+    await this.update({ endedAt: Date.now(), error: "Cancelled.", seconds, status: "cancelled" });
+  }
+
   /** Sets the first alarm of a job that starts. */
   async beat() {
     await this.storage.setAlarm(Date.now() + HEARTBEAT_MS);
@@ -148,9 +153,14 @@ export class JobBook {
 
   /**
    * Answers the job routes the web Worker calls: `start` (which calls `begin` once, for a new job),
-   * `final`, one output, and the state with its long-poll.
+   * `cancel` (which calls `stop` for a job that still runs), `final`, one output, and the state with
+   * its long-poll.
    */
-  async route(request: Request, begin: (body: StartBody, jobId: string) => void) {
+  async route(
+    request: Request,
+    begin: (body: StartBody, jobId: string) => void,
+    stop: (jobId: string) => Promise<void>,
+  ) {
     const url = new URL(request.url);
     const out = /^\/jobs\/[^/]+\/out\/(?<name>.+)$/u.exec(url.pathname)?.groups?.name;
     const jobId = /^\/jobs\/(?<id>[^/]+)/u.exec(url.pathname)?.groups?.id ?? "";
@@ -161,6 +171,16 @@ export class JobBook {
       return await this.start(body, () => {
         begin(body, jobId);
       });
+    }
+
+    if (request.method === "POST" && url.pathname.endsWith("/cancel")) {
+      if (await this.stillRunning()) {
+        await stop(jobId);
+      }
+
+      const state = await this.load();
+
+      return state ? json(state) : json({ error: "no such job" }, 404);
     }
 
     if (request.method === "POST" && url.pathname.endsWith("/final")) {

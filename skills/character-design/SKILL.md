@@ -67,7 +67,7 @@ names the task, the catalog names the model. With no model named:
   (`vg generate image`); alternatives by need in `ai-models` →
   `references/text-to-image.md`.
 - Outfit, expression and pose edits that must keep identity: the image-edit
-  default with the approved character in `--image_urls`
+  default with the approved character in `--image-urls`
   (`references/image-to-image.md`).
 - Character video: approve a still first, then the image-to-video default
   (`references/image-to-video.md`; its "Fast / cheap" list for drafts).

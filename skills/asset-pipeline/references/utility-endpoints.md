@@ -6,13 +6,13 @@ Video joins, audio on video and loudness run through `vg asset`, on this machine
 when ffmpeg is installed, else hosted. Use these before any endpoint below:
 
 - `vg asset trailer-render`: cut clips from one or more videos and join them in
-  order (`--clips` in/out points, `--crossfade_seconds`), lay one audio track
-  under them (`--music_url`, `--keep_clip_audio` to keep the clips' own sound),
+  order (`--clips` in/out points, `--crossfade-seconds`), lay one audio track
+  under them (`--music-url`, `--keep-clip-audio` to keep the clips' own sound),
   normalise loudness (`--lufs`, -14 by default) and encode H.264. One clip and
   one track is how audio goes onto a single video
   ([video-with-audio.md](video-with-audio.md)).
 - `vg asset frames-to-video`: encode a folder of PNG or JPEG frames as video,
-  with an optional `--audio_url` track.
+  with an optional `--audio-url` track.
 - `vg asset audio-master`: trim, fade and normalise one audio take
   (`--lufs`, -16 by default).
 - `vg asset inspect-video`: duration, frame rate, size, scene cuts, silences and
@@ -22,7 +22,7 @@ when ffmpeg is installed, else hosted. Use these before any endpoint below:
 ## Endpoints
 
 These are workflow utility candidates for what the `vg asset` tools don't do.
-Verify availability with `vg generate models --endpoint_id <id> --json` or
+Verify availability with `vg generate models --endpoint-id <id> --json` or
 search, then inspect schema before use.
 
 ### Image resize and transform

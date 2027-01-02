@@ -19,7 +19,7 @@ const slugSchema = z
   });
 
 export const fileSchema = z.object({
-  contentType: z.string().min(1).max(127),
+  content_type: z.string().min(1).max(127),
   path: z
     .string()
     .min(1)
@@ -57,7 +57,7 @@ export const sourceInput = z.object({
 
 const inlineFileSchema = z.object({
   content: z.string().describe("The file's text, or with `encoding: url` a generated asset's URL"),
-  contentType: z
+  content_type: z
     .string()
     .min(1)
     .max(127)
@@ -77,7 +77,7 @@ const inlineFileSchema = z.object({
 export type InlineFile = z.infer<typeof inlineFileSchema>;
 
 const presignedFileSchema = fileSchema.extend({
-  contentType: fileSchema.shape.contentType
+  content_type: fileSchema.shape.content_type
     .optional()
     .describe(
       "The MIME type to serve the file with, and the Content-Type to PUT it with, e.g. `image/png`; omit to infer it from the path's extension",
@@ -91,13 +91,13 @@ export const deployInput = z.object({
     .boolean()
     .default(false)
     .describe(
-      "true returns `bundleUpload.url` and `bundleUpload.headers` to PUT the whole built game to as one gzipped tar, `index.html` at its root (`tar -czf game.tgz -C dist .`); a later call with `publish: true` unpacks it. The usual way in. Default false",
+      "true returns `bundle_upload.url` and `bundle_upload.headers` to PUT the whole built game to as one gzipped tar, `index.html` at its root (`tar -czf game.tgz -C dist .`); a later call with `publish: true` unpacks it. The usual way in. Default false",
     ),
-  deploymentId: z
+  deployment_id: z
     .string()
     .optional()
     .describe(
-      "The `deploymentId` an earlier deploy call for this slug returned, to add files to that staged deployment or publish it; omit to stage a new one",
+      "The `deployment_id` an earlier deploy call for this slug returned, to add files to that staged deployment or publish it; omit to stage a new one",
     ),
   files: z
     .array(inlineFileSchema)
@@ -133,9 +133,9 @@ export const deployInput = z.object({
     .boolean()
     .default(false)
     .describe(
-      "With `publish: true`, also keep the deployment's files (up to 64 MB) as the game's forkable source, which fork downloads. Default false; not with `sourceArchive`",
+      "With `publish: true`, also keep the deployment's files (up to 64 MB) as the game's forkable source, which fork downloads. Default false; not with `source_archive`",
     ),
-  sourceArchive: z
+  source_archive: z
     .object({
       bytes: z
         .number()
@@ -152,14 +152,14 @@ export const deployInput = z.object({
     })
     .optional()
     .describe(
-      "Your own forkable source archive (a .tar.gz of the project, what `vg deploy --source` packs), which you PUT to `sourceUpload.url` with `sourceUpload.headers` before publishing; omit for none. Not with `source: true`",
+      "Your own forkable source archive (a .tar.gz of the project, what `vg deploy --source` packs), which you PUT to `source_upload.url` with `source_upload.headers` before publishing; omit for none. Not with `source: true`",
     ),
 });
 
 const COVER_TYPES = ["video/mp4", "video/webm"] as const;
 
 export const coverInput = z.object({
-  contentType: z
+  content_type: z
     .enum(COVER_TYPES)
     .describe("What the video is, and the Content-Type to PUT it with"),
   sha256: fileSchema.shape.sha256.regex(/^[0-9a-f]+$/u),
@@ -186,17 +186,17 @@ const galleryGame = z.object({
   categories: z
     .array(z.enum(GAME_CATEGORIES))
     .describe("Every category it is in, the main one first"),
-  coverUrl: z.url().describe("Landscape cover image"),
+  cover_url: z.url().describe("Landscape cover image"),
   description: z.string(),
   name: z.string(),
-  playUrl: z.url().describe("Where the game runs, in the browser"),
-  portraitUrl: z.url().optional().describe("Portrait cover image"),
+  play_url: z.url().describe("Where the game runs, in the browser"),
+  portrait_url: z.url().optional().describe("Portrait cover image"),
   slug: z.string(),
   tags: z.array(z.enum(GAME_TAGS)),
 });
 
 export const browseOutput = z.object({
-  galleryUrl: z.url().describe("The gallery on the website"),
+  gallery_url: z.url().describe("The gallery on the website"),
   games: z.array(galleryGame),
 });
 

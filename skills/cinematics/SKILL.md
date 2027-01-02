@@ -121,7 +121,7 @@ Then choose the sequence route:
 - Audio-first: generate or upload audio, then plan visual shot lengths.
 - Lip-sync or talking avatar: [character-lipsync.md](references/character-lipsync.md).
 
-Return a shot table with endpoint, request id, prompt summary, local path, and any continuity issues. Join the clips in shot order with `vg asset trailer-render --video_urls … --clips '<in/out per shot>'` (`--crossfade_seconds` for dissolves, `--music_url` for a bed); it runs on this machine when ffmpeg is installed, else hosted.
+Return a shot table with endpoint, request id, prompt summary, local path, and any continuity issues. Join the clips in shot order with `vg asset trailer-render --video-urls … --clips '<in/out per shot>'` (`--crossfade-seconds` for dissolves, `--music-url` for a bed); it runs on this machine when ffmpeg is installed, else hosted.
 
 ## Model routing
 

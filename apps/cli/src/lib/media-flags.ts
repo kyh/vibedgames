@@ -1,7 +1,7 @@
 import { runInOrder } from "@repo/contract/run-in-order";
 import { z } from "zod";
 
-import { parseRunInput, readExplicitLocalFile } from "./media-args.ts";
+import { flagName, parseRunInput, readExplicitLocalFile } from "./media-args.ts";
 import type { LocalFile } from "./media-args.ts";
 import { isJsonNumber, isJsonString } from "./types.ts";
 import type { JsonObject, JsonValue } from "./types.ts";
@@ -67,7 +67,7 @@ export const mediaFlagArgs = (fields: Fields) =>
         const many = kind === "array" ? " Repeat or comma-separate." : "";
 
         return [
-          key,
+          flagName(key),
           {
             description:
               `${describe(schema) || key.replaceAll("_", " ")}.${many}${local}`.replaceAll(
@@ -133,7 +133,9 @@ export const readMediaInput = async (
     const file = readExplicitLocalFile(value);
 
     if (!file) {
-      throw new Error(`--${key}: no file at ${value}, and it is not an http(s) or data: URL.`);
+      throw new Error(
+        `--${flagName(key)}: no file at ${value}, and it is not an http(s) or data: URL.`,
+      );
     }
 
     return await upload(file);
@@ -141,7 +143,7 @@ export const readMediaInput = async (
 
   await runInOrder(Object.entries(fields), async ([key, schema]) => {
     const kind = kindOf(schema);
-    const value = kind === "boolean" && raw[`no-${key}`] === true ? false : raw[key];
+    const value = kind === "boolean" && raw[`no_${key}`] === true ? false : raw[key];
 
     if (value === undefined || key === "wait_seconds") {
       return;

@@ -15,6 +15,9 @@ const RUN_RESERVED_FLAGS = new Set([
   "--provider",
 ]);
 
+/** A field's flag: `model_url` is `--model-url`, as `inspect_model` is `inspect-model`. */
+export const flagName = (field: string) => field.replaceAll("_", "-");
+
 const assign = (out: JsonObject, key: string, value: JsonValue) => {
   const existing = out[key];
 
@@ -64,7 +67,8 @@ const parseValue = (raw: string) => {
 };
 
 /**
- * Parse `--<key> value` pairs from argv into a JS object, JSON-decoding
+ * Parse `--<key> value` pairs from argv into a JS object keyed by field (`--image-url` is
+ * `image_url`), JSON-decoding
  * values that look like JSON (true/false/null/numbers/objects/arrays) and
  * leaving everything else as a string. The parse-value behavior is stable
  * so skills targeting this surface produce the same input shapes.
@@ -104,7 +108,7 @@ export const parseRunInput = (argv: string[]) => {
       continue;
     }
 
-    const key = name.slice(2);
+    const key = name.slice(2).replaceAll("-", "_");
 
     if (inlineValue !== undefined) {
       assign(out, key, parseValue(inlineValue));

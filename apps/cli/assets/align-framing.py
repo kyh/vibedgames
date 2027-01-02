@@ -2,7 +2,7 @@
 """Framing alignment and crop-zoom for the review gates.
 
 Tier-1 (`diagnose-render`) compares frame-aligned silhouette masks, but the
-shared camera (`vg asset render-model`) leaves a fixed margin while references
+shared camera (`vg asset render-threejs`) leaves a fixed margin while references
 usually fill their frame — so a correct model false-fails on framing alone.
 This tool measures the subject bbox of BOTH images (plain-background product
 shots), then crops the render so the subject fills its frame the way the

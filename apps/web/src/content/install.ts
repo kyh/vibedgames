@@ -69,7 +69,7 @@ export const installCli: Landing = {
         {
           text: "Sprites, tilesets, 3D models, music, sound effects and voice, from the same terminal.",
           title: "Art and audio",
-          tools: ["vg generate", "vg asset", "vg blender"],
+          tools: ["vg generate", "vg asset", "vg model", "vg blender"],
         },
         {
           text: "Shared, host-authoritative state with a hook and a room name.",

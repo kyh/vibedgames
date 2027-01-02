@@ -1,6 +1,6 @@
 import type { Accessor, Document, Node, Primitive, Scene, Skin } from "@gltf-transform/core";
 import type { RouterOutputs } from "@repo/contract";
-import type { optimizeInput } from "@repo/contract/asset/asset-schema";
+import type { optimizeInput } from "@repo/contract/model/model-schema";
 import type { addAnimationsInput } from "@repo/contract/asset/recipe-schema";
 import type { z } from "zod";
 import { ImageUtils, Logger, WebIO } from "@gltf-transform/core";
@@ -19,7 +19,7 @@ import { GltfInputError } from "./input-error.ts";
 
 export { GltfInputError } from "./input-error.ts";
 
-type Stats = RouterOutputs["asset"]["inspectModel"];
+type Stats = RouterOutputs["model"]["inspect"];
 
 type OptimizeOptions = Omit<z.infer<typeof optimizeInput>, "model_url">;
 
@@ -275,14 +275,14 @@ const wrapScene = (doc: Document, scene: Scene) => {
 };
 
 const scaleFor = (size: Vec3, options: OptimizeOptions) => {
-  if (options.height !== undefined) {
-    return size[1] > 0 ? options.height / size[1] : 1;
+  if (options.height_meters !== undefined) {
+    return size[1] > 0 ? options.height_meters / size[1] : 1;
   }
 
-  if (options.size !== undefined) {
+  if (options.length_meters !== undefined) {
     const longest = Math.max(...size);
 
-    return longest > 0 ? options.size / longest : 1;
+    return longest > 0 ? options.length_meters / longest : 1;
   }
 
   return 1;
@@ -290,30 +290,31 @@ const scaleFor = (size: Vec3, options: OptimizeOptions) => {
 
 const needsNormalize = (options: OptimizeOptions) =>
   options.up_axis === "z" ||
-  options.yaw_degrees !== undefined ||
-  options.height !== undefined ||
-  options.size !== undefined ||
+  options.turn_degrees !== undefined ||
+  options.height_meters !== undefined ||
+  options.length_meters !== undefined ||
   options.origin !== undefined;
 
 const normalize = (doc: Document, options: OptimizeOptions) => {
-  if (options.height !== undefined && options.size !== undefined) {
-    throw new GltfInputError({ message: "Give height or size, not both." });
+  if (options.height_meters !== undefined && options.length_meters !== undefined) {
+    throw new GltfInputError({ message: "Give height_meters or length_meters, not both." });
   }
 
   const scene = sceneOf(doc);
   const pivot: Node = wrapScene(doc, scene);
   const upright = options.up_axis === "z" ? axisAngle([1, 0, 0], -90) : axisAngle([1, 0, 0], 0);
-  const rotation = multiply(axisAngle([0, 1, 0], options.yaw_degrees ?? 0), upright);
+  const rotation = multiply(axisAngle([0, 1, 0], options.turn_degrees ?? 0), upright);
   pivot.setRotation(rotation);
 
   const { max: hi, min: lo } = getBounds(scene);
 
   if (
     !hi.every(Number.isFinite) &&
-    (options.height ?? options.size ?? options.origin) !== undefined
+    (options.height_meters ?? options.length_meters ?? options.origin) !== undefined
   ) {
     throw new GltfInputError({
-      message: "This model has no meshes, so height, size and origin have nothing to measure.",
+      message:
+        "This model has no meshes, so height_meters, length_meters and origin have nothing to measure.",
     });
   }
 
@@ -375,8 +376,8 @@ export const optimizeGlb = async (bytes: Uint8Array, options: OptimizeOptions) =
     stripMeshes(doc);
   }
 
-  if (options.target_triangles !== undefined && !options.strip_meshes) {
-    await simplifyTo(doc, options.target_triangles, options.simplify_error, meshoptimizer);
+  if (options.triangles !== undefined && !options.strip_meshes) {
+    await simplifyTo(doc, options.triangles, options.simplify_error, meshoptimizer);
   }
 
   await doc.transform(dedup(), resample(), prune({ keepLeaves: !options.strip_meshes }));

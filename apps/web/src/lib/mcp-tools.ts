@@ -1,9 +1,4 @@
-import {
-  assetCommands,
-  blenderExportInput,
-  blenderRenderInput,
-  jobStatusInput,
-} from "@repo/contract/asset/workflow";
+import { jobStatusInput } from "@repo/contract/asset/workflow";
 import type { ORPCContext } from "@repo/service/orpc";
 import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
@@ -11,10 +6,16 @@ import { DEPLOY_DESCRIPTION, deployOutput } from "@repo/contract/games/games-con
 import { deployInput } from "@repo/contract/games/games-schema";
 import { skillsInput } from "@repo/contract/skills/skills-schema";
 import {
-  HOSTED_ASSET_TOOL_NAMES,
-  HOSTED_ASSET_TOOLS,
-  hostedToolProcedure,
+  IMAGE_TOOL_NAMES,
+  IMAGE_TOOLS,
+  imageToolProcedure,
+} from "@repo/contract/asset/image-tools";
+import {
+  ASSET_RECIPES,
+  MODEL_RECIPES,
+  modelProcedure,
   recipeProcedure,
+  RECIPES,
 } from "@repo/contract/asset/recipe-schema";
 import {
   imageInput,
@@ -67,7 +68,7 @@ const external = { ...mutates, openWorldHint: true } as const;
 const tool = os.$context<McpContext>();
 
 const recipeTools = Object.fromEntries(
-  assetCommands.map((recipe) => {
+  ASSET_RECIPES.map((recipe) => {
     const name = `asset_${recipe.replaceAll("-", "_")}`;
 
     return [
@@ -75,22 +76,37 @@ const recipeTools = Object.fromEntries(
       asTool(appRouter.asset[recipeProcedure(recipe)], {
         annotations: external,
         name,
-        title: `Run the ${recipe} recipe`,
+        title: RECIPES[recipe].title,
       }),
     ];
   }),
 );
 
-const hostedTools = Object.fromEntries(
-  HOSTED_ASSET_TOOL_NAMES.filter((name) => !("noTool" in HOSTED_ASSET_TOOLS[name])).map((name) => {
+const modelTools = Object.fromEntries(
+  MODEL_RECIPES.map((recipe) => {
+    const name = `model_${recipe.replaceAll("-", "_")}`;
+
+    return [
+      name,
+      asTool(appRouter.model[modelProcedure(recipe)], {
+        annotations: external,
+        name,
+        title: RECIPES[recipe].title,
+      }),
+    ];
+  }),
+);
+
+const imageTools = Object.fromEntries(
+  IMAGE_TOOL_NAMES.map((name) => {
     const toolName = `asset_${name.replaceAll("-", "_")}`;
 
     return [
       toolName,
-      asTool(appRouter.asset[hostedToolProcedure(name)], {
+      asTool(appRouter.asset[imageToolProcedure(name)], {
         annotations: external,
         name: toolName,
-        title: HOSTED_ASSET_TOOLS[name].title,
+        title: IMAGE_TOOLS[name].title,
       }),
     ];
   }),
@@ -114,7 +130,7 @@ const generateTools = {
         name: "job_status",
         title: "Follow a job",
         description:
-          "For Blender, assets or playtests, supply job_id. For generation, supply endpoint_id and request_id with action status, result (once COMPLETED; settles billing) or cancel. wait_seconds waits for the job to end first. Never resubmit a pending job.",
+          "For a Blender, model, asset or playtest job, supply job_id, with action cancel to stop it. For generation, supply endpoint_id and request_id with action status, result (once COMPLETED; settles billing) or cancel. wait_seconds waits for the job to end first. Never resubmit a pending job.",
       }),
     )
     .input(jobStatusInput)
@@ -127,7 +143,7 @@ const generateTools = {
   generate_upload: asTool(appRouter.generate.upload, {
     annotations: external,
     description:
-      "Upload a game asset, model input or built game archive. PUT the bytes to `uploadUrl` within 15 minutes with the returned `headers`. Pass `fileUrl` to the next tool, for example as `archive_url` for playtest_run. Publishing uses deploy's own upload slot.",
+      "Upload a game asset, model input or built game archive. PUT the bytes to `upload_url` within 15 minutes with the returned `headers`. Pass `file_url` to the next tool, for example as `archive_url` for playtest_run. Publishing uses deploy's own upload slot.",
     name: "generate_upload",
     title: "Upload a game file",
   }),
@@ -136,7 +152,7 @@ const generateTools = {
 type Deployed = z.infer<typeof deployOutput>;
 
 const publishCall = (slug: string, deploymentId: string) =>
-  `call deploy with slug "${slug}", deploymentId "${deploymentId}" and publish: true`;
+  `call deploy with slug "${slug}", deployment_id "${deploymentId}" and publish: true`;
 
 /** What to tell the agent after a `deploy` call, from the slug and what the call staged or published. */
 export const deployGuidance = (slug: string, deployed: Deployed) => {
@@ -146,9 +162,9 @@ export const deployGuidance = (slug: string, deployed: Deployed) => {
 
   const steps = [];
 
-  if (deployed.bundleUpload) {
+  if (deployed.bundle_upload) {
     steps.push(
-      "PUT the built game as a gzipped tar with index.html at its root to bundleUpload.url using bundleUpload.headers.",
+      "PUT the built game as a gzipped tar with index.html at its root to bundle_upload.url using bundle_upload.headers.",
     );
   }
 
@@ -156,15 +172,15 @@ export const deployGuidance = (slug: string, deployed: Deployed) => {
     steps.push("PUT each file in uploads to its url with its headers.");
   }
 
-  if (deployed.sourceUpload) {
-    steps.push("PUT the source archive to sourceUpload.url using sourceUpload.headers.");
+  if (deployed.source_upload) {
+    steps.push("PUT the source archive to source_upload.url using source_upload.headers.");
   }
 
   if (steps.length > 0) {
-    return `${steps.join(" ")} Complete all uploads within 15 minutes, then ${publishCall(slug, deployed.deploymentId)}.`;
+    return `${steps.join(" ")} Complete all uploads within 15 minutes, then ${publishCall(slug, deployed.deployment_id)}.`;
   }
 
-  return `Staged ${deployed.fileCount} files. Add more with deploymentId "${deployed.deploymentId}", or ${publishCall(slug, deployed.deploymentId)} to go live.`;
+  return `Staged ${deployed.file_count} files. Add more with deployment_id "${deployed.deployment_id}", or ${publishCall(slug, deployed.deployment_id)} to go live.`;
 };
 
 const generationGuidance = (
@@ -204,7 +220,7 @@ const mediaTools = {
     .meta(
       titledTool({
         annotations: external,
-        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with asset_optimize's \`yaw_degrees: -90\`); a low \`target_polycount\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to blender_decimate, then blender_rig. Next: asset_optimize scales it, sets its pivot and triangle budget and compresses it for loading; asset_inspect_model checks the result. ${forGames} ${billed}`,
+        description: `Generates a textured 3D game model (GLB) from a prompt, from an image in \`image_url\`, or from up to four views of one subject when \`back_url\`, \`left_url\` or \`right_url\` join it, so the sides you can't see in one picture aren't guessed (\`${MEDIA_MODELS.model3d.join("`, `")}\`; the last runs when \`left_url\` is given, and its model arrives 1 m tall facing +x, so turn it with model_optimize's \`turn_degrees: -90\`); a low \`triangles\` suits games. To animate a character, model it with \`pose_mode\` and pass its GLB (\`model_urls.glb\`) to model_decimate, then model_rig. Next: model_optimize scales it, sets its pivot and triangle budget and compresses it for loading; model_inspect checks the result. ${forGames} ${billed}`,
         name: "generate_3d",
         title: "Generate a 3D game model",
       }),
@@ -369,11 +385,13 @@ export const tools = {
         title: "Credit balance",
       }),
     )
-    .output(z.object({ balanceMicro: z.number().int(), entries: z.array(creditEntry) }))
+    .output(z.object({ balance_micro: z.number().int(), entries: z.array(creditEntry) }))
     .handler(async ({ context }) => {
-      const { balanceMicro, entries } = await call(appRouter.credits.me, undefined, { context });
+      const { balance_micro: balanceMicro, entries } = await call(appRouter.credits.me, undefined, {
+        context,
+      });
 
-      return { balanceMicro, entries: entries.slice(0, LEDGER_ENTRIES) };
+      return { balance_micro: balanceMicro, entries: entries.slice(0, LEDGER_ENTRIES) };
     }),
   deploy: tool
     .meta(requiresScope("games:write"))
@@ -407,110 +425,59 @@ export const tools = {
     name: "fork",
     title: "Fork a game's source",
   }),
-  asset_inspect_model: asTool(appRouter.asset.inspectModel, {
+  model_inspect: asTool(appRouter.model.inspect, {
     annotations: { ...readOnly, openWorldHint: true },
-    name: "asset_inspect_model",
+    name: "model_inspect",
     title: "Inspect a 3D model",
   }),
-  asset_optimize: asTool(appRouter.asset.optimize, {
+  model_optimize: asTool(appRouter.model.optimize, {
     annotations: external,
-    name: "asset_optimize",
+    name: "model_optimize",
     title: "Optimize a 3D model",
   }),
-  blender_session: asTool(appRouter.asset.blenderSession, {
+  blender_session: asTool(appRouter.blender.session, {
     annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
     name: "blender_session",
     title: "Manage Blender scenes",
   }),
-  blender_search_assets: asTool(appRouter.asset.blenderSearchAssets, {
+  blender_search_assets: asTool(appRouter.blender.searchAssets, {
     annotations: { ...readOnly, openWorldHint: true },
     name: "blender_search_assets",
     title: "Search Poly Haven",
   }),
-  blender_execute_code: asTool(appRouter.asset.blenderExecuteCode, {
+  blender_execute_code: asTool(appRouter.blender.executeCode, {
     annotations: external,
     name: "blender_execute_code",
     title: "Execute Blender Python",
   }),
-  blender_get_scene_info: asTool(appRouter.asset.blenderGetSceneInfo, {
+  blender_get_scene_info: asTool(appRouter.blender.getSceneInfo, {
     annotations: external,
     name: "blender_get_scene_info",
     title: "Inspect Blender scene",
   }),
-  blender_preview: asTool(appRouter.asset.blenderPreview, {
+  blender_preview: asTool(appRouter.blender.preview, {
     annotations: external,
     name: "blender_preview",
     title: "Preview Blender scene",
   }),
-  blender_import_asset: asTool(appRouter.asset.blenderImportAsset, {
+  blender_import_asset: asTool(appRouter.blender.importAsset, {
     annotations: external,
     name: "blender_import_asset",
     title: "Import into Blender",
   }),
-  blender_bake: asTool(appRouter.asset.bake, {
+  blender_export: asTool(appRouter.blender.export, {
     annotations: external,
-    name: "blender_bake",
-    title: "Bake mesh maps",
+    name: "blender_export",
+    title: "Export a Blender scene",
   }),
-  blender_measure: asTool(appRouter.asset.measure, {
+  blender_render: asTool(appRouter.blender.render, {
     annotations: external,
-    name: "blender_measure",
-    title: "Measure pictures to model from",
+    name: "blender_render",
+    title: "Render through a scene's camera",
   }),
-  blender_decimate: asTool(appRouter.asset.decimate, {
-    annotations: external,
-    name: "blender_decimate",
-    title: "Decimate a model",
-  }),
-  blender_project_texture: asTool(appRouter.asset.projectTexture, {
-    annotations: external,
-    name: "blender_project_texture",
-    title: "Project pictures onto a model",
-  }),
-  blender_rig: asTool(appRouter.asset.rig, {
-    annotations: external,
-    name: "blender_rig",
-    title: "Rig and animate a character",
-  }),
-  blender_add_animations: asTool(appRouter.asset.addAnimations, {
-    annotations: external,
-    name: "blender_add_animations",
-    title: "Add animations to a character",
-  }),
-  blender_export: generateTool
-    .meta(
-      titledTool({
-        annotations: external,
-        name: "blender_export",
-        title: "Export a Blender scene or convert a file",
-        description:
-          "Supply session_id to export GLB, FBX, OBJ, USD or the complete blend scene. Set bake_size when the GLB's materials use noise, ramps or bump, which it otherwise drops. Or supply model_url to convert an FBX or OBJ directly to GLB. Billed from $0.01. Follow job_id with job_status.",
-      }),
-    )
-    .input(blenderExportInput)
-    .handler(async ({ context, input }) =>
-      "session_id" in input
-        ? await call(appRouter.asset.blenderExport, input, { context })
-        : await call(appRouter.asset.fbxToGlb, input, { context }),
-    ),
-  blender_render: generateTool
-    .meta(
-      titledTool({
-        annotations: external,
-        name: "blender_render",
-        title: "Render a camera or turntable",
-        description:
-          "Supply session_id for a scene camera or model_url for a GLB turntable. One frame returns a still. Set frames above one for video. Billed from $0.01. Follow job_id with job_status.",
-      }),
-    )
-    .input(blenderRenderInput)
-    .handler(async ({ context, input }) =>
-      "session_id" in input
-        ? await call(appRouter.asset.blenderRender, input, { context })
-        : await call(appRouter.asset.render, input, { context }),
-    ),
+  ...modelTools,
   ...recipeTools,
-  ...hostedTools,
+  ...imageTools,
   playtest_run: asTool(appRouter.playtest.run, {
     annotations: external,
     name: "playtest_run",

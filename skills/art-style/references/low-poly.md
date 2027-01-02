@@ -51,7 +51,7 @@ ball, so bring the triangle count down first:
 - Built-in shapes: `IcosahedronGeometry(r, 1)` for trees and rocks,
   `ConeGeometry(r, h, 7)`, `CapsuleGeometry(r, l, 2, 7)`.
 - Models: about 50–500 triangles for a prop and 500–1,500 for a hero.
-  `vg asset inspect-model` counts them, `vg asset optimize --target_triangles` lowers
+  `vg model inspect` counts them, `vg model optimize --triangles` lowers
   them, and `ai-models` → `references/3d.md` names the generator that takes a
   face count.
 - Ground: triangles as wide as the hero is tall, or wider.

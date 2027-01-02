@@ -35,7 +35,7 @@ export interface DecisionProviderConfig {
 }
 
 /**
- * Server-held Stripe config behind `credits.checkout` and the
+ * Server-held Stripe config behind `credits.buy` and the
  * `/api/stripe/webhook` route (see credits/stripe.ts). Either key missing
  * turns its half off: checkout answers 412, the webhook 412.
  */

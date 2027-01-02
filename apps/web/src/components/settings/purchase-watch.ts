@@ -1,7 +1,7 @@
 const WATCH_MS = 60_000;
 
 interface Watch {
-  entries: readonly { createdAt: Date; kind: string }[] | undefined;
+  entries: readonly { created_at: Date; kind: string }[] | undefined;
   /** When the credits were last asked for, whether or not they came. */
   now: number;
   /** When the page opened after they paid, or null if they haven't been. */
@@ -18,7 +18,7 @@ export const purchaseWatch = ({ entries, now, since }: Watch) => {
   }
 
   const landed = entries?.some(
-    ({ createdAt, kind }) => kind === "purchase" && createdAt.getTime() > since - WATCH_MS,
+    ({ created_at, kind }) => kind === "purchase" && created_at.getTime() > since - WATCH_MS,
   );
 
   if (landed === true) {

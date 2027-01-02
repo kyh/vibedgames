@@ -27,17 +27,17 @@ export const uploadFile: (client: Client, file: LocalFile) => Promise<string> = 
   }
 
   const slot = await client.generate.upload({
-    contentType: file.contentType,
-    fileName: file.filename,
+    content_type: file.contentType,
+    file_name: file.filename,
   });
 
   const body = await openAsBlob(file.path, { type: file.contentType });
-  const res = await fetch(slot.uploadUrl, { body, headers: slot.headers, method: "PUT" });
+  const res = await fetch(slot.upload_url, { body, headers: slot.headers, method: "PUT" });
 
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     throw new Error(`Upload failed for ${file.filename}: ${res.status} ${res.statusText} ${text}`);
   }
 
-  return slot.fileUrl;
+  return slot.file_url;
 };

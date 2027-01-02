@@ -2,7 +2,7 @@
 
 Thousands of rocks, trees, crates or grass clumps that cost a few draw calls. The world is cut into square chunks; each chunk that the camera can see is drawn at the detail its distance asks for, and everything else is skipped. Tested with 20,000 rocks of 5,000 triangles: 4 draw calls and 1.1 million triangles instead of 50 million, and choosing them takes 0.06 ms a frame.
 
-1. Make the levels from one model. It is free and runs on this computer: `vg asset optimize --model_url rock.glb --target_triangles 2500 --simplify_error 0.1 --out rock-near.glb`, then the same with 500 and 80. A model with several materials costs that many calls per level, so give scenery one.
+1. Make the levels from one model. It is free and runs on this computer: `vg model optimize --model-url rock.glb --triangles 2500 --simplify-error 0.1 --out rock-near.glb`, then the same with 500 and 80. A model with several materials costs that many calls per level, so give scenery one.
 2. `until` is where a level ends, in metres. The change must not show: move it out until you can't see it, then check on a phone. The last `until` is where the thing disappears, so hide that in haze.
 3. Place by rule, not evenly: Poisson-disk points, thinned by slope, height and distance to paths, in clumps, with a turn and 0.8–1.3 of size each. Clutter in a room or a street has its own rules: `art-direction` → `references/rendering-techniques.md`, "Procedural clutter".
 4. `chunk` is 20 m for undergrowth and 60 m for trees. Smaller chunks cull better and cost more per frame.
@@ -40,7 +40,7 @@ interface Chunk {
 }
 
 /**
- * A mesh's geometry with its own place in the model baked in. `vg asset optimize` stores small whole
+ * A mesh's geometry with its own place in the model baked in. `vg model optimize` stores small whole
  * numbers and keeps their scale on the node, so they become ordinary numbers first.
  */
 const baked = ({ geometry, matrixWorld }: Mesh) => {

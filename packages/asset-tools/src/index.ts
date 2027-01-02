@@ -66,8 +66,6 @@ export {
   parseJsonText,
 } from "./asset/json.ts";
 
-export { LuaParseError, type LuaValue, parseLua } from "./asset/lua.ts";
-
 export {
   createTilemapEditor,
   DEFAULT_MAP_HEIGHT,
@@ -80,7 +78,6 @@ export {
 export {
   autoDetectManifest,
   checkManifest,
-  exportManifest,
   extractManifestPaths,
   type ManifestCheck,
   MANIFEST_CANDIDATES,

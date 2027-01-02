@@ -1,6 +1,7 @@
 import { defineCommand } from "citty";
 
-import { assetCommands, blenderCommands } from "@repo/contract/asset/workflow";
+import { ASSET_RECIPES, MODEL_RECIPES } from "@repo/contract/asset/recipe-schema";
+import { blenderCommands } from "@repo/contract/asset/workflow";
 
 import { ASSET_TOOLS } from "./asset-tools.ts";
 
@@ -21,6 +22,7 @@ const SUBCOMMANDS = [
   "fork",
   "generate",
   "asset",
+  "model",
   "job",
   "blender",
   "credits",
@@ -49,12 +51,9 @@ const GENERATE_SUBCOMMANDS = [
   "remove-background",
 ];
 
-const ASSET_SUBCOMMANDS = [
-  "inspect-model",
-  "optimize",
-  ...assetCommands,
-  ...Object.keys(ASSET_TOOLS),
-];
+const ASSET_SUBCOMMANDS = [...ASSET_RECIPES, ...Object.keys(ASSET_TOOLS)];
+
+const MODEL_SUBCOMMANDS = ["inspect", "optimize", ...MODEL_RECIPES];
 
 const JOB_SUBCOMMANDS = ["status"];
 const JOB_FLAGS = ["--result", "--cancel", "--logs", "--download", "--out", "--json", "--field"];
@@ -67,7 +66,7 @@ const GENERATE_FLAGS = [
   "--status",
   "--limit",
   "--cursor",
-  "--endpoint_id",
+  "--endpoint-id",
   "--expand",
   "--format",
   "--json",
@@ -127,6 +126,14 @@ _vg_completions() {
       COMPREPLY=( $(compgen -W "${COMMON_FLAGS.join(" ")}" -- "$cur") )
       return
       ;;
+    model)
+      if [[ $COMP_CWORD -eq 2 ]]; then
+        COMPREPLY=( $(compgen -W "${MODEL_SUBCOMMANDS.join(" ")} ${COMMON_FLAGS.join(" ")}" -- "$cur") )
+        return
+      fi
+      COMPREPLY=( $(compgen -W "${COMMON_FLAGS.join(" ")}" -- "$cur") )
+      return
+      ;;
     *)
       COMPREPLY=( $(compgen -W "${COMMON_FLAGS.join(" ")}" -- "$cur") )
       return
@@ -148,6 +155,7 @@ _vg() {
   local -a job_flags
   job_flags=(${JOB_FLAGS.join(" ")})
   asset_subs=(${ASSET_SUBCOMMANDS.map((s) => `"${s}"`).join(" ")})
+  model_subs=(${MODEL_SUBCOMMANDS.map((s) => `"${s}"`).join(" ")})
   common_flags=(${COMMON_FLAGS.map((s) => `"${s}"`).join(" ")})
 
   if (( CURRENT == 2 )); then
@@ -179,6 +187,13 @@ _vg() {
     asset)
       if (( CURRENT == 3 )); then
         _values "vg asset subcommand" "\${asset_subs[@]}" "\${common_flags[@]}"
+        return
+      fi
+      _values "vg flag" "\${common_flags[@]}"
+      ;;
+    model)
+      if (( CURRENT == 3 )); then
+        _values "vg model subcommand" "\${model_subs[@]}" "\${common_flags[@]}"
         return
       fi
       _values "vg flag" "\${common_flags[@]}"
@@ -234,6 +249,10 @@ ${JOB_SUBCOMMANDS.map(
 ${ASSET_SUBCOMMANDS.map(
   (sub) =>
     `complete -c vg -n '__fish_seen_subcommand_from asset; and not __fish_seen_subcommand_from ${ASSET_SUBCOMMANDS.join(" ")}' -a '${sub}'`,
+).join("\n")}
+${MODEL_SUBCOMMANDS.map(
+  (sub) =>
+    `complete -c vg -n '__fish_seen_subcommand_from model; and not __fish_seen_subcommand_from ${MODEL_SUBCOMMANDS.join(" ")}' -a '${sub}'`,
 ).join("\n")}
 ${otherFlagLines.join("\n")}
 `;

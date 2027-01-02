@@ -97,7 +97,7 @@ Then encode the folder as H.264 (`--crf 14` for a master), on this machine
 when ffmpeg is installed, else hosted:
 
 ```bash
-vg asset frames-to-video --frames_url ./take-03/ --fps 60 --crf 14 --out ./trailer/take-03 --json
+vg asset frames-to-video --frames-url ./take-03/ --fps 60 --crf 14 --out ./trailer/take-03 --json
 ```
 
 Install ffmpeg for real takes. The hosted fallback packs the folder as one

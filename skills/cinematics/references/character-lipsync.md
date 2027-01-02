@@ -22,8 +22,8 @@ URL_FACE=$(vg generate upload ./portrait.jpg --field url)
 URL_AUDIO=$(vg generate upload ./speech.mp3 --field url)
 
 vg generate run veed/fabric-1.0 \
- --image_url "$URL_FACE" \
- --audio_url "$URL_AUDIO" \
+ --image-url "$URL_FACE" \
+ --audio-url "$URL_AUDIO" \
  --async \
  --json
 ```
@@ -50,8 +50,8 @@ URL_AUDIO=$(vg generate speech \
 
 # Step 2: animate the portrait with the generated audio
 vg generate run veed/fabric-1.0 \
- --image_url "$URL_FACE" \
- --audio_url "$URL_AUDIO" \
+ --image-url "$URL_FACE" \
+ --audio-url "$URL_AUDIO" \
  --async \
  --json
 ```
@@ -60,7 +60,7 @@ Alternative: `veed/fabric-1.0/text` accepts text directly when supported.
 
 ```bash
 vg generate run veed/fabric-1.0/text \
- --image_url "$URL_FACE" \
+ --image-url "$URL_FACE" \
  --text "The gate won't hold. Get to the tower." \
  --async \
  --json
@@ -70,9 +70,9 @@ For an avatar with optional visual direction (gestures, framing):
 
 ```bash
 vg generate run fal-ai/creatify/aurora \
- --image_url "$URL_FACE" \
- --audio_url "$URL_AUDIO" \
- --visual_direction "soft side lighting, slight head tilt, medium close-up" \
+ --image-url "$URL_FACE" \
+ --audio-url "$URL_AUDIO" \
+ --visual-direction "soft side lighting, slight head tilt, medium close-up" \
  --async \
  --json
 ```
@@ -86,8 +86,8 @@ URL_VIDEO=$(vg generate upload ./original-video.mp4 --field url)
 URL_AUDIO=$(vg generate upload ./new-speech.mp3 --field url)
 
 vg generate run fal-ai/sync-lipsync/v2 \
- --video_url "$URL_VIDEO" \
- --audio_url "$URL_AUDIO" \
+ --video-url "$URL_VIDEO" \
+ --audio-url "$URL_AUDIO" \
  --async \
  --json
 ```
@@ -137,4 +137,4 @@ Frequently exposed:
 - Clean audio (no music behind speech) lip-syncs more accurately.
 - For TTS-driven flows, generate a short test (one sentence) before committing to a full script, voice matching matters.
 - Keep first attempts under 10 seconds; longer clips often introduce drift.
-- The talking clip already carries its speech. To put music or ambience under it, or join several lines into one scene, use `vg asset trailer-render` with `--keep_clip_audio` ([video-with-audio.md](../../asset-pipeline/references/video-with-audio.md)).
+- The talking clip already carries its speech. To put music or ambience under it, or join several lines into one scene, use `vg asset trailer-render` with `--keep-clip-audio` ([video-with-audio.md](../../asset-pipeline/references/video-with-audio.md)).

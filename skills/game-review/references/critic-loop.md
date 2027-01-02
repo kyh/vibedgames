@@ -61,7 +61,7 @@ normal runs.
    the shared manifest at `$PROJECT_ROOT/captures/MANIFEST.md`.
 3. **Motion frames** — record video across a real run (boot/title, core loop,
    a decisive action, its outcomes, every HUD state), then slice 8–12 evenly spaced frames
-   into `motion/`: run `vg asset inspect-video --video_url run.webm`
+   into `motion/`: run `vg asset inspect-video --video-url run.webm`
    once to read `frame_count`, then again with `--frames 0,90,180,...` spaced
    by it and `--out motion`, which writes `frame-<index>.png`. Not live
    screenshots: a capture stalls the renderer while the clock runs, so it can

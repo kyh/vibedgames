@@ -15,7 +15,7 @@ export const redeemInput = z.object({
 });
 
 export const checkoutInput = z.object({
-  amountUsd: z
+  amount_usd: z
     .number()
     .int("amount must be whole dollars")
     .min(MIN_PURCHASE_USD)

@@ -5,9 +5,9 @@ import { documented } from "../openapi.ts";
 import { checkoutInput, redeemInput } from "./credits-schema.ts";
 
 export const creditEntry = z.object({
-  createdAt: z.date(),
-  deltaMicro: z.number().int().describe("Signed micro-USD: positive is a grant or refund."),
-  endpointId: z.string().nullable(),
+  created_at: z.date(),
+  delta_micro: z.number().int().describe("Signed micro-USD: positive is a grant or refund."),
+  endpoint_id: z.string().nullable(),
   id: z.string(),
   kind: z.enum([
     "signup_grant",
@@ -19,16 +19,16 @@ export const creditEntry = z.object({
     "generation_release",
   ]),
   note: z.string().nullable(),
-  requestId: z.string().nullable(),
+  request_id: z.string().nullable(),
 });
 
 export const creditsContract = {
-  checkout: protectedBase
+  buy: protectedBase
     .meta(requiresScope("credits:write"))
     .meta(
       documented({
         description:
-          "Starts a card payment for `amountUsd` of generation credit and returns a hosted checkout URL for a person to open. The credit lands once the payment clears, usually within seconds of paying. 412 while card purchases aren't open (`purchasesEnabled` is false on `credits.me`).",
+          "Starts a card payment for `amount_usd` of generation credit and returns a hosted checkout URL for a person to open. The credit lands once the payment clears, usually within seconds of paying. 412 while card purchases aren't open (`purchases_enabled` is false on `credits.me`).",
         errors: [412, 502],
         summary: "Buy credits",
       }),
@@ -47,17 +47,17 @@ export const creditsContract = {
     )
     .output(
       z.object({
-        balanceMicro: z.number().int(),
+        balance_micro: z.number().int(),
         entries: z.array(creditEntry),
-        mustVerifyEmail: z
+        must_verify_email: z
           .boolean()
           .describe(
             "True until the caller confirms their email address; `credits.redeem` answers 412 meanwhile.",
           ),
-        purchasesEnabled: z
+        purchases_enabled: z
           .boolean()
           .describe(
-            "Whether `credits.checkout` takes card payments; when false, credit comes from codes.",
+            "Whether `credits.buy` takes card payments; when false, credit comes from codes.",
           ),
       }),
     ),
@@ -73,5 +73,5 @@ export const creditsContract = {
       }),
     )
     .input(redeemInput)
-    .output(z.object({ balanceMicro: z.number().int(), creditedMicro: z.number().int() })),
+    .output(z.object({ balance_micro: z.number().int(), credited_micro: z.number().int() })),
 };

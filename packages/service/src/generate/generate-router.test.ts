@@ -5,6 +5,7 @@ import type { JsonValue } from "@repo/contract/json";
 import { creditEntry, generation } from "@repo/db/drizzle-schema";
 import { user } from "@repo/db/drizzle-schema-auth";
 import { call, ORPCError } from "@orpc/server";
+import { z } from "zod";
 
 import { createAuth } from "../identity/auth.ts";
 import { eq } from "@repo/db";
@@ -585,7 +586,7 @@ describe("generate.upload", () => {
 
     const slot = await call(
       generateRouter.upload,
-      { contentType: "image/png", fileName: "my ref.png" },
+      { content_type: "image/png", file_name: "my ref.png" },
       {
         context: {
           ...contextAs("user"),
@@ -597,13 +598,13 @@ describe("generate.upload", () => {
     );
 
     assert.match(
-      slot.fileUrl,
+      slot.file_url,
       /^https:\/\/www\.vibedgames\.com\/files\/[0-9a-f-]{36}\/my_ref\.png$/u,
     );
     assert.deepStrictEqual(slot.headers, { "content-type": "image/png" });
-    const upload = new URL(slot.uploadUrl);
+    const upload = new URL(slot.upload_url);
     assert.strictEqual(upload.origin + upload.pathname, "https://vibedgames.com/api/upload");
-    assert.strictEqual(`/${upload.searchParams.get("key")}`, new URL(slot.fileUrl).pathname);
+    assert.strictEqual(`/${upload.searchParams.get("key")}`, new URL(slot.file_url).pathname);
     assert.deepStrictEqual(upstream.requests, []);
   });
 });
@@ -846,7 +847,7 @@ describe("generate assets", () => {
         image_url: "https://media.example/front.png",
         left_url: "https://media.example/left.png",
         pose_mode: "a-pose",
-        target_polycount: 500,
+        triangles: 500,
         wait_seconds: 0,
       },
       { context: contextAs("user") },
@@ -865,6 +866,30 @@ describe("generate assets", () => {
         "https://media.example/back.png",
       ],
     });
+  });
+
+  test("sends music and video lengths in the units each model reads", async () => {
+    await stubFal();
+    routes = { ...routes, other: json(200, { request_id: "request-1", status: "IN_QUEUE" }) };
+    const context = contextAs("user");
+    const prompt = "a calm harbour";
+
+    await call(
+      generateRouter.music,
+      { duration_seconds: 12.5, prompt, wait_seconds: 0 },
+      { context },
+    );
+    await call(generateRouter.video, { duration_seconds: 8, prompt, wait_seconds: 0 }, { context });
+
+    const lengths = upstream.requests
+      .filter((request) => targetOf(request.url).hostname === "queue.upstream")
+      .map(({ body }) =>
+        z
+          .object({ duration: z.string().optional(), music_length_ms: z.number().optional() })
+          .parse(JSON.parse(body)),
+      );
+
+    assert.deepStrictEqual(lengths, [{ music_length_ms: 12_500 }, { duration: "8" }]);
   });
 
   test("models a front and a back without a side on the model that takes any views", async () => {

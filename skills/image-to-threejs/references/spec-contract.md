@@ -108,22 +108,19 @@ pulled is unverified.
 
 ## The authoring toolchain (scaffolds assume it; nothing names it)
 
-| Script                      | When                              | Trap                                                                                                                                                                                                                                                                                                                                                                             |
-| --------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check-reference-admission` | before anything                   | the "intake gate"                                                                                                                                                                                                                                                                                                                                                                |
-| `build-detail-inventory`    | before spec authoring             | always pass `--out-dir` or crops land beside the reference                                                                                                                                                                                                                                                                                                                       |
-| `solve-camera-pose`         | frontal/ambiguous references      | fills `referenceCamera`                                                                                                                                                                                                                                                                                                                                                          |
-| `extract-part-color-recipe` | per material                      | confidence caps ~0.6 on clean crops while the threshold is 0.7 — `--allow-low-confidence` is the expected path; holed crops leak background color                                                                                                                                                                                                                                |
-| `extract-pbr-evidence`      | before the FIRST factory _(1.5)_  | needs `--spec spec.json --in-place` or the maps land on disk and strict still refuses; `--allow-low-confidence` is the normal path (confidence caps ~0.6 vs a 0.7 threshold); `--out-dir public/pbr/<id> --url-prefix /pbr/<id>` serves + rewrites in one step; an unloaded roughnessMap renders chrome                                                                          |
-| `check-part-coverage`       | before each pass credit           | `--manifest runs/<pass>/parts.json` — `vg asset render-model` writes it on every run (nothing upstream produces one); `--warn-only` at blockout (meso parts are correctly absent and hard-fail otherwise); `mapsTo` must target component ids — material-id refs validate clean but dangle here; a hand-authored hinge carrier reports as `part-not-specified`, which is correct |
-| `diagnose-render`           | before `orchestrate-passes check` | see the framing trap below; blockout hard-requires `--map-stripped-render`                                                                                                                                                                                                                                                                                                       |
+| Script                      | When                              | Trap                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-reference-admission` | before anything                   | the "intake gate"                                                                                                                                                                                                                                                                                                                                                                  |
+| `build-detail-inventory`    | before spec authoring             | always pass `--out-dir` or crops land beside the reference                                                                                                                                                                                                                                                                                                                         |
+| `solve-camera-pose`         | frontal/ambiguous references      | fills `referenceCamera`                                                                                                                                                                                                                                                                                                                                                            |
+| `extract-part-color-recipe` | per material                      | confidence caps ~0.6 on clean crops while the threshold is 0.7 — `--allow-low-confidence` is the expected path; holed crops leak background color                                                                                                                                                                                                                                  |
+| `extract-pbr-evidence`      | before the FIRST factory _(1.5)_  | needs `--spec spec.json --in-place` or the maps land on disk and strict still refuses; `--allow-low-confidence` is the normal path (confidence caps ~0.6 vs a 0.7 threshold); `--out-dir public/pbr/<id> --url-prefix /pbr/<id>` serves + rewrites in one step; an unloaded roughnessMap renders chrome                                                                            |
+| `check-part-coverage`       | before each pass credit           | `--manifest runs/<pass>/parts.json` — `vg asset render-threejs` writes it on every run (nothing upstream produces one); `--warn-only` at blockout (meso parts are correctly absent and hard-fail otherwise); `mapsTo` must target component ids — material-id refs validate clean but dangle here; a hand-authored hinge carrier reports as `part-not-specified`, which is correct |
+| `diagnose-render`           | before `orchestrate-passes check` | see the framing trap below; blockout hard-requires `--map-stripped-render`                                                                                                                                                                                                                                                                                                         |
 
-There is **no recipe-propagation script** (do not look for `propagate_recipes.py`
-— it doesn't exist): after extracting one `colorMaterialRecipe` per material,
-propagation is a hand edit of the spec's same-material components. Likewise
-`vg asset export-mesh-geometry`, which upstream's docs cite for
-`meshes.json`, is not in the repo — `vg asset render-model --export-meshes` is the
-exporter.
+After extracting one `colorMaterialRecipe` per material, copy it by hand to the
+spec's other components of that material. `vg asset render-threejs --export-meshes`
+writes `meshes.json`.
 
 Crop-zoom 2–4 ambiguous regions of the reference (the detail-inventory crops
 do this) and verify part adjacency **before** authoring — it is the only
@@ -201,7 +198,7 @@ flags every plank and rivet (31/31 on the door). Character-mesh gate only.
 ≤ 0.08) — and **from material-pass onward, a color gate too: max deltaE ≤ 20**
 against the reference. The color gate is what refuses over-exposed albedo (see
 below); it dominated both material and surface attempts in the validation run.
-Trap: `vg asset render-model` frames with a fixed 1.25× margin, so a frame-filling
+Trap: `vg asset render-threejs` frames with a fixed 1.25× margin, so a frame-filling
 reference **guarantees failure** regardless of model quality.
 Before running the diagnostic:
 
@@ -213,7 +210,7 @@ Before running the diagnostic:
    `make-comparison-sheet` too — an unaligned sheet shows the render ~40%
    too small on every comparison.
 2. Match the camera pitch — studio references sit near 0–5°, the harness default
-   is 12–22°; use `vg asset render-model --elevation` to align before comparing.
+   is 12–22°; use `vg asset render-threejs --elevation` to align before comparing.
 
 `append-review` will still credit a pass without tier-1; the two gate paths
 disagree upstream. Run tier-1 when you want the quantitative silhouette

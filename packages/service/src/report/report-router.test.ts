@@ -96,7 +96,7 @@ test("opens an issue with both labels and says who sent it", async () => {
   assert.deepEqual(await fileIssue(tracker, input, reporter), {
     created: true,
     guidance: REPORTED,
-    issueUrl: "https://github.com/kyh/vibedgames/issues/7",
+    issue_url: "https://github.com/kyh/vibedgames/issues/7",
     number: 7,
   });
 
@@ -127,7 +127,7 @@ test("answers with the open issue that has the title, not a copy", async () => {
   assert.deepEqual(await fileIssue(tracker, input, reporter), {
     created: false,
     guidance: REPORTED,
-    issueUrl: "https://github.com/kyh/vibedgames/issues/3",
+    issue_url: "https://github.com/kyh/vibedgames/issues/3",
     number: 3,
   });
   assert.equal(posts().length, 0);

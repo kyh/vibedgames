@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./asset/asset-schema": "./src/asset/asset-schema.ts",
+    "./asset/image-tools": "./src/asset/image-tools.ts",
     "./asset/recipe-job-wire": "./src/asset/recipe-job-wire.ts",
     "./asset/recipe-schema": "./src/asset/recipe-schema.ts",
     "./asset/workflow": "./src/asset/workflow.ts",
@@ -28,6 +28,7 @@
     "./generate/queue-path": "./src/generate/queue-path.ts",
     "./json": "./src/json.ts",
     "./keep-days": "./src/keep-days.ts",
+    "./model/model-schema": "./src/model/model-schema.ts",
     "./openapi": "./src/openapi.ts",
     "./playtest/playtest-schema": "./src/playtest/playtest-schema.ts",
     "./references/prefab-files": "./src/references/prefab-files.ts",
