@@ -8,7 +8,10 @@ export interface Stick {
   mag: number;
   /** True once the stick has been dragged past the dead zone. */
   moved: boolean;
-  /** Screen position where the touch started (the stick's centre). */
+  /** Dragged at least once this session, so its hint is no longer needed. */
+  used: boolean;
+  /** The stick's centre: where the touch started. The move stick's slides along
+   *  with a thumb past its edge; the aim sticks' stay put. */
   ox: number;
   oy: number;
   /** Deflection, each axis -1..1 in screen space (y grows downward). */
@@ -69,6 +72,7 @@ const makeStick: () => Stick = () => ({
   moved: false,
   ox: 0,
   oy: 0,
+  used: false,
   x: 0,
   y: 0,
 });
@@ -350,6 +354,11 @@ export class Input {
     const len = Math.hypot(dx, dy);
 
     if (len > 1) {
+      if (stick === this.sticks.move) {
+        stick.ox += dx * STICK_RADIUS_PX * (1 - 1 / len);
+        stick.oy += dy * STICK_RADIUS_PX * (1 - 1 / len);
+      }
+
       dx /= len;
       dy /= len;
     }
@@ -360,6 +369,7 @@ export class Input {
 
     if (stick.mag > STICK_DEAD_ZONE) {
       stick.moved = true;
+      stick.used = true;
     }
   }
 
@@ -376,6 +386,7 @@ export class Input {
     }
 
     if (stick !== this.sticks.move && e.type === "pointerup") {
+      stick.used = true;
       this.shots.push({
         cancelled: stick.moved && stick.mag <= STICK_DEAD_ZONE,
         kind: stick === this.sticks.super ? "super" : "attack",

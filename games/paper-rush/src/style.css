@@ -709,6 +709,9 @@ input {
   border: 2px dashed #111c368c;
   border-radius: 50%;
 }
+#stick.used:not(.held) {
+  opacity: 0;
+}
 #stick div {
   width: 43%;
   aspect-ratio: 1;

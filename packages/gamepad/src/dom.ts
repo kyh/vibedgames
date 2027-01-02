@@ -14,9 +14,9 @@ export interface DomGamepadRenderOptions {
 export type DomGamepadOptions = VirtualGamepadOptions & {
   /** Element the overlay is appended to (default `document.body`). */
   root?: HTMLElement;
-  /** When the overlay renders: "touch" after the first touch (default),
-   *  "coarse" pre-shown on touch-capable devices so fixed buttons are
-   *  discoverable, or "always". */
+  /** When the overlay renders: "coarse" pre-shown on phones and tablets so the
+   *  stick and buttons are discoverable (default), "touch" after the first
+   *  touch, or "always". */
   visible?: VisibilityPolicy;
   /** Built-in DOM renderer config, or `false` to render it yourself from the
    *  exposed `pad`. */
@@ -120,38 +120,29 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
   const circle =
     "position:absolute;left:0;top:0;border-radius:50%;box-sizing:border-box;display:none;will-change:transform;";
 
+  const rim = "box-shadow:0 0 0 1.5px rgba(0,0,0,.28),inset 0 0 0 1.5px rgba(0,0,0,.28);";
+
   const base = el(
     "vg-stick-base",
-    `${circle}background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.2);`,
+    `${circle}background:rgba(255,255,255,.05);border:2px solid rgba(255,255,255,.4);${rim}`,
   );
 
-  const knob = el("vg-stick-knob", `${circle}border:2px solid;`);
+  const knob = el("vg-stick-knob", `${circle}border:2px solid;${rim}`);
   const buttons = new Map<string, HTMLElement>();
 
   return {
     draw(pad, tint, show) {
-      const stick = pad.getStick();
-      const geom = pad.getStickGeometry();
-      const stickOn = show && stick.active && geom !== null;
+      const stick = show ? pad.getStickLayout() : null;
+      const stickOn = stick !== null;
       set(base, { display: stickOn ? "block" : "none" });
       set(knob, { display: stickOn ? "block" : "none" });
 
       if (stickOn) {
-        const clamped = Math.min(stick.distance, geom.radius);
-
-        const kx =
-          stick.distance > 0.001
-            ? stick.anchorX + (stick.dx / stick.distance) * clamped
-            : stick.anchorX;
-
-        const ky =
-          stick.distance > 0.001
-            ? stick.anchorY + (stick.dy / stick.distance) * clamped
-            : stick.anchorY;
-
-        set(base, placement(stick.anchorX, stick.anchorY, geom.radius));
+        const opacity = stick.active ? "1" : "0.75";
+        set(base, { ...placement(stick.x, stick.y, stick.radius), opacity });
         set(knob, {
-          ...placement(kx, ky, geom.knobRadius),
+          ...placement(stick.knobX, stick.knobY, stick.knobRadius),
+          opacity,
           background: `color-mix(in srgb, ${tint} 25%, transparent)`,
           "border-color": tint,
         });
@@ -218,7 +209,6 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
  *
  * ```ts
  * const gamepad = attachDomGamepad({
- *   visible: "coarse",
  *   buttons: [{ id: "jump", label: "JUMP", position: (v) => ({
  *     x: v.width - 72 - v.inset.right, y: v.height - 72 - v.inset.bottom,
  *   }) }],
@@ -232,7 +222,7 @@ const createOverlay: (parent: HTMLElement, opts: DomGamepadRenderOptions) => Ove
 export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (options = {}) => {
   const pad = new VirtualGamepad(options);
   const ignore = options.ignore ?? defaultIgnore;
-  const policy = options.visible ?? "touch";
+  const policy = options.visible ?? "coarse";
   const renderOpts = options.render === false ? null : (options.render ?? {});
   let isTouch = false;
   let visible = true;
@@ -329,7 +319,9 @@ export const attachDomGamepad: (options?: DomGamepadOptions) => DomGamepad = (op
   };
 };
 
-export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.ts";
+export { VirtualGamepad } from "./core.ts";
+
+export { stickDirection4, stickDirection8 } from "./direction.ts";
 
 export { PhysicalGamepad, isPadConnected } from "./physical.ts";
 
@@ -345,7 +337,7 @@ export type {
   Dir4,
   Dir8,
   Inset,
-  StickGeometry,
+  StickLayout,
   StickOptions,
   StickState,
   Vec2,

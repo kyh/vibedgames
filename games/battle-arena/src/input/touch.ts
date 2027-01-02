@@ -16,6 +16,16 @@ interface Stick {
 
 const STICK_R = 60;
 const KNOB_R = 28;
+const HINT_ID = -1;
+const HINT_DRAG = 0.2;
+
+const hintStick = () => ({
+  baseX: Math.max(110, window.innerWidth * 0.16),
+  baseY: window.innerHeight * 0.56,
+  dx: 0,
+  dy: 0,
+  id: HINT_ID,
+});
 
 type BtnId = AbilityKey | "B" | "J";
 
@@ -95,6 +105,7 @@ const place = ({ el, base, knob }: StickHandle, s: Stick | null) => {
   }
 
   el.style.display = "block";
+  el.style.opacity = s.id === HINT_ID ? "0.5" : "1";
   base.style.left = `${s.baseX}px`;
   base.style.top = `${s.baseY}px`;
   knob.style.left = `${s.baseX + s.dx * STICK_R}px`;
@@ -104,6 +115,7 @@ const place = ({ el, base, knob }: StickHandle, s: Stick | null) => {
 export class TouchControls {
   active = false;
   private move: Stick | null = null;
+  private moveUsed = false;
   private aim: Stick | null = null;
   private queue: AbilityKey[] = [];
   private buy = false;
@@ -279,6 +291,8 @@ export class TouchControls {
     this.active = true;
     this.layer.style.display = "block";
     document.body.classList.add("ba-touch-on");
+    window.addEventListener("resize", this.onResize);
+    this.render();
   }
 
   private readonly onDown = (e: PointerEvent) => {
@@ -327,8 +341,19 @@ export class TouchControls {
     const dy = e.clientY - s.baseY;
     const len = Math.hypot(dx, dy) || 1;
     const clamp = Math.min(len, STICK_R) / STICK_R;
+
+    if (s === this.move && len > STICK_R) {
+      s.baseX += dx * (1 - STICK_R / len);
+      s.baseY += dy * (1 - STICK_R / len);
+    }
+
     s.dx = (dx / len) * clamp;
     s.dy = (dy / len) * clamp;
+
+    if (s === this.move && clamp > HINT_DRAG) {
+      this.moveUsed = true;
+    }
+
     this.render();
   };
 
@@ -344,8 +369,12 @@ export class TouchControls {
     this.render();
   };
 
+  private readonly onResize = () => {
+    this.render();
+  };
+
   private render() {
-    place(this.moveEl, this.move);
+    place(this.moveEl, this.move ?? (this.moveUsed ? null : hintStick()));
     place(this.aimEl, this.aim);
   }
 

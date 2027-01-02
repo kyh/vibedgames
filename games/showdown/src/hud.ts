@@ -48,6 +48,7 @@ const STICK_TRAVEL = 58;
 interface StickView {
   el: HTMLElement;
   held: boolean;
+  used: boolean;
   knob: HTMLElement | null;
   kx: number;
   ky: number;
@@ -64,15 +65,23 @@ const createStickView = (el: HTMLElement) => {
     knob: knob instanceof HTMLElement ? knob : null,
     kx: Number.NaN,
     ky: Number.NaN,
+    used: false,
     x: Number.NaN,
     y: Number.NaN,
   };
 };
 
-const positionStick = (view: StickView, stick: Stick, restX: number, restY: number) => {
+const positionStick = (view: StickView, stick: Stick, hintX: number, hintY: number) => {
   const held = stick.id !== null;
-  const x = held ? stick.ox : restX;
-  const y = held ? stick.oy : restY;
+  let { x, y } = view;
+
+  if (held) {
+    x = stick.ox;
+    y = stick.oy;
+  } else if (!stick.used) {
+    x = hintX;
+    y = hintY;
+  }
 
   if (x !== view.x || y !== view.y) {
     view.x = x;
@@ -83,6 +92,11 @@ const positionStick = (view: StickView, stick: Stick, restX: number, restY: numb
   if (held !== view.held) {
     view.held = held;
     view.el.classList.toggle("on", held);
+  }
+
+  if (stick.used !== view.used) {
+    view.used = stick.used;
+    view.el.classList.toggle("used", stick.used);
   }
 
   const kx = stick.x * STICK_TRAVEL;

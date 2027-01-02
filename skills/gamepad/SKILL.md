@@ -23,7 +23,9 @@ npm install @vibedgames/gamepad
 
 ## Core concepts
 
-- **Floating stick** — the first free touch anchors a virtual analog stick wherever the finger lands; dragging from the anchor steers. Reads back as `angle` + `magnitude` (0–1 thrust after a dead zone).
+- **Floating stick** — the first free touch anchors a virtual analog stick wherever the finger lands; dragging from the anchor steers. Reads back as `angle` + `magnitude` (0–1 thrust after a dead zone). Past its edge the base slides along with the thumb, so reversing is always a short move (as in Brawl Stars); `stick: { locked: true }` keeps it put.
+- **The stick stays out of the way** — it draws only under a thumb. Until the player first drags it, a faint hint sits bottom-left. Check that corner for HUD: move the hint with `stick: { hint: (viewport) => ({ x, y }) }` or drop it with `hint: false`.
+- **Hide the overlay on menus** — on phones it shows before the first touch, so call `setVisible(false)` on the title, pause and results screens and `setVisible(true)` in play.
 - **Action buttons** — either **fixed** (a circle pinned on-screen, e.g. a bottom-right bomb/jump button) or **"rest"** (no position — catches _any_ touch that isn't the stick or a fixed button; this is the "any second finger fires" model).
 - **Touch is the overlay.** The adapter ignores the mouse, so a desktop game keeps whatever controls it already had. `isTouch` flips true the first time a finger lands — use it to switch control schemes or swap an on-screen hint.
 - **`update()` once per frame is mandatory** (either adapter). It reconciles touches whose `up` was lost (finger slid off-canvas) and publishes `justPressed`/`justReleased` edges. Skip it and the joystick sticks on.
@@ -121,7 +123,7 @@ const throttle = pad.buttonValue("rt"); // analog 0–1 for driving games
 - ❌ **Forgetting `gamepad.update()` (or `pad.reconcile()`).** Lost `up` events leave the stick/button stuck on. Call it every frame.
 - ❌ **Reading a held button for a one-shot action.** `isButtonDown("bomb")` is true for the whole press — you'll drop a bomb every frame. Use `onButtonDown` or `justPressed` for tap actions.
 - ❌ **Forcing a joystick onto a game with a better native gesture.** Tap-anywhere (flappy), swipe (pacman-style turns), or absolute drag (pong paddles) beat a virtual stick. The package is for games that need held directional movement + action buttons; keep superior gestures as they are.
-- ❌ **Driving steering off `angle` while in the dead zone.** A parked thumb has a noisy angle. Gate on `stick.active && !stick.inDeadZone` (or just use `stickDirection4/8`, which already return `null` in the dead zone).
+- ❌ **Driving steering off `angle` while in the dead zone.** A parked thumb has a noisy angle. Gate on `stick.active && !stick.inDeadZone` (or just use `stickDirection4/8`, which already return `null` in the dead zone and hold steady when a thumb trembles on a diagonal).
 - ❌ **Re-implementing the mouse path inside the adapter.** The adapter is touch-only by design. Keep desktop controls in your own code and read the gamepad as the touch source.
 - ❌ **Forgetting to `destroy()` on scene shutdown.** Leaves pointer listeners and the overlay Graphics dangling. Tie it to `SHUTDOWN`.
 - ❌ **Dismissing an overlay on `click`, or without cancelling `touchend`.** The compatibility click leaks into the canvas as a phantom tap. Don't dismiss on `click`; use `pointerup` and cancel `touchend`.

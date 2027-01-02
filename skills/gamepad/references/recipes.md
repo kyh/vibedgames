@@ -73,7 +73,6 @@ swallow your HUD.
 import { attachDomGamepad, stickDirection4 } from "@vibedgames/gamepad/dom";
 
 const gamepad = attachDomGamepad({
-  visible: "coarse", // pre-show fixed buttons on touch devices — discoverable before first touch
   buttons: [
     {
       id: "jump",

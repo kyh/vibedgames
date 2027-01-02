@@ -110,22 +110,7 @@ export class Input {
       return null;
     }
 
-    const stick = pad.getStick();
-    const geom = pad.getStickGeometry();
-    const out: PadLayout = { attack, boost, special, stick: null };
-
-    if (stick.active && geom) {
-      const reach = Math.min(stick.distance, geom.radius);
-      const k = stick.distance > 0.001 ? reach / stick.distance : 0;
-      out.stick = {
-        knobRadius: geom.knobRadius,
-        knobX: stick.anchorX + stick.dx * k,
-        knobY: stick.anchorY + stick.dy * k,
-        radius: geom.radius,
-        x: stick.anchorX,
-        y: stick.anchorY,
-      };
-    }
+    const out: PadLayout = { attack, boost, special, stick: pad.getStickLayout() };
 
     return out;
   }
