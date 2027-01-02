@@ -241,7 +241,7 @@ const hasSeed = (bb: Blackboard, state: AgentState) =>
   state.inspiration !== null;
 
 const NO_VG =
-  "Zero needs the vg CLI and could not install it. Run npm install -g vibedgames, or pnpm dogfood in the repo.";
+  "Zero needs the vg CLI and could not install it. Run npm install -g vibedgames, or node scripts/dogfood.ts in the repo.";
 
 const findSkills = async (workspace: string, repoRoot: string | null, reporter: Reporter) => {
   reporter.info("Getting the latest Vibedgames skills…");

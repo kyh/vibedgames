@@ -291,7 +291,7 @@ export const PROCEDURES_WITHOUT_COMMAND: readonly {
       contract.references.process,
       contract.references.update,
     ],
-    why: "fills the site's own shelves, which only its admins may do: `pnpm cover:add`, `pnpm reference:add` and `pnpm reference:publish` in the site's repo call them, so the published `vg` carries neither",
+    why: "fills the site's own shelves, which only its admins may do: `node scripts/add-cover.ts`, `node scripts/add-reference.ts` and `node scripts/publish-reference.ts` in the site's repo call them, so the published `vg` carries neither",
   },
   {
     procedures: [contract.playtest.decide, contract.playtest.session],

@@ -1,4 +1,7 @@
 import { execFileSync } from "node:child_process";
+import path from "node:path";
+
+const SIGN_IN_CODE = path.join(import.meta.dirname, "sign-in-code.ts");
 
 /** The regular account `pnpm db:seed-local` creates. */
 export const SEEDED_EMAIL = "user@vibedgames.com";
@@ -15,7 +18,7 @@ export const describeResponse = async (response: Response) => {
 
 /** A fresh sign-in code for `email`, minted by the real auth in the local D1. */
 export const mintSignInCode = (email = SEEDED_EMAIL) =>
-  execFileSync("pnpm", ["--silent", "sign-in-code", email], { encoding: "utf-8" }).trim();
+  execFileSync(process.execPath, [SIGN_IN_CODE, email], { encoding: "utf-8" }).trim();
 
 /** Exchanges a fresh code for the seeded account at the email-code endpoint, as a page on `origin` would. */
 export const postSignInCode = async (baseUrl: string, origin = baseUrl) =>
