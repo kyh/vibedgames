@@ -206,7 +206,6 @@ export const COLORS = {
 
 /** Paint of the clinic around the maze: quiet walls, so pink is left for the doors, crosses and hearts. */
 export const ROOM = {
-  ceiling: 0xff_f6_ea,
   panel: 0xff_e3_e0,
   rail: 0xf8_c8_c8,
   shelf: 0xd9_a9_87,
@@ -227,7 +226,6 @@ export const WALL_HEIGHT = 0.72;
 export const HEMI_SKY = 0xf8_f4_f0;
 export const HEMI_GROUND = 0xff_dc_c8;
 export const HEMI_INTENSITY = 1.6;
-export const ENV_INTENSITY = 0.55;
 export const KEY_COLOR = 0xff_f2_e2;
 export const KEY_INTENSITY = 2.3;
 export const TONE_EXPOSURE = 1;
