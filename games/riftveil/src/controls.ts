@@ -8,6 +8,7 @@ export const CONTROLS: ControlsManifest = [
   { action: "Standings and map", input: "Tab", method: "keys" },
   { action: "First chosen spell", input: "Q", method: "keys" },
   { action: "Second chosen spell", input: "E", method: "keys" },
+  { action: "Third chosen spell", input: "R", method: "keys" },
   { action: "Aim", input: "Mouse", method: "mouse" },
   { action: "Aim", input: "Arrows", method: "keys" },
   { action: "Aim", input: "Right drag", method: "touch" },
@@ -20,4 +21,5 @@ export const CONTROLS: ControlsManifest = [
   { action: "Dodge, Blink or escape", input: "B", method: "controller" },
   { action: "First chosen spell", input: "X", method: "controller" },
   { action: "Second chosen spell", input: "Y", method: "controller" },
+  { action: "Third chosen spell", input: "RB", method: "controller" },
 ];
