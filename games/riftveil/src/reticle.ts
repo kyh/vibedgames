@@ -1,5 +1,6 @@
 import * as T from "three";
 import { laneLength } from "./abilities.ts";
+import { cover } from "./arena.ts";
 import type { Spell } from "./heroes.ts";
 import { inReach } from "./sim.ts";
 import type { Fighter, Point } from "./state.ts";
@@ -22,6 +23,7 @@ const pigment = (tint: T.Color, color: number, allowed: boolean) => {
   }
 };
 
+const stones = cover.map(({ x, z, radius }) => new T.Vector3(x, z, radius * 1.45));
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 const vertexShader = `varying vec2 spot;
@@ -31,7 +33,22 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*p;
 }`;
 
-const fragmentShader = `varying vec2 spot;
+const fragmentShader = `
+#ifdef BEHIND
+uniform vec3 stones[BEHIND];
+/* Only stone lets it through: a fighter in front of it stays clean. */
+float covered(vec2 to){
+  vec2 line=to-cameraPosition.xz;
+  float most=0.;
+  for(int i=0;i<BEHIND;i++){
+    vec2 off=stones[i].xy-cameraPosition.xz;
+    float gap=length(off-line*clamp(dot(off,line)/max(dot(line,line),.001),0.,1.));
+    most=max(most,step(gap,stones[i].z));
+  }
+  return most;
+}
+#endif
+varying vec2 spot;
 uniform vec2 from,aim,way;
 uniform vec3 tint,stop;
 uniform float warm,ground,range,cut,radius,arc,denied,shown,clock;
@@ -138,6 +155,12 @@ void main(){
     over(paint,dark,line(along-cut,.17)*wall);
     over(paint,stop,line(along-cut,.09)*wall);
   }
+  #ifdef BEHIND
+  vec4 edge=vec4(0.);
+  over(edge,dark,line(d,max(.15,pixel*1.6))*start);
+  over(edge,bright,line(d+.03,max(.075,pixel*.9))*gap*start);
+  paint=vec4(edge.rgb,edge.a*.62*covered(spot));
+  #endif
   float alpha=paint.a*shown*smoothstep(ground+.05,ground-.05,length(spot));
   if(alpha<.004)discard;
   gl_FragColor=vec4(paint.rgb,alpha);
@@ -148,7 +171,8 @@ void main(){
 /**
  * The mark on the ground of a spell in hand: what it will strike, and how far it can reach. It is
  * painted: a wash of the spell's color that gathers at the rim, and a brush line over dark ink, so that
- * it holds on pale stone and in shadow. A spell that only touches its owner gets a small circle.
+ * it holds on pale stone and in shadow. Behind stone only its outline shows, fainter. A spell that only
+ * touches its owner gets a small circle.
  */
 export const reticle = (scene: T.Scene, ground: T.IUniform<number>) => {
   const uniforms = {
@@ -169,10 +193,11 @@ export const reticle = (scene: T.Scene, ground: T.IUniform<number>) => {
     clock: { value: 0 },
   };
 
-  const mesh = new T.Mesh(
-    new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+  const painted = (behind: boolean) =>
     new T.ShaderMaterial({
-      uniforms,
+      uniforms: behind ? { ...uniforms, stones: { value: stones } } : uniforms,
+      defines: behind ? { BEHIND: stones.length } : {},
+      depthFunc: behind ? T.GreaterDepth : T.LessEqualDepth,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -180,14 +205,19 @@ export const reticle = (scene: T.Scene, ground: T.IUniform<number>) => {
       polygonOffsetUnits: -4,
       vertexShader,
       fragmentShader,
-    }),
-  );
+    });
 
+  const mesh = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), painted(false));
+  const outline = new T.Mesh(mesh.geometry, painted(true));
   mesh.position.y = 0.045;
-  mesh.renderOrder = 6;
-  mesh.frustumCulled = false;
   mesh.visible = false;
+  mesh.add(outline);
   scene.add(mesh);
+
+  for (const part of [mesh, outline]) {
+    part.renderOrder = 6;
+    part.frustumCulled = false;
+  }
 
   return (a: Fighter, aim: Point, spell: Spell | undefined, dt: number) => {
     uniforms.shown.value = Math.max(0, Math.min(1, uniforms.shown.value + (spell ? dt : -dt) * 11));

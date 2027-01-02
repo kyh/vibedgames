@@ -5,6 +5,7 @@ import { crack } from "./cracks.ts";
 import { dust, dustRing } from "./dust.ts";
 import { flames } from "./flames.ts";
 import { flare, flash } from "./flash.ts";
+import { crown } from "./hit.ts";
 import { rubble, shards } from "./rubble.ts";
 import type { Skin } from "./skin.ts";
 import { fates, skinOf } from "./skin.ts";
@@ -25,7 +26,7 @@ export interface DeathOptions {
   element: Element;
   /** Direction of the last blow, on the ground. */
   way: T.Vector3;
-  /** Seconds the corpse still has to fall before its end begins. Default 0.65. */
+  /** Seconds from the kill until its end begins. Default 0.28, and none in lava. */
   wait?: number;
 }
 
@@ -193,7 +194,7 @@ const freezes = (stage: Stage, scene: Scene) => {
   });
 };
 
-const entombs = (stage: Stage, { big, body }: Scene) => {
+const erupts = (stage: Stage, { big, body }: Scene, tall: number, hold: number) => {
   body.chest(other).setY(0);
 
   for (let i = 0; i < 9; i += 1) {
@@ -204,15 +205,19 @@ const entombs = (stage: Stage, { big, body }: Scene) => {
     spike(stage, {
       at: spot,
       color: "#5fb4e6",
-      delay: 0.3 + Math.random() * 0.25,
-      hold: 0.2,
+      delay: Math.random() * 0.14,
+      hold,
       lean: turn + Math.PI,
       melts: 0.1,
-      tall: (0.7 + Math.random() * 0.6) * big,
+      tall: (0.7 + Math.random() * 0.6) * big * tall,
       tilt: 0.3 + Math.random() * 0.4,
       wide: 0.13 * big,
     });
   }
+};
+
+const entombs = (stage: Stage, scene: Scene) => {
+  erupts(stage, scene, 1, 0.16);
 };
 
 const shatters = (stage: Stage, { big, body, skin, way }: Scene) => {
@@ -267,12 +272,22 @@ const shatters = (stage: Stage, { big, body, skin, way }: Scene) => {
   stage.shake(other, 0.2);
 };
 
+const kindles = (stage: Stage, { big, wound }: Scene) => {
+  flash(stage, { at: wound, color: "#ffc04a", life: 0.3, size: 1.1 * big });
+  column(stage, {
+    at: other.copy(wound).setY(0),
+    color: "#ffbe4a",
+    life: 0.5,
+    tall: 3.4,
+    width: 0.5 * big,
+  });
+};
+
 const ascends = (stage: Stage, { big, body }: Scene) => {
   body.chest(other).setY(0);
   column(stage, {
     at: other,
     color: "#ffbe4a",
-    delay: 0.35,
     life: 0.75,
     tall: 9,
     width: 0.34 * big,
@@ -281,7 +296,7 @@ const ascends = (stage: Stage, { big, body }: Scene) => {
     at: other,
     color: "#e9c48a",
     count: 14,
-    delay: 0.4,
+    delay: 0.05,
     density: 0.4,
     inner: "#ffb43c",
     life: [0.4, 0.8],
@@ -291,7 +306,6 @@ const ascends = (stage: Stage, { big, body }: Scene) => {
   crack(stage, {
     at: other,
     color: "#ffb43c",
-    delay: 0.35,
     heat: 1.4,
     life: 3,
     radius: 1.7,
@@ -355,42 +369,37 @@ const shines = (stage: Stage, scene: Scene) => {
 const struck = (stage: Stage, { big, body }: Scene) => {
   body.chest(other).setY(0.05);
 
-  for (const delay of [0, 0.5]) {
-    spot.set(other.x + Math.random() * 3 - 1.5, 9, other.z + Math.random() * 3 - 1.5);
-    bolt(stage, {
-      branches: 4,
-      color: tones.storm,
-      delay,
-      from: spot,
-      life: 0.26,
-      stray: 0.12,
-      to: other,
-      width: 0.34 * big,
-    });
-    flash(stage, { at: other, color: "#9ff5de", delay, life: 0.12, size: 1.1 * big });
-    rubble(stage, {
-      at: other,
-      color: "#2a2b2b",
-      count: 9,
-      delay,
-      heat: 0.3,
-      life: [0.7, 1.2],
-      size: times([0.03, 0.08], big),
-      speed: [3, 6],
-      spread: 0.8,
-      way: up,
-    });
-    dustRing(stage, {
-      at: other,
-      color: "#4a4f50",
-      count: 9,
-      delay,
-      density: 0.45,
-      life: [0.4, 0.8],
-      size: times([0.16, 0.34], big),
-      speed: [2, 4],
-    });
-  }
+  spot.set(other.x + Math.random() * 3 - 1.5, 9, other.z + Math.random() * 3 - 1.5);
+  bolt(stage, {
+    branches: 4,
+    color: tones.storm,
+    from: spot,
+    life: 0.26,
+    stray: 0.12,
+    to: other,
+    width: 0.34 * big,
+  });
+  flash(stage, { at: other, color: "#9ff5de", life: 0.12, size: 1.1 * big });
+  rubble(stage, {
+    at: other,
+    color: "#2a2b2b",
+    count: 9,
+    heat: 0.3,
+    life: [0.7, 1.2],
+    size: times([0.03, 0.08], big),
+    speed: [3, 6],
+    spread: 0.8,
+    way: up,
+  });
+  dustRing(stage, {
+    at: other,
+    color: "#4a4f50",
+    count: 9,
+    density: 0.45,
+    life: [0.4, 0.8],
+    size: times([0.16, 0.34], big),
+    speed: [2, 4],
+  });
 
   flare(stage, { at: other, color: tones.storm, intensity: 26, life: 0.3 });
   stage.shake(other, 0.14);
@@ -628,8 +637,8 @@ const sever = (stage: Stage, { big, body, skin, way }: Scene) => {
       color: "#bff0ff",
       from,
       heat: 1.6,
-      life: 0.34,
-      share: 0.9,
+      life: 0.55,
+      share: 0.95,
       solid: 1,
       to,
       width: 0.11 * big,
@@ -735,6 +744,7 @@ const acts: Record<
   {
     begin?: (stage: Stage, scene: Scene) => void;
     run: (stage: Stage, scene: Scene) => void;
+    later?: (stage: Stage, scene: Scene) => void;
     end?: (stage: Stage, scene: Scene) => void;
   }
 > = {
@@ -758,8 +768,18 @@ const acts: Record<
   },
   ice: {
     begin: (stage, scene) => {
-      const { wound } = scene;
-      entombs(stage, scene);
+      const { big, wound } = scene;
+      erupts(stage, scene, 0.6, 0.35);
+      dust(stage, {
+        at: wound,
+        color: "#d4e8f6",
+        count: 7,
+        density: 0.5,
+        life: [0.35, 0.7],
+        radius: 0.4,
+        size: times([0.2, 0.4], big),
+        speed: [1, 3],
+      });
       crack(stage, {
         at: wound,
         color: "#8fd0f0",
@@ -770,6 +790,7 @@ const acts: Record<
       });
     },
     end: shatters,
+    later: entombs,
     run: freezes,
   },
   lava: { begin: splash, run: burns },
@@ -811,13 +832,35 @@ const acts: Record<
         style: "scorch",
       });
     },
+    later: struck,
     run: discharges,
   },
-  sun: { begin: ascends, run: shines },
+  sun: { begin: kindles, later: ascends, run: shines },
   void: { end: closes, run: swallows },
 };
 
+const blown = new T.Vector3();
+const ink = new T.Vector4(0.012, 0.008, 0.014, 0.96);
+
+const fells = (stage: Stage, { big, body, way }: Scene, color: string) => {
+  body.chest(spot);
+  blown.subVectors(spot, stage.camera.position).setLength(0.7).add(spot);
+  flash(stage, { at: blown, color, life: HELD + 0.05, size: 2.6 * big });
+  flash(stage, { at: blown, color: "#fff4e2", life: HELD, size: 1.5 * big });
+  flare(stage, { at: spot, color, distance: 11, intensity: 60, life: 0.35 });
+  crown(stage, blown, way, color, 2 * big);
+  crown(stage, blown, way, "#0a0710", 2.5 * big);
+  stage.shock(spot, 0.9);
+  stage.shake(spot, 0.25);
+};
+
+const HELD = 0.15;
+const LANDED = 0.36;
+
 const make = (stage: Stage) => {
+  const from = new T.Vector3();
+  let held = 0;
+  let landed = false;
   let element: Element = "ember";
   let age = 0;
   let begun = false;
@@ -829,13 +872,14 @@ const make = (stage: Stage) => {
     start: (options: DeathOptions) => {
       const { body, way } = options;
       ({ element } = options);
-      age = -(options.wait ?? (element === "lava" ? 0 : 0.55));
+      age = -(options.wait ?? (element === "lava" ? 0 : 0.28));
       begun = false;
       over = false;
+      landed = false;
       const skin = skinOf(body.model, stage);
 
       scene = {
-        big: T.MathUtils.clamp(body.chest(spot).distanceTo(stage.camera.position) / 5, 1, 1.8),
+        big: T.MathUtils.clamp(body.chest(spot).distanceTo(stage.camera.position) / 4.5, 1, 2.3),
         body,
         dt: 0,
         p: 0,
@@ -844,9 +888,17 @@ const make = (stage: Stage) => {
         way: way.clone(),
         wound: skin.uniforms.wound.value,
       };
+
+      held = element === "lava" ? 0 : HELD;
+
+      if (held > 0) {
+        fells(stage, scene, tones[element]);
+      }
     },
-    stop: () => {
-      over = true;
+    stop: (model: T.Object3D) => {
+      if (scene?.body.model === model) {
+        over = true;
+      }
     },
     update: (dt: number) => {
       age += dt;
@@ -855,11 +907,16 @@ const make = (stage: Stage) => {
         return false;
       }
 
+      const { cutA, cutB, doom, fate, touched } = scene.skin.uniforms;
+
+      if (held > 0) {
+        held -= dt;
+        touched.value.copy(ink).multiplyScalar(held > 0 ? 1 : 0);
+      }
+
       if (age < 0) {
         return true;
       }
-
-      const { fate, doom } = scene.skin.uniforms;
 
       if (!begun) {
         begun = true;
@@ -872,7 +929,22 @@ const make = (stage: Stage) => {
 
         scene.body.chest(scene.pull).addScaledVector(scene.way, 0.7);
         scene.pull.y += 1.15;
+        from.copy(scene.body.model.position);
         acts[element].begin?.(stage, scene);
+      }
+
+      blown.copy(scene.body.model.position).sub(from);
+      from.copy(scene.body.model.position);
+      scene.wound.add(blown);
+      scene.pull.add(blown);
+
+      for (const { value } of [cutA, cutB]) {
+        value.w += value.x * blown.x + value.y * blown.y + value.z * blown.z;
+      }
+
+      if (!landed && age > LANDED) {
+        landed = true;
+        acts[element].later?.(stage, scene);
       }
 
       scene.p = Math.min(1, age / seconds[element]);
@@ -901,18 +973,32 @@ const make = (stage: Stage) => {
 const dying = new WeakMap<T.Object3D, ReturnType<typeof make>>();
 
 /**
- * Takes a corpse away by the killer's element. Call it the moment the fighter falls: it waits until
- * the body lies still. Afterwards the body stays unseen until `revive`.
+ * Marks a kill and takes the corpse away by the killer's element. Call it the moment the fighter falls:
+ * the body stands black in a burst of the element's color while the blow is held, and after `wait` its
+ * end begins. Afterwards the body stays unseen until `revive`. A body has one end: lava takes it only
+ * before another has begun, and otherwise splashes.
  */
 export const death = (stage: Stage, options: DeathOptions) => {
+  const { body, element } = options;
+  const { fate } = skinOf(body.model, stage).uniforms;
+
+  if (fate.value.x > 0) {
+    if (element === "lava" && fate.value.w === 0) {
+      lavaSplash(stage, body.foot(foot).setY(0.02));
+    }
+
+    return;
+  }
+
+  dying.get(body.model)?.stop(body.model);
   const one = stage.take("death", make);
   one.start(options);
-  dying.set(options.body.model, one);
+  dying.set(body.model, one);
 };
 
 /** Gives a fighter its body back, whatever was happening to it. */
 export const revive = (stage: Stage, body: Body) => {
-  dying.get(body.model)?.stop();
+  dying.get(body.model)?.stop(body.model);
   dying.delete(body.model);
   const skin = skinOf(body.model, stage);
   skin.uniforms.fate.value.set(0, 0, 0, 0);

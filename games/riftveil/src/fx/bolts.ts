@@ -78,11 +78,18 @@ void main(){
 }`;
 
 const system = (stage: Stage) =>
-  shareSwarm(stage, "bolts", ({ reduced, uniforms }) => ({
+  shareSwarm(stage, "bolts", (one) => ({
     capacity: 90,
     material: glow({
       fragmentShader: FRAGMENT,
-      uniforms: { ...uniforms, calm: { value: reduced ? 1 : 0 } },
+      uniforms: {
+        ...one.uniforms,
+        calm: {
+          get value() {
+            return Number(one.reduced);
+          },
+        },
+      },
       vertexShader: VERTEX,
     }),
     order: 6,

@@ -195,7 +195,7 @@ export const createUnit = (stage: Stage, seat: number, color: number) => {
 
       if (spell !== "lava" && Math.hypot(a.x, a.z) < arenaRadius) {
         const element = killer === undefined ? "ember" : elementOf(killer);
-        death(stage, { body: current.body, element, way, wait: thrown ? 0.6 : 0.3 });
+        death(stage, { body: current.body, element, way, wait: 0.28 });
       }
     },
     draw(a: Fighter, s: Game, dt: number, distance: number, constrained: boolean) {

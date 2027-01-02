@@ -1,5 +1,5 @@
 import { altitude, cover, obstruction } from "./arena.ts";
-import { breakOff, emit, heal, strike, untouchable } from "./combat.ts";
+import { boltFor, breakOff, emit, heal, strike, untouchable } from "./combat.ts";
 import { noEffects } from "./elements.ts";
 import { spellsFor } from "./heroes.ts";
 import type { Spell } from "./heroes.ts";
@@ -43,23 +43,23 @@ const zoneTime = new Map([
 type Force = readonly [damage: number, force: number];
 
 const blows = new Map<string, Force>([
-  ["crescent", [17, 22]],
-  ["riftbreak", [29, 27]],
+  ["crescent", [19, 22]],
+  ["riftbreak", [32, 27]],
   ["cinderwave", [22, 26]],
   ["meteor", [35, 34]],
   ["shell", [22, 26]],
   ["quake", [28, 32]],
   ["glacier", [28, 16]],
-  ["bloom", [12, 24]],
-  ["zero", [32, 4]],
-  ["sunlance", [20, 15]],
-  ["corona", [16, 27]],
+  ["bloom", [14, 24]],
+  ["zero", [34, 4]],
+  ["sunlance", [21, 15]],
+  ["corona", [19, 27]],
   ["zenith", [35, 28]],
   ["thunderclap", [13, 32]],
   ["cyclone", [20, 28]],
-  ["dragon", [23, 26]],
-  ["reap", [18, 14]],
-  ["singularity", [25, 29]],
+  ["dragon", [21, 26]],
+  ["reap", [17, 14]],
+  ["singularity", [22, 29]],
 ]);
 
 const blade: Force = [13, 5];
@@ -67,8 +67,8 @@ const lastBlade: Force = [16, 24];
 const bite: Force = [4, 0];
 const ray: Force = [4, 0];
 const swirl: Force = [9, 0];
-const peck: Force = [5, 6];
-const lastPeck: Force = [5, 16];
+const peck: Force = [4, 6];
+const lastPeck: Force = [5, 12];
 const warmth = 3;
 const balm = 11;
 
@@ -116,20 +116,40 @@ const gains = new Map([
 /** What one rank adds to a spell. */
 export const gainFor = (kind: string) => gains.get(kind) ?? 2;
 
-const benefits = new Map<string, (gain: number) => string>([
-  ["salvo", (n) => `+${n} damage per bolt`],
-  ["bladefall", (n) => `+${n} damage per sword`],
-  ["ravens", (n) => `+${n} damage per raven`],
-  ["blizzard", (n) => `+${n} damage per bite`],
-  ["daybreak", (n) => `+${n} health and damage per pulse`],
-  ["jade", (n) => `+${n} health restored`],
-  ["mirror", (n) => `+${n}s guard`],
-  ["shroud", (n) => `+${n}s as smoke`],
-  ["shell", (n) => `+${n} burst damage`],
+const benefits = new Map<string, readonly (readonly [base: number, unit: string])[]>([
+  ["salvo", [[boltFor("salvo").damage, "damage per bolt"]]],
+  ["bladefall", [[blade[0], "damage per sword"]]],
+  ["ravens", [[peck[0], "damage per raven"]]],
+  ["blizzard", [[bite[0], "damage per bite"]]],
+  [
+    "daybreak",
+    [
+      [ray[0], "damage"],
+      [warmth, "health per pulse"],
+    ],
+  ],
+  ["cyclone", [[blowOf("cyclone")[0], "damage at the end"]]],
+  ["jade", [[balm, "health restored"]]],
+  ["mirror", [[auraTime.mirror, "s guard"]]],
+  ["shroud", [[auraTime.shroud, "s as smoke"]]],
+  ["shell", [[blowOf("shell")[0], "burst damage"]]],
 ]);
 
-export const benefitFor = (kind: string) =>
-  (benefits.get(kind) ?? ((n: number) => `+${n} damage`))(gainFor(kind));
+const exact = (value: number) => String(Number(value.toFixed(2)));
+
+/** What the next rank changes, from its value at `rank` to the new one: "17 → 19 damage". */
+export const benefitFor = (kind: string, rank: number) => {
+  const gain = gainFor(kind);
+  const damage = blows.get(kind)?.[0] ?? boltFor(kind).damage;
+
+  return (benefits.get(kind) ?? [[damage, "damage"] as const])
+    .map(([base, unit]) => {
+      const now = base + gain * (rank - 1);
+
+      return `${exact(now)} → ${exact(now + gain)} ${unit}`;
+    })
+    .join(", ");
+};
 
 /** How far the front of a lane has run, in metres. A beam is there at once. */
 export const reach = ({ kind, length, life, duration }: Zone) =>

@@ -93,13 +93,16 @@ void main(){
     if(d>.005){
       float shade=exp(-funnel(p+sun*.3,skip)*2.1-funnel(p+sun*.85,skip)*1.5);
       float edge=clamp(length(p.xz-sway(p.y))/girth(p.y),0.,1.6),high=p.y/TALL;
-      vec3 tone=mix(dirt,paper,ramp(.15,.95,high)*.62);
+      vec3 tone=mix(dirt,paper,.45+.5*ramp(.0,.5,high));
       // Ink wound into it in long wet bands, a thread of jade along their edge.
       float wet=ramp(.5,.63,grain.z+(grain.y-.4)*.22);
       tone=mix(tone,ink,wet*.88);
-      tone=mix(tone,jade,ramp(.44,.5,grain.z)*(1.-wet)*.3);
+      tone=mix(tone,jade,ramp(.4,.5,grain.z)*(1.-wet)*.6);
       vec3 seen=tone*(sunlight*shade*1.15+sky*(.3+.4*edge*edge));
-      seen+=dirt*raise(grain.y,3.)*shade*.5*(1.-wet);
+      seen+=mix(dirt,jade,.7)*raise(grain.y,3.)*shade*.5*(1.-wet);
+      // Thunder caught in it lights it from within.
+      float vein=ramp(.06,.0,abs(grain.x-.5+.12*sin(p.y*2.3-age*6.)));
+      seen+=jade*vein*vein*(.35+.65*ramp(.2,.9,sin(age*17.+sin(age*7.)*3.)))*1.5;
       float block=1.-exp(-d*(5.+2.*wet)*stride);
       light+=clear_*block*seen;
       if(seenAt<0.&&clear_*(1.-block)<=.62)seenAt=t;
@@ -264,10 +267,10 @@ const make = (stage: Stage) => {
   const own = {
     age: { value: 0 },
     dirt: { value: stage.floor.raw.clone().multiplyScalar(1.15) },
-    ink: { value: new T.Color("#101f22") },
-    jade: { value: new T.Color("#62b595") },
+    ink: { value: new T.Color("#0a423f") },
+    jade: { value: new T.Color("#45d8b0") },
     left_: { value: 1 },
-    paper: { value: new T.Color("#e9dfc6") },
+    paper: { value: new T.Color("#8fdcc4") },
     rise: { value: 0 },
     seen_: { value: Array.from({ length: SEATS }, () => new T.Vector4()) },
   };
@@ -406,9 +409,9 @@ const make = (stage: Stage) => {
         draw: 0.3,
         flat: true,
         from: angle,
-        life: 3.4,
+        life: 1.5,
         radius: 0.8 + Math.random() * 0.8,
-        solid: 0.85,
+        solid: 0.5,
         sweep: 3.6 + Math.random() * 2,
         width: 0.11 + Math.random() * 0.1,
       });

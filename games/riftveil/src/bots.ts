@@ -1,4 +1,4 @@
-import { landsIn, strikesIn } from "./abilities.ts";
+import { landsIn, laneLength, strikesIn } from "./abilities.ts";
 import { altitude, cover, fallTime, obstruction } from "./arena.ts";
 import { boltFor } from "./combat.ts";
 import { spellsFor } from "./heroes.ts";
@@ -54,7 +54,7 @@ const choose = (s: Game, i: number) => {
       continue;
     }
 
-    const smoke = b.aura === "shroud" ? 100 : 0;
+    const smoke = b.aura === "shroud" && j !== a.foe ? 100 : 0;
     const bias = (j === enemy ? 8 : 0) + (j === a.foe ? 3 : 0);
     const mercy = 4 * (1 - poise(s, b));
     const cost = len(a.x - b.x, a.z - b.z) + smoke + mercy - bias;
@@ -77,9 +77,8 @@ export const hunt = (s: Game) => {
   for (const [i, a] of s.p.entries()) {
     const beat = Math.floor((s.t + i * 0.23) / 1.8);
     const due = beat !== Math.floor((s.t + i * 0.23 - 1 / 60) / 1.8);
-    const stale = !standing(s, a.foe) || at(s.p, a.foe).aura === "shroud";
 
-    if (a.bot && a.h > 0 && (stale || due)) {
+    if (a.bot && a.h > 0 && (due || !standing(s, a.foe))) {
       choose(s, i);
     }
   }
@@ -236,6 +235,20 @@ const mark = (
   return { x: a.x + x * limit, z: a.z + z * limit };
 };
 
+const opens = (spell: Spell, a: Fighter, aim: Point) => {
+  if (a.castSlot >= 0 || altitude(a) >= 0.1) {
+    return false;
+  }
+
+  const dx = aim.x - a.x;
+  const dz = aim.z - a.z;
+  const far = len(dx, dz) || 1;
+
+  return (
+    spell.area !== "lane" || laneLength(a, dx / far, dz / far, spell.range, spell.radius * 0.6) >= 3
+  );
+};
+
 const fend = (s: Game, i: number, target: number) => {
   const a = at(s.p, i);
   const b = at(s.p, target);
@@ -249,13 +262,14 @@ const fend = (s: Game, i: number, target: number) => {
   const { slot, ripe } = consider(s, i, skill);
   const thought: Spell | undefined = at(a.cd, slot) === 0 ? spellsFor(a.kit)[slot] : undefined;
 
+  const sway = waver(s, i, skill);
+
   const casts =
     attack &&
     ripe &&
     thought !== undefined &&
-    a.castSlot < 0 &&
-    altitude(a) < 0.1 &&
-    wants(thought, a, sense);
+    wants(thought, a, sense) &&
+    opens(thought, a, mark(a, b, distance, thought, sway));
 
   const edge = len(a.x, a.z) > s.r - 2;
   const x = (b.x - a.x) / distance;
@@ -273,7 +287,7 @@ const fend = (s: Game, i: number, target: number) => {
       edge || (threats > 0 && Math.sin(s.t * 5 + i) > 0.4),
       ...[2, 3, 4, 5].map((k) => casts && k === slot),
     ],
-    aim: mark(a, b, distance, casts ? thought : undefined, waver(s, i, skill)),
+    aim: mark(a, b, distance, casts ? thought : undefined, sway),
   };
 
   return input;

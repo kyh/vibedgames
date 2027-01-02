@@ -4,7 +4,7 @@ import { solid } from "../fx/solid.ts";
 import { strip } from "../fx/swarm.ts";
 import type { Body, Stage } from "../fx/types.ts";
 import { PLUME, VANE } from "./nyx-feathers.ts";
-import { bone, clamp01, dusk, smooth } from "./nyx-ink.ts";
+import { clamp01, lilac, smooth, violet } from "./nyx-ink.ts";
 
 const CLOTH_VERTEX = `
 uniform sampler2D noise;
@@ -65,7 +65,7 @@ void main(){
   float alpha=body*mix(.22,.86,ramp(.0,.6,face)*ramp(.0,.5,left_-.1+.2*(1.-vDown)))*power;
   vec3 light=vec3(.007,.005,.013)*(.6+smoke)+sunlight*lit*.012*smoke;
   float edge=ramp(.1,.02,left_)*ramp(0.,.03,left_);
-  light+=mix(murk,pale,.35+.4*smoke)*edge*.85*(1.-.6*gone);
+  light+=mix(murk*1.5,pale,.45*smoke*smoke)*edge*2.3*(1.-.6*gone);
   gl_FragColor=vec4(light*alpha,alpha);
 }`;
 
@@ -99,8 +99,8 @@ const makeCloak = (stage: Stage) => {
     front: { value: 0 },
     gone: { value: 0 },
     melt: { value: 0 },
-    murk: { value: new T.Color(dusk) },
-    pale: { value: new T.Color(bone) },
+    murk: { value: new T.Color(violet) },
+    pale: { value: new T.Color(lilac) },
     power: { value: 1 },
     thin: { value: 0.1 },
     seed: { value: 0 },

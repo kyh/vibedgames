@@ -149,8 +149,8 @@ input {
   max-width: 100%;
 }
 .rift-sound {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   min-height: 0;
   padding: 10px;
   color: var(--ink);
@@ -311,6 +311,9 @@ article h2 {
   font-size: clamp(30px, 2.9em, 72px);
   margin-bottom: 0.3em;
 }
+small {
+  font-size: max(0.83em, 12px);
+}
 p {
   line-height: 1.55;
   margin: 1em 0;
@@ -319,7 +322,7 @@ p strong {
   color: #963213;
 }
 article:not(#loadout) button {
-  min-height: 46px;
+  min-height: 48px;
   margin: 4px;
 }
 article:has(#close, #resume) {
@@ -349,6 +352,26 @@ article > p {
   margin: 0;
   line-height: 1.3;
 }
+.controls .fan {
+  width: 2.7em;
+  height: 2.5em;
+  margin-right: 0.7em;
+  vertical-align: middle;
+  fill: #fffaf0;
+  stroke: #30212580;
+  stroke-width: 7;
+}
+.controls .fan[viewBox$="56 40"],
+.controls .fan[viewBox$="28 28"] {
+  stroke-width: 1.8;
+}
+.controls .lit {
+  fill: var(--orange);
+  stroke: var(--ink);
+}
+.controls:has(.fan) > div {
+  grid-template-columns: 10.4em 1fr;
+}
 .controls .cap {
   margin-right: 0.3em;
 }
@@ -360,7 +383,7 @@ article > p {
   margin: 0 0 1em;
   padding: 0;
   list-style: none;
-  font-size: 0.92em;
+  font-size: max(0.92em, 12.1px);
 }
 .ailments li {
   display: flex;
@@ -419,7 +442,7 @@ article:not(#loadout) .perk {
   left: 0.6em;
 }
 .perk small {
-  font-size: 0.82em;
+  font-size: max(0.82em, 12px);
   color: #6b4a3c;
 }
 .perk > span {
@@ -513,7 +536,7 @@ article:not(#loadout) .perk {
   min-width: 1.9em;
   height: 1.75em;
   padding: 0 0.42em;
-  font: 700 0.78em/1 Lora;
+  font: 700 max(0.78em, 12px) / 1 Lora;
   color: var(--paper);
   background: var(--ink);
   clip-path: var(--edge);
@@ -562,7 +585,7 @@ article:not(#loadout) .perk {
 @media (max-height: 405px) {
   #options button {
     padding: 0.4em 0.6em;
-    min-height: 44px;
+    min-height: 48px;
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -600,7 +623,7 @@ article:not(#loadout) .perk {
     gap: 1.1vh;
   }
   #options button {
-    min-height: 46px;
+    min-height: 48px;
     padding: 0.55em 1em;
   }
 }
@@ -676,6 +699,7 @@ article:not(#loadout) .perk {
     columns: 2;
   }
   .controls > div {
+    min-height: 2.7em;
     grid-template-columns: 7em 1fr;
   }
   .perk i {

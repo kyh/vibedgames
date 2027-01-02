@@ -3,7 +3,7 @@ import { dust, flash, trail } from "../fx/index.ts";
 import type { Stage } from "../fx/types.ts";
 import type { Zone } from "../state.ts";
 import { feathers } from "./nyx-feathers.ts";
-import { bone, clamp01, ink, smooth, soot } from "./nyx-ink.ts";
+import { clamp01, ink, plum, smooth, soot, violet } from "./nyx-ink.ts";
 import type { Pose } from "./nyx-raven.ts";
 import { ravenMesh } from "./nyx-raven.ts";
 import { stain } from "./nyx-stain.ts";
@@ -301,10 +301,10 @@ export const warmFlock = (stage: Stage) => {
 
 /** A beak in the flesh: a small black burst that leaves feathers. */
 export const peck = (stage: Stage, at: T.Vector3, way: T.Vector3, force: number) => {
-  flash(stage, { at, color: bone, life: 0.07, size: 0.4 + force, way });
+  flash(stage, { at, color: violet, life: 0.1, size: 0.6 + force, way });
   dust(stage, {
     at,
-    color: ink,
+    color: plum,
     count: 4,
     density: 0.85,
     life: [0.25, 0.5],

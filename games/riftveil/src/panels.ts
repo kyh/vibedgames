@@ -1,3 +1,4 @@
+import { benefitFor } from "./abilities.ts";
 import { callsign } from "./callsign.ts";
 import type { Spell } from "./heroes.ts";
 import { icon } from "./icons.ts";
@@ -37,9 +38,8 @@ export const finalStandings = (
 interface Upgrade {
   spell: Spell;
   rank: number;
-  benefit: string;
 }
 
 /** What is inside one of the five upgrade cards. It is picked by the key that uses the spell in a fight. */
-export const upgradeCard = ({ spell, rank, benefit }: Upgrade, i: number) =>
-  `<i style="--wash:${hex(spell.color)}">${icon(spell.kind)}</i><kbd class="cap"><span>${i === 0 ? "F" : i}</span></kbd><b>${spell.name}</b><span>${benefit}</span><small>Rank ${rank} → ${rank + 1}</small>`;
+export const upgradeCard = ({ spell, rank }: Upgrade, i: number) =>
+  `<i style="--wash:${hex(spell.color)}">${icon(spell.kind)}</i><kbd class="cap"><span>${i === 0 ? "F" : i}</span></kbd><b>${spell.name}</b><span>${benefitFor(spell.kind, rank)}</span><small>Rank ${rank} → ${rank + 1}</small>`;

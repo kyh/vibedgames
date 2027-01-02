@@ -26,7 +26,7 @@ const bolts = new Map([
   ["shard", { damage: 14, force: 17, speed: 30 }],
   ["spark", { damage: 8, force: 7, speed: 24 }],
   ["gale", { damage: 15, force: 23, speed: 21 }],
-  ["lance", { damage: 14, force: 11, speed: 34 }],
+  ["lance", { damage: 16, force: 11, speed: 34 }],
 ]);
 
 /** What an attack does when it lands, and its speed in metres a second. */

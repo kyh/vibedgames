@@ -161,7 +161,8 @@ export interface FinishOptions {
   camera: T.PerspectiveCamera;
   /** Draws straight to the screen with the same tone curve: no glow, no blur, no bending. */
   low: boolean;
-  reduced: boolean;
+  /** Read every frame, so that the setting may change during a match. */
+  reduced: () => boolean;
 }
 
 /**
@@ -211,7 +212,7 @@ export const createFinish = ({ camera, low, reduced, renderer, scene }: FinishOp
     range: { value: new T.Vector2() },
     shutter: { value: 0 },
     source: { value: picture.texture },
-    spill: { value: reduced ? 0.3 : 0.62 },
+    spill: { value: 0 },
     waves: { value: waves.map(({ screen }) => screen) },
   };
 
@@ -312,7 +313,7 @@ export const createFinish = ({ camera, low, reduced, renderer, scene }: FinishOp
   const blur = (dt: number, overloaded: boolean) => {
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
 
-    if (cuts || reduced || overloaded || dt <= 0) {
+    if (cuts || reduced() || overloaded || dt <= 0) {
       last.shutter.value = 0;
     } else {
       last.shutter.value = Math.min(1.1, 0.014 / dt);
@@ -337,6 +338,10 @@ export const createFinish = ({ camera, low, reduced, renderer, scene }: FinishOp
     target: direct ? null : picture,
     cut: () => {
       cuts = true;
+
+      for (const wave of waves) {
+        wave.age = 9;
+      }
     },
     follow: (chest: T.Vector3) => {
       followed.copy(chest);
@@ -353,7 +358,7 @@ export const createFinish = ({ camera, low, reduced, renderer, scene }: FinishOp
       }
     },
     shock: (at: T.Vector3, power = 1) => {
-      if (reduced) {
+      if (reduced()) {
         return;
       }
 
@@ -383,6 +388,7 @@ export const createFinish = ({ camera, low, reduced, renderer, scene }: FinishOp
       resize(overloaded ? 0 : 4);
       const previous = renderer.getRenderTarget();
       last.hurt.value = hurt;
+      last.spill.value = reduced() ? 0.3 : 0.62;
 
       try {
         renderer.setRenderTarget(picture);

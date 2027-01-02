@@ -67,7 +67,14 @@ const side = new T.Vector3();
 const warm = new T.Color("#ffb45e");
 const glowing = new T.Color();
 
-const crown = (stage: Stage, at: T.Vector3, way: T.Vector3, color: T.Color, size: number) => {
+/** Strokes that open around a blow, across its way, `size` metres out. */
+export const crown = (
+  stage: Stage,
+  at: T.Vector3,
+  way: T.Vector3,
+  color: T.ColorRepresentation,
+  size: number,
+) => {
   side.set(-way.z, 0, way.x).normalize();
   const many = stage.low ? 5 : 8;
   const start = Math.random() * 6;
@@ -88,7 +95,7 @@ const crown = (stage: Stage, at: T.Vector3, way: T.Vector3, color: T.Color, size
       heat: 1.4,
       life: 0.24 + Math.random() * 0.08,
       over,
-      share: 0.7,
+      share: 0.92,
       solid: 1,
       to,
       width: size * (0.05 + Math.random() * 0.05),
@@ -98,8 +105,9 @@ const crown = (stage: Stage, at: T.Vector3, way: T.Vector3, color: T.Color, size
 
 /**
  * The shared hit, by force: a bolt's snap (below 0.3), a blow (below 0.65), a throw (above). A crown
- * of strokes opens around the blow, and chips in the spell's color fly on out of the far side, so it shows where it came from. It is drawn
- * larger the further away it is, and keeps clear of the camera on your own fighter.
+ * of strokes opens around the blow, and chips in the spell's color fly on out of the far side, so it
+ * shows where it came from. It is drawn larger the further away it is, and keeps clear of the camera on
+ * your own fighter.
  */
 export const impact = (stage: Stage, { at, color, force, victim, way }: Hit) => {
   const own = victim.index === stage.local;

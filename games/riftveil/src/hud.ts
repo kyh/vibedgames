@@ -153,7 +153,7 @@ let chain = 0;
 let last = -4;
 let seen = 0;
 let remainingPercent = -1;
-let fallen: { t: number; killer: number; spell: string } | undefined;
+let fallen: { killer: number; spell: string } | undefined;
 const learned = { cast: false, doubleJump: false, jumpedAt: -9 };
 
 export const resetCombat = () => {
@@ -203,7 +203,7 @@ const readOwn = (event: CombatEvent, kit: number, slots: readonly Slot[]) => {
   } else if (k === "fizzle") {
     interrupted(kit, spell, slots);
   } else if (k === "ko") {
-    fallen = { t, killer: owner, spell };
+    fallen = { killer: owner, spell };
   } else if (deeds.has(k) || (k === "fire" && refusal?.ability === spellsFor(kit)[0])) {
     refusal = undefined;
   }
@@ -384,12 +384,15 @@ export const showWatching = (name: string, canSkip: boolean, hero = -1) => {
 export const fallSeconds = 1.5;
 const causes = new Map([...names, ["burn", "Burn"], ["lava", "Lava"]]);
 
-/** What a beaten player sees: first their end, then the one they watch. */
-export const drawDefeat = (s: Game, me: number, canSkip: boolean) => {
+/**
+ * What a beaten player sees: their end while the picture stays with their body (`falling`), then the one
+ * they watch.
+ */
+export const drawDefeat = (s: Game, me: number, canSkip: boolean, falling: boolean) => {
   const { h, target } = at(s.p, me);
   hud.classList.toggle("out", h <= 0);
 
-  if (h <= 0 && fallen && s.t - fallen.t < fallSeconds) {
+  if (h <= 0 && fallen && falling) {
     const { killer, spell } = fallen;
     const known = killer >= 0 && killer !== me;
     showFall(

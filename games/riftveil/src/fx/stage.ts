@@ -9,7 +9,8 @@ export interface StageOptions {
   camera: T.PerspectiveCamera;
   /** Left out: nothing bends or blurs, as on phones. */
   finish?: Finish;
-  reduced: boolean;
+  /** Read whenever it matters, so that the setting may change during a match. */
+  reduced: () => boolean;
   low: boolean;
   /** Direction to the sun. */
   sun: T.Vector3;
@@ -89,10 +90,12 @@ export const createStage = (options: StageOptions) => {
     local: -1,
     low,
     now: 0,
-    reduced,
+    get reduced() {
+      return reduced();
+    },
     scene,
     shake: (at, power) => {
-      if (!reduced) {
+      if (!reduced()) {
         const away = at.distanceTo(camera.position);
         trauma = Math.min(1, trauma + power / (1 + (away / 10) ** 2));
       }

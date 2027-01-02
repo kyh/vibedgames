@@ -50,19 +50,44 @@ const keyboard = [
     cap("1") + cap("2") + cap("3") + cap("4"),
     "Take a spell in hand. The ground shows where it lands",
   ],
-  [cap("Left click"), "Cast it. Red is out of range"],
+  [cap("Left click"), "Cast it. Where the ground is red it cannot reach"],
   [cap("Right click"), "Put it away"],
   [cap("Tab"), "Standings and map"],
 ] as const;
 
+const fan = [
+  { out: 0, turn: 0, radius: 36 },
+  { out: 68, turn: 19, radius: 24 },
+  { out: 126, turn: 0, radius: 26 },
+  { out: 126, turn: 30, radius: 26 },
+  { out: 126, turn: 60, radius: 26 },
+  { out: 126, turn: 90, radius: 26 },
+  { out: 68, turn: 71, radius: 24 },
+].map(({ out, turn, radius }) => {
+  const angle = (turn * Math.PI) / 180;
+
+  return `<circle cx="${(-out * Math.cos(angle)).toFixed(1)}" cy="${(-out * Math.sin(angle)).toFixed(1)}" r="${radius - 4}"`;
+});
+
+const thumb = (word: string, ...lit: number[]) =>
+  `<svg class="fan" viewBox="-156 -156 196 196" aria-hidden="true">${fan.map((circle, i) => `${circle}${lit.includes(i) ? ' class="lit"' : ""}/>`).join("")}</svg>${word}`;
+
+const half = (word: string, left: number) =>
+  `<svg class="fan" viewBox="0 0 56 40" aria-hidden="true"><rect x="2" y="6" width="52" height="28" rx="5"/><path class="lit" d="M${left + 2} 8H${left + 24}V32H${left + 2}Z"/></svg>${word}`;
+
+const flag = `<svg class="fan" viewBox="0 0 28 28" aria-hidden="true"><path class="lit" d="M5 26 6 3Q11 1 15 4T26 3L24 16Q18 18 13 15T6 15"/></svg>`;
+
 const fingers = [
-  ["Left thumb", "Drag to move"],
-  ["Right thumb", "Drag to aim. Up aims further"],
-  ["Jump", "Tap again in the air"],
-  ["Dodge", "Also breaks you free after a blow"],
-  ["Spell", "Tap to take it in hand. The ground shows where it lands"],
-  ["Attack", "Attacks, or casts the spell in hand. Red is out of range"],
-  ["Flag", "Standings and map"],
+  [half("Left thumb", 2), "Drag to move"],
+  [half("Right thumb", 28), "Drag to aim. Up aims further"],
+  [thumb("Attack", 0), "Attacks, or casts the spell in hand"],
+  [thumb("Dodge", 1), "Also breaks you free after a blow"],
+  [thumb("Jump", 6), "Tap again in the air"],
+  [
+    thumb("Spell", 2, 3, 4, 5),
+    "Tap to aim it, tap again to put it away. Where the ground is red it cannot reach",
+  ],
+  [`${flag}Flag`, "Standings and map"],
 ] as const;
 
 const gamepad = [
@@ -75,7 +100,7 @@ const gamepad = [
     cap("X") + cap("Y") + cap("RB") + cap("LB"),
     "Take a spell in hand. The ground shows where it lands",
   ],
-  [cap("RT"), "Cast it. Red is out of range"],
+  [cap("RT"), "Cast it. Where the ground is red it cannot reach"],
   [cap("LT"), "Put it away"],
   [cap("Select"), "Standings and map"],
 ] as const;

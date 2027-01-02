@@ -35,13 +35,14 @@ void main(){
   float share=clamp(vAt.x/vForm.x,0.,1.);
   float off=length(vec2(vAt.x-clamp(vAt.x,0.,vForm.x),vAt.y));
   float grain=texture2D(noise,vWorld*.9+vForm.w).r,hair=texture2D(noise,vWorld*.35).b;
-  float wide=mix(vForm.y,vForm.z,share)*(.55+.9*grain);
+  float pores=texture2D(noise,vWorld*2.3-vForm.w).g;
+  float wide=mix(vForm.y,vForm.z,share)*(.35+1.1*grain);
   float old=vTime.x/vTime.y;
-  float body=ramp(wide,wide*.55,off)*ramp(old*1.25-.45,old*1.25-.2,hair*.7+grain*.4);
-  float heat=exp(-vTime.x*9.)*ramp(wide*.5,0.,off);
-  float alpha=clamp(body*.96*(1.-ramp(.8,1.,old)),0.,1.);
-  if(alpha<.004)discard;
-  gl_FragColor=vec4((ink*.5+thunder*heat*1.4)*alpha,alpha);
+  float body=ramp(wide,wide*.2,off)*ramp(.3,.62,pores*.7+hair*.45)*(1.-ramp(.2,.95,old+(hair-.5)*.3));
+  float heat=exp(-vTime.x*5.)*ramp(wide,0.,off);
+  float alpha=clamp(body*.5,0.,1.);
+  if(alpha+heat<.004)discard;
+  gl_FragColor=vec4(ink*alpha+thunder*heat*1.5,alpha);
 }`;
 
 const system = (stage: Stage) =>
@@ -52,8 +53,8 @@ const system = (stage: Stage) =>
       fragmentShader: FRAGMENT,
       uniforms: {
         ...uniforms,
-        ink: { value: new T.Color("#0d1a1c") },
-        thunder: { value: new T.Color("#fff0b8") },
+        ink: { value: new T.Color("#10201f") },
+        thunder: { value: new T.Color("#6af0d0") },
       },
       vertexShader: VERTEX,
     }),
@@ -76,7 +77,7 @@ export interface ScorchOptions {
   delay?: number;
 }
 
-/** What thunder leaves on a floor: one ink-black fork, burnt in from its root to its tip. */
+/** What thunder leaves on a floor: one faint fork, burnt in from its root to its tip. */
 export const scorch = (stage: Stage, options: ScorchOptions) => {
   const { delay = 0, life, long, turn, width } = options;
   const swarm = system(stage);

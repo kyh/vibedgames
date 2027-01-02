@@ -88,10 +88,6 @@ export const createStates = (stage: Stage, body: Body) => {
   };
 
   return {
-    clear: () => {
-      shown.set(0, 0, 0, 0);
-      bound = false;
-    },
     update: ({ burn, chill, h, root, shock }: Ailing, dt: number) => {
       const lives = h > 0;
       shown.x = lives ? ease(shown.x, burn, dt, 7) : Math.max(0, shown.x - dt * 3);

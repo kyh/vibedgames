@@ -1,4 +1,4 @@
-import type * as T from "three";
+import * as T from "three";
 import { crackTexture } from "../fx/noise.ts";
 import { slab } from "../fx/slabs.ts";
 import type { Slab } from "../fx/slabs.ts";
@@ -6,6 +6,7 @@ import { solid, STONE } from "../fx/solid.ts";
 import type { SolidOptions } from "../fx/solid.ts";
 import { card, shareSwarm } from "../fx/swarm.ts";
 import type { Stage } from "../fx/types.ts";
+import { palette } from "../regalia.ts";
 import { slate } from "./varr-stone.ts";
 
 const grip = `#include <lights_physical_fragment>
@@ -240,12 +241,61 @@ export interface Crust {
   cools: number;
 }
 
-/** One dark plate with molten sides: it rears up, drops flat within `hold` and a quarter second, and sinks. */
-export const crust = (stage: Stage, one: Crust) => {
-  if (Math.hypot(one.x, one.z) > stage.ground.value - one.width * 0.5) {
+const seats = palette.length;
+const chest = new T.Vector3();
+
+const headroom = (
+  { body, camera: { position }, local }: Stage,
+  x: number,
+  z: number,
+  width: number,
+) => {
+  let most = Infinity;
+
+  for (let seat = 0; seat < seats; seat += 1) {
+    const one = body(seat);
+
+    if (one.alive) {
+      one.chest(chest);
+      const [farX, farZ] = [chest.x - position.x, chest.z - position.z];
+      const [ownX, ownZ] = [x - position.x, z - position.z];
+      const away = Math.max(0.1, Math.hypot(farX, farZ));
+      const share = (ownX * farX + ownZ * farZ) / (away * away);
+      const thrown = seat === local ? 0 : 2.6;
+      const aside = Math.hypot(ownX - farX * share, ownZ - farZ * share);
+
+      if (share > 0 && share < 1.05 + thrown / away && aside < 0.35 + width * 1.3) {
+        most = Math.min(
+          most,
+          position.y + (Math.min(0.95, chest.y - 0.3) - position.y) * Math.min(1, share),
+        );
+      }
+    }
+  }
+
+  return Math.max(0.2, most * 0.72);
+};
+
+const bowed = (stage: Stage, one: Crust) => {
+  const rise = 1.12 * (one.lift + one.width * 1.2 * Math.sin(one.tilt)) + one.thick * 0.5;
+  const share = Math.min(1, headroom(stage, one.x, one.z, one.width) / rise);
+
+  return {
+    ...one,
+    lift: one.lift * share,
+    thick: one.thick * (0.4 + 0.6 * share),
+    tilt: Math.asin(Math.min(1, Math.sin(one.tilt) * share)),
+    width: one.width * (0.6 + 0.4 * share),
+  };
+};
+
+/** One dark plate with molten sides: it rears up, drops flat within `hold` and a quarter second, and sinks. It never covers the chest of a fighter behind it. */
+export const crust = (stage: Stage, wanted: Crust) => {
+  if (Math.hypot(wanted.x, wanted.z) > stage.ground.value - wanted.width * 0.5) {
     return;
   }
 
+  const one = bowed(stage, wanted);
   const swarm = crusts(stage);
   const birth = stage.now + one.delay;
   const at = swarm.claim(birth + one.life);

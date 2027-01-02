@@ -219,7 +219,7 @@ const PAINT = `
   diffuseColor.rgb=mix(vec3(.008,.007,.015)+.016*barb,vec3(.62,.5,.32),vPart.y*.85);
   roughnessFactor=mix(.6,.8,barb);
   metalnessFactor=.85*(1.-vPart.y);
-  totalEmissiveRadiance+=vec3(.16,.13,.27)*rim*.55+vec3(.6,.52,.62)*ramp(.1,0.,left_)*step(.01,vGone);
+  totalEmissiveRadiance+=vec3(.22,.035,.6)*rim*.75+vec3(.8,.16,2.)*ramp(.1,0.,left_)*step(.01,vGone);
 }
 `;
 

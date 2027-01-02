@@ -1,45 +1,44 @@
 import * as T from "three";
-import { dust, shards, streak, trail } from "../fx/index.ts";
+import { dust, streak } from "../fx/index.ts";
 import { solid } from "../fx/solid.ts";
 import type { Stage } from "../fx/types.ts";
-import { ink, jade, paper } from "./ren-ink.ts";
+import { ink, paper } from "./ren-ink.ts";
 import { dragonHead } from "./ren-head.ts";
 
-const LONG = 9.5;
-const COIL = 1.9;
-const HIGH = 1.1;
-const LEAPS = 6;
-const LASTS = 1.7;
-const RISES = 2.9;
-const CLIMB = 5.5;
+const LONG = 8;
+const WOUND = 1.15;
+const HIGH = 1.45;
+const LASTS = 0.4;
+const BENDS = 2.4;
 const AHEAD = 1.3;
 
 const PATH = `
 uniform vec3 begin_,heading;
 uniform float reach_;
 vec3 path(float s){
-  float k=ramp(0.,2.5,s)*(1.-ramp(reach_-2.5,reach_,s)),l=max(s-reach_,0.),r=max(l-${LEAPS.toFixed(1)},0.);
-  float out_=${COIL.toFixed(2)}*(1.-exp(-r/${COIL.toFixed(2)})),turn=r*r/(r+${COIL.toFixed(2)})/${COIL.toFixed(2)};
-  float on=min(s,reach_)+min(l,${LEAPS.toFixed(1)})*.9+cos(turn)*out_,off=sin(s*1.25)*.58*k+sin(turn)*out_;
+  float k=ramp(0.,2.,s)*(1.-ramp(reach_-1.,reach_+2.5,s)),l=max(s-reach_,0.);
+  float eases=${BENDS.toFixed(1)}*(1.-exp(-l/${BENDS.toFixed(1)}));
+  float on=min(s,reach_)+l*.5+eases*.5,off=sin(s*1.3)*${WOUND.toFixed(2)}*k;
   vec3 side=vec3(-heading.z,0.,heading.x);
-  float y=${HIGH.toFixed(2)}+.34*cos(s*1.25+.5)*k+${RISES.toFixed(1)}*ramp(0.,${CLIMB.toFixed(1)},l)+cos(turn)*out_*.55;
+  float y=${HIGH.toFixed(2)}+.85*cos(s*1.3)*k+(l-eases)*.87;
   return begin_+heading*on+side*off+vec3(0.,y,0.);
 }`;
 
 const { smoothstep } = T.MathUtils;
 
 const VERTEX = `
-uniform float front,now;
+uniform float front,now,gone;
 varying vec3 vOut,vSkin;
 varying float vKind,vShare,vAway;
 ${PATH}
-float girth(float u){return .42*(.66+.34*ramp(0.,.16,u))*(1.-.94*ramp(.3,1.,u));}
+float girth(float u){return .34*(1.-gone)*(.66+.34*ramp(0.,.16,u))*(1.-.96*ramp(.25,1.,u));}
 vec3 place(){
   float u=position.x,s=front-u*${LONG.toFixed(1)};
   float at=max(s,0.);
   vec3 middle=path(at),along=normalize(path(at+.12)-path(max(at-.12,0.))+heading*1e-4);
   vec3 side=normalize(cross(along,vec3(0.,1.,0.))),rise=cross(side,along);
-  float born=ramp(0.,1.3,s),wide=girth(u)*born;
+  // Slim where it comes close to the camera, so that it never stands before the fighter inside it.
+  float born=ramp(0.,1.3,s)*ramp(1.6,5.,length(middle-cameraPosition)),wide=girth(u)*born;
   float turn=position.y*6.28318;
   vec3 out_=rise*cos(turn)+side*sin(turn);
   vKind=position.z;
@@ -48,13 +47,13 @@ vec3 place(){
   vec3 world=middle+out_*wide*vec3(1.,1.06,1.);
   if(position.z>1.5){
     // Ribbons of wind wound about it, wide of its skin, which outrun its tail.
-    float k=position.z-2.,a=k*2.1+u*(5.+k)-now*3.,reach=wide*1.25+(.16+.1*sin(u*9.+k*3.))*born;
+    float k=position.z-2.,a=k*2.1+u*(5.+k)-now*3.,reach=wide*1.25+(.16+.1*sin(u*9.+k*3.))*born*(1.-gone);
     vec3 off=rise*cos(a)+side*sin(a),over_=cross(off,along);
     out_=off;
-    world=middle+off*reach+over_*(position.y-.5)*(.1+.16*sin(3.14159*u))*born*(1.+.5*sin(k*5.));
+    world=middle+off*reach+over_*(position.y-.5)*(.1+.16*sin(3.14159*u))*born*(1.-gone)*(1.+.5*sin(k*5.));
   }else if(position.z>.5){
     // The mane along its back, swept towards the tail.
-    float tall=(.3+.07*sin(u*57.))*born*(1.-.65*u);
+    float tall=(.26+.05*sin(u*57.))*born*(1.-.65*u)*(1.-gone);
     out_=normalize(side+rise*.3);
     world=middle+rise*(wide*.9+tall*position.y)-along*position.y*(.22+tall);
     world+=side*sin(now*23.-u*60.+position.y*2.)*.07*position.y*born;
@@ -86,25 +85,23 @@ vec3 scale(vec2 p){
 const PAINT = `
 float grain=texture2D(noise,vec2(vSkin.y*2.,vSkin.x*.16)).r;
 float hair=texture2D(noise,vec2(vSkin.y*3.,vSkin.x*.09-now*.5)).b;
-// It frays towards the tail, and is torn into ink as it goes.
-float hold=grain*.6+hair*.5+.12-.36*ramp(.55,1.,vShare)-gone*(1.15+.35*vShare);
-if(hold<.0)discard;
-if(vAway<2.6&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>vAway/1.4-.86)discard;
+if(vAway<1.8)discard;
 vec3 eye=normalize(vViewPosition);
 vec3 n=normalize(vOut);
 if(dot(n,eye)<0.)n=-n;
-vec3 wet=vec3(.012,.026,.03);
+vec3 wet=vec3(.01,.11,.095);
 if(vKind>1.5){
   float strand=texture2D(noise,vec2(vSkin.x*.05-now*.35+vKind,vSkin.y*.32+vKind*.3)).b*.7+texture2D(noise,vec2(vSkin.x*.09-now*.6,vSkin.y*.8+vKind)).b*.45;
   float rest=abs(vSkin.y-.5)*2.;
-  if(strand<.47+.3*rest*rest+.25*ramp(.6,1.,vShare)+gone*.4)discard;
-  diffuseColor.rgb=mod(vKind,2.)<.5?wet:vec3(.8,.74,.6);
+  if(strand<.47+.3*rest*rest+.25*ramp(.6,1.,vShare))discard;
+  diffuseColor.rgb=vec3(.3,.78,.64);
+  totalEmissiveRadiance+=vec3(.06,.5,.38)*(.4+charge);
   roughnessFactor=.95;
   normal=n;
 }else if(vKind>.5){
   float lock=texture2D(noise,vec2(vSkin.x*.62+vSkin.y*.16,vSkin.y*.1)).b*.75+texture2D(noise,vec2(vSkin.x*1.3+vSkin.y*.3,.3)).r*.35;
-  if(lock<vSkin.y*.72-.02)discard;
-  diffuseColor.rgb=mix(wet,vec3(.07,.26,.18),vSkin.y*lock);
+  diffuseColor.rgb=mix(wet,vec3(.14,.62,.48),vSkin.y*lock);
+  totalEmissiveRadiance+=vec3(.03,.34,.26)*vSkin.y*vSkin.y*(.4+charge);
   roughnessFactor=.9;
   normal=n;
 }else{
@@ -113,15 +110,14 @@ if(vKind>1.5){
   float belly=ramp(.35,.62,down);
   float own=rnd(s.y,s.z);
   float lip=ramp(.55,.9,s.x)*(1.-ramp(.9,1.,s.x));
-  vec3 stone=mix(vec3(.025,.17,.1),vec3(.2,.46,.3),own*own)*(.3+1.1*s.x);
-  stone=mix(stone+vec3(.42,.5,.34)*lip*.42,wet,ramp(.9,1.,s.x)*.9);
+  vec3 stone=mix(vec3(.03,.3,.23),vec3(.18,.62,.48),own*own)*(.3+1.1*s.x);
+  stone=mix(stone+vec3(.3,.66,.52)*lip*.42,wet,ramp(.9,1.,s.x)*.9);
   stone=mix(stone,wet,ramp(-.55,-.95,down)*.85);
   // Whole stretches are only ink, where the brush ran wet.
   float bare=ramp(.52,.66,texture2D(noise,vec2(vSkin.y,vSkin.x*.11+.4)).r+.12*own);
-  vec3 skin=mix(stone,wet*(.7+1.2*hair),bare*.92);
+  vec3 skin=mix(stone,wet*(.7+1.2*hair),bare*.5);
   float rib=.5+.5*cos(vSkin.x*24.);
-  skin=mix(skin,vec3(.56,.49,.36)*(.4+.7*rib),belly);
-  skin=mix(skin,wet,ramp(.13,.02,hold));
+  skin=mix(skin,vec3(.42,.62,.5)*(.4+.7*rib),belly);
   diffuseColor.rgb=skin;
   roughnessFactor=mix(.3,.85,max(bare,belly));
   vec2 tip=vec2(dFdx(s.x),dFdy(s.x))*(1.-belly)*(1.-bare);
@@ -130,7 +126,7 @@ if(vKind>1.5){
   totalEmissiveRadiance+=vec3(.2,.5,.36)*rim*.3*(1.-bare);
   // Thunder runs under the scales from tail to head.
   float pulse=exp(-raise((fract(vSkin.x*.16+now*2.6)-.5)*5.,2.));
-  totalEmissiveRadiance+=vec3(1.3,1.05,.5)*charge*pulse*ramp(.84,1.,s.x)*(1.-belly);
+  totalEmissiveRadiance+=vec3(.35,1.9,1.45)*charge*(.3+1.3*pulse)*ramp(.8,1.,s.x)*(1.-belly*.6);
 }
 `;
 
@@ -205,29 +201,21 @@ const make = (stage: Stage) => {
   torso.castShadow = true;
   torso.receiveShadow = true;
   torso.frustumCulled = false;
-  const head = dragonHead(stage, own.gone);
+  const head = dragonHead(stage);
   const object = new T.Group();
   object.add(torso, head);
   let after = -1;
   let since = 0;
-  let whiskers: ReturnType<typeof trail>[] = [];
 
   const path = (s: number, out: T.Vector3) => {
     const length = own.reach_.value;
     const way = own.heading.value;
-    const k = smoothstep(s, 0, 2.5) * (1 - smoothstep(s, length - 2.5, length));
+    const k = smoothstep(s, 0, 2) * (1 - smoothstep(s, length - 1, length + 2.5));
     const leap = Math.max(s - length, 0);
-    const r = Math.max(leap - LEAPS, 0);
-    const reach = COIL * (1 - Math.exp(-r / COIL));
-    const turn = (r * r) / (r + COIL) / COIL;
-    const on = Math.min(s, length) + Math.min(leap, LEAPS) * 0.9 + Math.cos(turn) * reach;
-    const off = Math.sin(s * 1.25) * 0.58 * k + Math.sin(turn) * reach;
-
-    const y =
-      HIGH +
-      0.34 * Math.cos(s * 1.25 + 0.5) * k +
-      RISES * smoothstep(leap, 0, CLIMB) +
-      Math.cos(turn) * reach * 0.55;
+    const eases = BENDS * (1 - Math.exp(-leap / BENDS));
+    const on = Math.min(s, length) + leap * 0.5 + eases * 0.5;
+    const off = Math.sin(s * 1.3) * WOUND * k;
+    const y = HIGH + 0.85 * Math.cos(s * 1.3) * k + (leap - eases) * 0.87;
 
     return out
       .set(-way.z * off, y, way.x * off)
@@ -244,17 +232,8 @@ const make = (stage: Stage) => {
     side.crossVectors(world, along).normalize();
     rise.crossVectors(along, side);
     head.matrix.copy(basis.makeBasis(side, rise, along)).setPosition(spot);
-    const size = 1.2 * smoothstep(s, 0, 2);
+    const size = 1.05 * smoothstep(s, 0, 2) * (1 - own.gone.value);
     head.matrix.scale(last.setScalar(Math.max(size, 0.001)));
-
-    for (const [i, whisker] of whiskers.entries()) {
-      last
-        .copy(spot)
-        .addScaledVector(along, 1.2)
-        .addScaledVector(side, i === 0 ? 0.42 : -0.42)
-        .addScaledVector(rise, 0.12);
-      whisker.push(last);
-    }
   };
 
   const shed = () => {
@@ -285,29 +264,15 @@ const make = (stage: Stage) => {
 
     dust(stage, {
       at: spot.sub(side),
-      color: Math.random() < 0.6 ? "#18282b" : undefined,
+      color: "#4f9a88",
       count: 1,
-      density: 0.34,
+      density: 0.22,
       life: [0.7, 1.4],
       size: [0.25, 0.5],
       speed: [0.5, 2],
       way: along,
     });
 
-    if (own.gone.value > 0.05) {
-      shards(stage, {
-        at: spot,
-        color: jade,
-        count: 3,
-        gravity: 7,
-        life: [0.7, 1.5],
-        long: [1.1, 1.6],
-        radius: 0.4,
-        size: [0.03, 0.07],
-        speed: [0.8, 3],
-        spread: 3,
-      });
-    }
   };
 
   return {
@@ -327,16 +292,12 @@ const make = (stage: Stage) => {
       own.gone.value = 0;
       own.charge.value = stage.reduced ? 0.3 : 1;
       after = -1;
-
-      whiskers = [0, 1].map(() =>
-        trail(stage, { color: "#d8c48c", life: 0.34, solid: 0.9, width: 0.035 }),
-      );
     },
     update: (dt: number) => {
       if (after >= 0) {
         after += dt;
-        own.front.value = own.reach_.value + AHEAD + 12 * (1 - Math.exp(-after * 6));
-        own.gone.value = smoothstep(after, 0.5, LASTS);
+        own.front.value = own.reach_.value + AHEAD + 40 * after + 55 * after * after;
+        own.gone.value = smoothstep(after, 0.2, LASTS);
         own.charge.value = Math.max(0, own.charge.value - dt * 1.4);
       }
 
@@ -349,20 +310,12 @@ const make = (stage: Stage) => {
         shed();
       }
 
-      if (after > 0.9 && whiskers.length > 0) {
-        for (const whisker of whiskers) {
-          whisker.end();
-        }
-
-        whiskers = [];
-      }
-
       return after < LASTS;
     },
   };
 };
 
-/** A dragon of ink, wind and jade scales that swims down a lane and coils up from its end. */
+/** A dragon of wind, thunder and jade scales that winds down a lane and is gone into the sky. */
 export const dragon = (stage: Stage, from: T.Vector3, way: T.Vector3, length: number) => {
   const one = stage.take("ren-dragon", make);
   one.start(from, way, length);

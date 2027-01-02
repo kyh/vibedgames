@@ -2,23 +2,22 @@ import * as T from "three";
 import { glow } from "../fx/glow.ts";
 import { card } from "../fx/swarm.ts";
 import type { Stage } from "../fx/types.ts";
+import { cloudWall } from "./iria-storm.ts";
 
 const VERTEX = `
-uniform vec3 place,wind;
+uniform vec3 place;
 uniform float radius,run,fade,gust,now;
 uniform sampler2D noise;
 attribute vec4 dice;
 varying vec2 vAt;
 varying vec2 vTone;
 void main(){
-  float across=(dice.x*2.-1.)*.97,half_=sqrt(1.-across*across)*radius;
-  float fast=.75+.5*dice.w,trip=fract(dice.y+run*fast/(2.*radius));
-  // Each crosses the circle from rim to rim, low and nearly flat, and never leaves it.
-  float along=mix(-half_,half_,trip),big=raise(fract(dice.w*7.31),1.7);
-  float high=(.08+3.3*raise(dice.z,2.1))*(1.-.3*trip)+.12*sin(now*9.+dice.x*40.);
-  vec3 side=vec3(-wind.z,0.,wind.x);
-  vec3 at=place+wind*along+side*across*radius+vec3(0.,high,0.);
-  vec3 dir=normalize(wind-vec3(0.,.1+.12*dice.z,0.));
+  // Each runs round the circle with the storm, from the hem to above a fighter's head.
+  float r=radius*(.16+.8*sqrt(dice.x)),big=raise(fract(dice.w*7.31),1.7);
+  float trip=fract(dice.y*3.7+run*(.05+.04*dice.w)),turn_=dice.y*6.28318+run*(.75+.5*dice.w)/max(r,1.5);
+  vec3 from=vec3(cos(turn_),0.,sin(turn_)),dir=normalize(vec3(-from.z,-.1+.14*sin(dice.x*40.),from.x));
+  float high=.08+3.5*raise(dice.z,mix(2.4,1.,r/radius))+.12*sin(now*9.+dice.x*40.);
+  vec3 at=place+from*r+vec3(0.,high,0.);
   float long_=(.14+.6*raise(fract(dice.w*3.7),2.))*(.65+.6*gust)*mix(1.,.5,big),wide=.007+.01*dice.y+.05*big;
   vec4 view=viewMatrix*vec4(at,1.);
   vec3 run_=(viewMatrix*vec4(dir,0.)).xyz;
@@ -27,8 +26,9 @@ void main(){
   float rim=ramp(0.,.12,trip)*(1.-ramp(.88,1.,trip));
   // Thick over the floor and over their heads, thin where the fighters' bodies are.
   rim*=1.-.62*ramp(.35,.7,high)*(1.-ramp(1.7,2.1,high));
-  // It comes in squalls that cross the circle with the wind.
-  float squall=textureLod(noise,vec2(dot(at,wind)-run*.9,dot(at,side)*1.4+high*.8)*.055,1.).r;
+  rim*=1.-.8*ramp(1.6,3.3,high);
+  // It comes in squalls.
+  float squall=textureLod(noise,vec2(dice.y*.9-run*.012,r*.05+high*.04),1.).r;
   rim*=mix(ramp(.42,.62,squall),1.,.04+.34*gust);
   vTone=vec2(fade*rim*ramp(1.2,3.,-view.z),big);
   vAt=position.xy;
@@ -68,10 +68,9 @@ const make = (stage: Stage) => {
     place: { value: new T.Vector3() },
     radius: { value: 4 },
     run: { value: 0 },
-    wind: { value: new T.Vector3(1, 0, 0) },
   };
 
-  const object = new T.Mesh(
+  const flakes = new T.Mesh(
     geometry,
     glow({
       fragmentShader: FRAGMENT,
@@ -80,8 +79,10 @@ const make = (stage: Stage) => {
     }),
   );
 
-  object.frustumCulled = false;
-  object.renderOrder = 6;
+  flakes.frustumCulled = false;
+  flakes.renderOrder = 6;
+  const object = new T.Group();
+  object.add(cloudWall(stage, own), flakes);
   let blowing = false;
 
   return {
@@ -92,9 +93,8 @@ const make = (stage: Stage) => {
     gust: () => {
       own.gust.value = 1;
     },
-    start: (at: T.Vector3, wind: T.Vector3, radius: number) => {
+    start: (at: T.Vector3, radius: number) => {
       own.place.value.copy(at);
-      own.wind.value.copy(wind);
       own.radius.value = radius;
       own.fade.value = 0;
       own.gust.value = 0;
@@ -113,10 +113,10 @@ const make = (stage: Stage) => {
   };
 };
 
-/** Sleet driven sideways through a circle. Held: `gust` at each bite, then `end`. */
-export const sleet = (stage: Stage, at: T.Vector3, wind: T.Vector3, radius: number) => {
+/** A storm that turns round a circle: sleet inside a wall of cloud. Held: `gust` at each bite, then `end`. */
+export const sleet = (stage: Stage, at: T.Vector3, radius: number) => {
   const one = stage.take("iria sleet", make);
-  one.start(at, wind, radius);
+  one.start(at, radius);
 
   return one;
 };

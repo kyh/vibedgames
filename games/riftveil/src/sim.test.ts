@@ -357,7 +357,7 @@ test("two deadly blows on the same tick both land, and the round is replayed", (
   at(s.p, 0).h = 5;
   at(s.p, 1).h = 5;
   step(s, [press(2, { aim: { x: -2, z: 8 } }), press(2, { aim: { x: -5, z: 8 } })]);
-  run(s, 0.3);
+  run(s, 0.4);
   assert.equal(s.phase, "draw");
   assert.deepEqual(s.score, [0, 0]);
   run(s, 2.6);
@@ -715,7 +715,7 @@ test("Reap gives back a third of what it takes, and Frost Bloom erases enemy bol
   const a = at(s.p, 0);
   a.h = 50;
   step(s, [press(slot)]);
-  run(s, 0.3);
+  run(s, 0.4);
   near(a.h - 50, (100 - at(s.p, 1).h) * 0.35);
 
   const bloom = duel(6, 2);
@@ -725,7 +725,7 @@ test("Reap gives back a third of what it takes, and Frost Bloom erases enemy bol
     { id: 900, i: 1, x: -2, z: 8, vx: 0, vz: 0, life: 9, kind: "flare", bonus: 0 },
     { id: 901, i: 0, x: -3, z: 8, vx: 0, vz: 0, life: 9, kind: "shard", bonus: 0 },
   );
-  run(bloom, 0.2);
+  run(bloom, 0.3);
   assert.deepEqual(
     bloom.shots.map((q) => q.id),
     [901],
@@ -1141,6 +1141,96 @@ test("a world with endless lists or names is refused", () => {
   ]) {
     assert.equal(worldPacket.safeParse({ ...world, s: { ...world.s, ...wrong } }).success, false);
   }
+});
+
+test("close spells give time to react, and the two that throw a foe give more", () => {
+  for (const [kind, distance, least] of [
+    ["bloom", 3.6, 0.3],
+    ["crescent", 4, 0.3],
+    ["reap", 3.4, 0.3],
+    ["corona", 3.8, 0.38],
+    ["thunderclap", 4, 0.38],
+  ] as const) {
+    const { s } = cast(kind, distance);
+    run(s, 1);
+    const began = at(heard(s, "cast"), 0).t;
+    const hit = at(heard(s, "hit", 1), 0);
+    assert.equal(hit.spell, kind);
+    assert.ok(hit.t - began >= least, `${kind} ${hit.t - began} s`);
+  }
+});
+
+test("Nyx has the swiftest and heaviest bolt, as her attack says, and not the weakest attack", () => {
+  const { spell } = find("lance");
+  assert.match(spell.description, /swiftest and heaviest/u);
+  const lance = boltFor("lance");
+  const rates: number[] = [];
+
+  for (const { spells } of heroes) {
+    const [{ kind, cooldown }] = spells;
+
+    if (kind !== "lance") {
+      const { damage, speed } = boltFor(kind);
+      assert.ok(lance.speed > speed && lance.damage > damage);
+      rates.push((damage * (kind === "salvo" ? 3 : 1)) / cooldown);
+    }
+  }
+
+  assert.ok(lance.damage / spell.cooldown > Math.min(...rates));
+});
+
+test("Shroud ends with an attack or a cast, as its text says, and not with a step", () => {
+  const { kit, slot, spell } = find("shroud");
+  assert.match(spell.description, /attack or cast ends it/iu);
+
+  for (const [acts, smoke] of [
+    [press(0), ""],
+    [press(3, { aim: { x: 0, z: 8 } }), ""],
+    [{ x: -1 }, "shroud"],
+  ] as const) {
+    const s = duel(8, kit);
+    step(s, [press(slot)]);
+    run(s, 0.5);
+    assert.equal(at(s.p, 0).aura, "shroud");
+    step(s, [acts]);
+    step(s, []);
+    assert.equal(at(s.p, 0).aura, smoke);
+  }
+});
+
+test("smoke does not shake off the bot that is after a fighter", () => {
+  const s = fresh(3, [0, 5, 0]);
+  s.phase = "fight";
+  s.time = 60;
+  Object.assign(at(s.p, 0), { x: -5, z: 8, foe: 1 });
+  Object.assign(at(s.p, 1), { x: 1, z: 8, aura: "shroud", auraT: 1.2 });
+  Object.assign(at(s.p, 2), { x: -5, z: 16 });
+
+  for (let n = 0; n < 60; n += 1) {
+    step(s, [ai(s, 0)]);
+    assert.equal(at(s.p, 0).foe, 1);
+  }
+});
+
+test("bots keep a lane spell in hand while a pillar stands right in front of them", () => {
+  const { kit, slot } = find("riftbreak");
+  const c = at(cover, stone);
+
+  const casts = (x: number, z: number) => {
+    const s = duel(7, kit, 1);
+    Object.assign(at(s.p, 0), { x, z });
+    Object.assign(at(s.p, 1), { x: x + 7, z });
+
+    return Array.from({ length: 300 }, (_, k) => {
+      s.t = k / 20;
+
+      return ai(s, 0).keys?.[slot] === true;
+    }).includes(true);
+  };
+
+  assert.ok(casts(-5, 8));
+  assert.ok(!casts(c.x - c.radius - 0.6, c.z));
+  assert.ok(!casts(c.x - 1, c.z + c.radius + 0.5));
 });
 
 test("a zone tells how long a fighter has to leave it", () => {

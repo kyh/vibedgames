@@ -32,6 +32,9 @@ if(blade){
   diffuseColor.rgb*=1.-hole;
   shine=mix(shine,vec3(.006,.014,.02),hole)+vTone.rgb*exp(-abs(crack_-wide)*26.)*(.28+vTone.a);
 }
+// In the air it is white hot from the rift; it cools in the stone.
+float hot=ramp(.36,1.4,vTone.a);
+shine+=(vec3(.16,.62,.86)*(.5+.5*abs(across))+shine*.9)*hot*(blade?1.:.5);
 totalEmissiveRadiance+=shine+vec3(.72,.95,1.)*exp(-max(vCut,0.)*16.)*step(vCut,9.)*.9;
 `;
 
@@ -72,7 +75,7 @@ vec3 place(){
   at.y=at.y*c-along*s;
   vBit=position*tall+a2.w*3.;
   vPart=part;
-  vTone=vec4(a3.rgb,.5*exp(-max(t,0.)*3.));
+  vTone=vec4(a3.rgb,1.5*exp(-max(t,0.)*4.5));
   vCut=gone>0.?top-position.y*tall:99.;
   return t<-DROP-a2.y||gone>=1.?vec3(a0.x,-9.,a0.z):a0.xyz+at;
 }

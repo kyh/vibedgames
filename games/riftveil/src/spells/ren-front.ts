@@ -52,7 +52,7 @@ void main(){
   tone=mix(tone,ink*.6,ramp(.16,.03,top)*crest);
   float hot=exp(-age*15.)*crest;
   float alpha=clamp(body*ends*(.7+.3*wet+.3*crest)*(1.-ramp(.5,1.,life)),0.,.94)*vNear;
-  vec3 light=tone*alpha+thunder*hot*ends*body*1.1*vNear;
+  vec3 light=tone*alpha+thunder*hot*ends*body*1.6*vNear;
   if(alpha+light.r<.005)discard;
   gl_FragColor=vec4(light,alpha);
 }`;
@@ -64,11 +64,11 @@ const make = (stage: Stage) => {
     age: { value: 0 },
     arc: { value: 0.78 },
     begin_: { value: new T.Vector3() },
-    ink: { value: new T.Color("#0d1a1c") },
-    paper: { value: new T.Color("#ece4d0") },
+    ink: { value: new T.Color("#0b4f4a") },
+    paper: { value: new T.Color("#8fe3c9") },
     reach_: { value: 6.5 },
     seed: { value: 0 },
-    thunder: { value: new T.Color("#fff0b8") },
+    thunder: { value: new T.Color("#7df2d6") },
     turn: { value: 0 },
   };
 

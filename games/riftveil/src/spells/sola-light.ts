@@ -396,6 +396,8 @@ void main(){
   gl_FragColor=vec4(mix(color,vec3(1.,.9,.66),close_)*a*(1.+.5*beat),a*.3);
 }`;
 
+const NEAR = 0.21;
+
 const makeStar = (stage: Stage) => {
   const own = {
     beat: { value: 0 },
@@ -434,6 +436,7 @@ const makeStar = (stage: Stage) => {
 
   const light = { color: own.color.value, distance: 9, intensity: 0, position: object.position };
   let radius = 0.4;
+  let risen = 0;
   let ending = false;
 
   return {
@@ -443,6 +446,7 @@ const makeStar = (stage: Stage) => {
       own.seed.value = Math.random();
       own.power.value = 0;
       own.beat.value = 0;
+      risen = 0;
       radius = size;
       ending = false;
     },
@@ -457,13 +461,18 @@ const makeStar = (stage: Stage) => {
     },
     update: (dt: number) => {
       const { beat, power, size } = own;
-      power.value = T.MathUtils.damp(power.value, ending ? 0 : 1, ending ? 9 : 7, dt);
+      risen = T.MathUtils.damp(risen, ending ? 0 : 1, ending ? 9 : 7, dt);
+      const { aspect, fov } = stage.camera;
+      const away = object.position.distanceTo(stage.camera.position);
+      const view = Math.tan(T.MathUtils.degToRad(fov / 2)) * Math.sqrt(Math.min(1, aspect / 1.78));
+      power.value = risen * T.MathUtils.smoothstep(away, 1, 3.4);
       beat.value = T.MathUtils.damp(beat.value, 0, 5, dt);
-      size.value = Math.max(0.01, radius * power.value * (1 + 0.22 * beat.value));
-      light.intensity = (17 + 20 * beat.value) * power.value;
+      const whole = radius * risen * (1 + 0.22 * beat.value);
+      size.value = Math.max(0.01, Math.min(whole, away * view * NEAR));
+      light.intensity = (17 + 20 * beat.value) * risen;
       stage.shine(light);
 
-      return !ending || power.value > 0.04;
+      return !ending || risen > 0.04;
     },
   };
 };

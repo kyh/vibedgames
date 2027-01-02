@@ -5,7 +5,7 @@ import { rubble } from "./rubble.ts";
 import { slab } from "./slabs.ts";
 import type { Stage } from "./types.ts";
 
-interface Breaking {
+export interface CraterOptions {
   at: T.Vector3;
   color?: T.ColorRepresentation;
   heat?: number;
@@ -13,9 +13,6 @@ interface Breaking {
   rise?: number;
   mess?: number;
   delay?: number;
-}
-
-export interface CraterOptions extends Breaking {
   /** Metres to the outer rim. The cracks run a little further. */
   radius: number;
   /** For a cone: its direction and the radians to each side. */
@@ -25,17 +22,7 @@ export interface CraterOptions extends Breaking {
   spread?: number;
 }
 
-export interface FurrowOptions extends Breaking {
-  way: T.Vector3;
-  length: number;
-  /** Half its width in metres. */
-  radius: number;
-  /** Seconds the wave takes from end to end. Default 0.45. */
-  travel?: number;
-}
-
 const point = new T.Vector3();
-const side = new T.Vector3();
 const out = new T.Vector3();
 const lump = new T.Vector3();
 const ember = new T.Color();
@@ -201,94 +188,5 @@ export const crater = (stage: Stage, options: CraterOptions) => {
 
   if (mess > 0) {
     litter(stage, options);
-  }
-};
-
-/** A wave of broken floor that runs from `at` along `way`, higher as it goes, with a cleft behind it. */
-export const furrow = (stage: Stage, options: FurrowOptions) => {
-  const { at, delay = 0, heat = 0, hold = 2.2, length, mess = 1, radius, rise = 1 } = options;
-  const { travel = 0.45, way } = options;
-  ember.set(options.color ?? "#ff5a1c");
-  side.set(-way.z, 0, way.x);
-  const heading = Math.atan2(way.z, way.x);
-
-  crack(stage, {
-    at,
-    color: ember,
-    delay,
-    heat,
-    length,
-    life: hold + 2.6,
-    radius: radius * 1.15,
-    spread: travel,
-    way,
-  });
-
-  const steps = Math.max(4, Math.round((length / (0.42 + radius * 0.16)) * (stage.low ? 0.6 : 1)));
-
-  for (let i = 0; i < steps; i += 1) {
-    const along = (i + between(0.1, 0.9)) / steps;
-    const wait = delay + along * travel;
-    const swell = mix(0.62, 1.15, along ** 0.8) * rise * Math.min(1.2, 0.5 + radius * 0.42);
-
-    for (const hand of [-1, 1]) {
-      const off = hand * radius * between(0.24, 0.86);
-      const width = between(0.3, 0.62) * swell * (Math.random() < 0.15 ? 1.4 : 1);
-      point
-        .copy(at)
-        .addScaledVector(way, along * length)
-        .addScaledVector(side, off);
-
-      slab(stage, {
-        delay: wait + Math.abs(off / radius) * 0.05 + Math.random() * 0.03,
-        ember,
-        heat,
-        hold: hold * between(0.75, 1.05),
-        lean: heading + Math.PI - hand * between(0.5, 1.5),
-        lift: width * between(0.3, 0.75),
-        sinks: between(0.45, 0.8),
-        thick: width * between(0.34, 0.6),
-        tilt: between(0.35, 1.05),
-        width,
-        x: point.x,
-        z: point.z,
-      });
-    }
-
-    if (i % 2 === 0 && mess > 0) {
-      point
-        .copy(at)
-        .addScaledVector(way, along * length)
-        .setY(0.1);
-      out.copy(way).multiplyScalar(0.7).setY(1).normalize();
-
-      dust(stage, {
-        at: point,
-        count: 2 * mess,
-        delay: wait + 0.03,
-        density: 0.36,
-        life: [0.6, 1.2],
-        radius: radius * 0.6,
-        size: [0.35, 0.45 + radius * 0.35],
-        speed: [1, 3],
-        spread: 0.8,
-        way: out,
-      });
-
-      rubble(stage, {
-        at: point,
-        count: 4 * mess,
-        delay: wait,
-        heat: heat * 0.6,
-        life: [hold * 0.5, hold],
-        radius: radius * 0.5,
-        size: [0.02, 0.085],
-        speed: [2.5, 6],
-        spread: 0.7,
-        way: out,
-      });
-
-      settle(stage, point, 0.5, wait + hold + 0.2);
-    }
   }
 };

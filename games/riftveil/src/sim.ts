@@ -1,4 +1,4 @@
-import { benefitFor, endAura, gainFor, holdFor, launch, release, runZones } from "./abilities.ts";
+import { endAura, gainFor, holdFor, launch, release, runZones } from "./abilities.ts";
 import {
   altitude,
   arenaRadius,
@@ -39,7 +39,7 @@ export const upgradesFor = (a: Fighter) =>
   upgradeSlots.map((slot) => {
     const spell = at(spellsFor(a.kit), slot);
 
-    return { spell, slot, rank: 1 + ranks(a, slot), benefit: benefitFor(spell.kind) };
+    return { spell, slot, rank: 1 + ranks(a, slot) };
   });
 
 const post = (i: number, n: number) => {

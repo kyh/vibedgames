@@ -124,7 +124,7 @@ export const enso = (stage: Stage, options: EnsoOptions) => {
   facing.copy(start);
   start.multiplyScalar(Math.cos(options.from)).addScaledVector(aside, Math.sin(options.from));
   aside.multiplyScalar(Math.cos(options.from)).addScaledVector(facing, -Math.sin(options.from));
-  tone.set(options.color ?? "#0d1a1c");
+  tone.set(options.color ?? "#0b4a45");
   const one = swarm.claim(birth + life);
   swarm.put(one, 0, at.x, at.y, at.z, birth);
   swarm.put(one, 1, start.x, start.y, start.z, options.radius);

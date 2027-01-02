@@ -1,7 +1,7 @@
 import * as T from "three";
 import { glow } from "../fx/glow.ts";
 import type { Body, Stage } from "../fx/types.ts";
-import { bone } from "./nyx-ink.ts";
+import { lilac, violet } from "./nyx-ink.ts";
 
 const LONG = 3.2;
 const AHEAD = 0.5;
@@ -69,7 +69,7 @@ void main(){
 }`;
 
 const ECLIPSE = `
-vec4 eclipse(vec2 at,vec3 pale,float open){
+vec4 eclipse(vec2 at,vec3 pale,vec3 murk,float open){
   float r=length(at),soft=fwidth(r)+.004,turn=atan(at.y,at.x);
   float lean=.5+.5*cos(turn-.8);
   float rim=.035+.17*lean*lean;
@@ -78,14 +78,15 @@ vec4 eclipse(vec2 at,vec3 pale,float open){
   float ray=texture2D(noise,vec2(turn*.6366,.3)).g;
   float crown=ramp(.72+.28*ray,outer-.05,r)*ramp(.7,.75,r);
   float dark=(1.-ramp(.7,.7+soft*2.,r))*ramp(open-.03,open+.03,r);
-  float light=max(ring,crown*.55);
-  return vec4(pale*light*1.5+vec3(.003,.002,.005)*dark,max(dark,light));
+  float light=max(ring,crown*.8);
+  float hair=exp(-raise((r-.725)/(.02+soft),2.));
+  return vec4(murk*light*2.1+pale*hair*.9+vec3(.003,.002,.005)*dark,max(dark,light));
 }
 `;
 
 const FRAGMENT = `
 uniform sampler2D noise;
-uniform vec3 pale;
+uniform vec3 pale,murk;
 uniform float gone,flown,seed;
 varying vec3 vAt;
 ${ECLIPSE}
@@ -97,9 +98,9 @@ void main(){
     float half_=(.3+.6*raise(1.-s,.8))*(1.-ramp(.75,1.,s))*ramp(0.,.06,s);
     float in_=half_-abs(vAt.y)-(n.g-.35)*.75*s-gone*1.1+(n.r-.5)*.2;
     float soft=fwidth(in_)+.01,cover=ramp(0.,soft*2.,in_);
-    float edge=cover*(1.-ramp(.07,.07+soft*2.,in_))*(1.-ramp(.35,.9,s));
+    float edge=cover*(1.-ramp(.02,.16+soft*2.,in_))*(1.-ramp(.35,.9,s));
     float alpha=cover*.95;
-    gl_FragColor=vec4(mix(black,pale*1.1,edge*.8)*alpha,alpha);
+    gl_FragColor=vec4((black+murk*(edge*1.5+.5*raise(n.b,2.)*(1.-s)))*alpha,alpha);
   }else if(vAt.z<1.5){
     float s=vAt.x,b=clamp((s-.64)/.36,0.,1.);
     float half_=max(.045+.02*s,.165*ramp(0.,.16,b)*raise(1.-b,.8))*(1.-step(.998,s))*ramp(0.,.25,s);
@@ -107,9 +108,9 @@ void main(){
     float in_=half_-abs(vAt.y)-gone*.2,soft=fwidth(vAt.y)*.8+.001;
     float cover=ramp(0.,soft*2.,in_),rim=mix(.014,.036,ramp(.6,.75,s));
     float edge=1.-ramp(rim,rim+soft*2.,in_);
-    gl_FragColor=vec4(mix(black,pale*1.7,edge)*cover,cover);
+    gl_FragColor=vec4((mix(black,murk*2.2,edge)+pale*(1.-ramp(rim*.2,rim*.5+soft,in_))*.6)*cover,cover);
   }else{
-    gl_FragColor=eclipse(vAt.xy*(1.+gone*2.),pale,-1.)*(1.-gone);
+    gl_FragColor=eclipse(vAt.xy*(1.+gone*2.),pale,murk,-1.)*(1.-gone);
   }
   if(gl_FragColor.a<.004)discard;
 }`;
@@ -118,7 +119,8 @@ const make = (stage: Stage) => {
   const own = {
     flown: { value: 0 },
     gone: { value: 0 },
-    pale: { value: new T.Color(bone) },
+    murk: { value: new T.Color(violet) },
+    pale: { value: new T.Color(lilac) },
     seed: { value: 0 },
     tip: { value: new T.Vector3() },
     way: { value: new T.Vector3(0, 0, 1) },
@@ -170,7 +172,7 @@ const make = (stage: Stage) => {
   };
 };
 
-/** A black lance with a bone edge, an eclipse at its neck and a ribbon of ink: `move` it, then `end` it. */
+/** A black lance with a violet edge, an eclipse at its neck and a ribbon of ink: `move` it, then `end` it. */
 export const lanceBody = (stage: Stage) => {
   const one = stage.take("nyx lance", make);
   one.start();
@@ -190,20 +192,24 @@ void main(){
 
 const MARK_FRAGMENT = `
 uniform sampler2D noise;
-uniform vec3 pale;
+uniform vec3 pale,murk;
 uniform float age;
 varying vec2 vAt;
 ${ECLIPSE}
 void main(){
   // The dark opens from the middle, so the wounded shows again first.
-  gl_FragColor=eclipse(vAt,pale,mix(-.1,.8,ramp(.5,1.,age)))*(1.-ramp(.8,1.,age));
+  gl_FragColor=eclipse(vAt,pale,murk,mix(-.1,.8,ramp(.5,1.,age)))*(1.-ramp(.8,1.,age));
   if(gl_FragColor.a<.004)discard;
 }`;
 
 const MARKED = 0.27;
 
 const makeMark = (stage: Stage) => {
-  const own = { age: { value: 0 }, pale: { value: new T.Color(bone) } };
+  const own = {
+    age: { value: 0 },
+    murk: { value: new T.Color(violet) },
+    pale: { value: new T.Color(lilac) },
+  };
 
   const object = new T.Mesh(
     new T.PlaneGeometry(1, 1),

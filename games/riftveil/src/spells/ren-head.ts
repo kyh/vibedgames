@@ -72,8 +72,8 @@ const both = (spots: readonly Spot[], options: Limb) =>
     ),
   );
 
-const skull = "#2f7d63";
-const wet = "#0c1a1c";
+const skull = "#3aa586";
+const wet = "#1d6f62";
 const bone = "#d9c69a";
 const gold = "#b98f3c";
 
@@ -96,7 +96,7 @@ const build = () => {
     const turn = ((i - 8) / 8) * 2.6;
     const long = 0.75 + 0.4 * Math.abs(Math.sin(i * 2.7));
 
-    return lock(turn, long, i % 3 === 1 ? "#2c6f5a" : wet);
+    return lock(turn, long, i % 3 === 1 ? "#62d8b6" : "#2f9a82");
   });
 
   const teeth = [0.72, 0.84, 0.96, 1.08].flatMap((z, i) => {
@@ -142,7 +142,7 @@ const build = () => {
         [0, -0.4, 1.04, 0.11],
         [0, -0.36, 1.14, 0.03],
       ],
-      { color: "#256550", flat: 0.45, sides: 8 },
+      { color: "#2c8a70", flat: 0.45, sides: 8 },
     ),
     limb(
       [
@@ -185,7 +185,7 @@ const build = () => {
         [0.235, 0.19, 0.56, 0.055],
         [0.25, 0.19, 0.47, 0.01],
       ],
-      { color: "#ffd166", fine: 2, glow: 2.2, sides: 6 },
+      { color: "#b8fff0", fine: 2, glow: 2.4, sides: 6 },
     ),
     ...both(
       [
@@ -217,8 +217,8 @@ const build = () => {
   ]).toNonIndexed();
 };
 
-/** The dragon's head, its neck at the origin and its nose along +z. It tears away with `gone`. */
-export const dragonHead = (stage: Stage, gone: T.IUniform<number>) => {
+/** The dragon's head, its neck at the origin and its nose along +z. */
+export const dragonHead = (stage: Stage) => {
   const material = new T.MeshStandardMaterial({
     flatShading: true,
     roughness: 0.88,
@@ -226,7 +226,7 @@ export const dragonHead = (stage: Stage, gone: T.IUniform<number>) => {
   });
 
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { gone, noise: stage.uniforms.noise });
+    Object.assign(shader.uniforms, { noise: stage.uniforms.noise });
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -238,16 +238,13 @@ export const dragonHead = (stage: Stage, gone: T.IUniform<number>) => {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform sampler2D noise;uniform float gone;varying vec4 vTint;varying vec3 vBone;",
+        "#include <common>\nuniform sampler2D noise;varying vec4 vTint;varying vec3 vBone;",
       )
       .replace(
         "#include <emissivemap_fragment>",
         `{
   float torn=texture2D(noise,vBone.yz*.5+vBone.x*.3).r,strand=texture2D(noise,vec2(vBone.x*2.+vBone.y*1.7,vBone.z*.35)).b;
-  float hold=torn*.6+strand*.4+.16-gone*1.25;
-  if(hold<0.)discard;
   diffuseColor.rgb=vTint.rgb*(.55+.75*torn+.35*strand*strand);
-  diffuseColor.rgb=mix(vec3(.012,.026,.03),diffuseColor.rgb,smoothstep(.02,.16,hold));
   totalEmissiveRadiance+=vTint.rgb*vTint.a;
 }`,
       );

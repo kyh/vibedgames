@@ -4,7 +4,7 @@ import { RANDOM } from "../fx/noise.ts";
 import { solid } from "../fx/solid.ts";
 import { card, shareSwarm } from "../fx/swarm.ts";
 import type { Body, Stage } from "../fx/types.ts";
-import { bone, clamp01, dusk, smooth } from "./nyx-ink.ts";
+import { clamp01, lilac, smooth, violet } from "./nyx-ink.ts";
 
 const scytheForm = (radius: number) => {
   const position: number[] = [];
@@ -103,10 +103,10 @@ void main(){
   float rim=raise(1.-abs(dot(facing,normalize(vEye))),2.5);
   vec3 lamp=normalize((viewMatrix*vec4(sun,0.)).xyz);
   float shine=raise(max(dot(reflect(normalize(vEye),facing),lamp),0.),12.);
-  // The edge is a sliver of moon; the steel behind it is night.
+  // The edge is a sliver of violet fire; the steel behind it is night.
   float edge=ramp(.84,.97,vTrim.x+(n.b-.5)*.05);
-  vec3 light=vec3(.006,.004,.012)+murk*rim*.16+pale*(shine*.3+edge*1.15+.1*ramp(.5,.9,vTrim.x));
-  light+=mix(murk*.5,pale,.45)*ramp(.05,0.,left_)*.8;
+  vec3 light=vec3(.006,.004,.012)+murk*(rim*.4+shine*.5+1.5*raise(ramp(.35,.97,vTrim.x),3.))+pale*edge*.75;
+  light+=murk*ramp(.07,0.,left_)*2.;
   gl_FragColor=vec4(light,1.);
 }`;
 
@@ -144,7 +144,7 @@ void main(){
   float second=ramp(.72,.95,fine)*ramp(.35,.8,v)*(1.-age)*(1.-age)*.3;
   float fore=ramp(0.,.05,back);
   float alpha=clamp(ink_*.96*(1.-old*old),0.,.96)*fore;
-  vec3 light=vec3(.006,.004,.012)*alpha+murk*raise(hair,3.)*.035*alpha+pale*(line*1.4+second*ink_)*fore;
+  vec3 light=vec3(.006,.004,.012)*alpha+murk*((raise(hair,2.)*1.1*ramp(.25,.95,v)*(1.-age)+.05)*alpha+(line*1.5+second*2.4*ink_)*fore)+pale*line*line*.7*fore;
   if(alpha+line<.006)discard;
   gl_FragColor=vec4(light,max(alpha,line*.6));
 }`;
@@ -166,9 +166,9 @@ const make = (stage: Stage) => {
   const own = {
     gone: { value: 0 },
     made: { value: 0 },
-    murk: { value: new T.Color(dusk) },
+    murk: { value: new T.Color(violet) },
     old: { value: 0 },
-    pale: { value: new T.Color(bone) },
+    pale: { value: new T.Color(lilac) },
     radius: { value: 4.8 },
     seed: { value: 0 },
     span: { value: 0 },
@@ -322,7 +322,7 @@ const SCAR_PAINT = `
   float heat=exp(-vAge*2.6);
   float cover=max(cut*.97,max(lip*.75,powder*.6))*left_;
   vec3 matter=mix(raw*(.8+.5*fine.r),vec3(.006,.004,.01),cut);
-  vec3 light=pale*cut*ramp(wide*.5,0.,abs(off))*heat*.9*left_;
+  vec3 light=pale*cut*ramp(wide*.5,0.,abs(off))*(heat*2.6+.22)*left_;
   float shown=max(cover,max(light.r,light.g));
   if(shown<.01)discard;
   diffuseColor=vec4(matter*cover/shown,shown);
@@ -341,7 +341,7 @@ const scars = (stage: Stage) =>
         ground: uniforms.ground,
         noise: uniforms.noise,
         now: uniforms.now,
-        pale: { value: new T.Color(bone) },
+        pale: { value: new T.Color(violet) },
         raw: { value: floor.raw },
       },
       vertex: SCAR_VERTEX,

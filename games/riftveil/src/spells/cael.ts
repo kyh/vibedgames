@@ -12,6 +12,7 @@ import {
   rubble,
   rush,
   shards,
+  slab,
   sparks,
   streak,
   swirl,
@@ -23,14 +24,11 @@ import type { Zone } from "../state.ts";
 import { dart } from "./cael-bolt.ts";
 import { guard, parry } from "./cael-guard.ts";
 import { mark } from "./cael-marks.ts";
-import { plate } from "./cael-plates.ts";
 import { rift } from "./cael-rifts.ts";
 import { swing, sword } from "./cael-swords.ts";
 import { tear, wake } from "./cael-tears.ts";
 
 const pale = "#bcd8de";
-const jade = "#8fc4bd";
-const wind = "#c6d0cc";
 const steel = "#c3d0dc";
 const iron = "#8d9dab";
 const silver = "#d3dfe4";
@@ -47,6 +45,8 @@ const side = new T.Vector3();
 const long = new T.Vector3();
 const up = new T.Vector3(0, 1, 0);
 const windy = new T.Color(pale).multiplyScalar(0.8);
+const lights = new T.Color(lit);
+const KNEE = 0.36;
 const gloom = new T.Color(abyss).multiplyScalar(0.7);
 
 const between = (a: number, b: number) => a + (b - a) * Math.random();
@@ -220,55 +220,24 @@ const dash: SpellFx = {
 
 const SWEEP = 0.08;
 
-const score = (
-  stage: Stage,
-  at: T.Vector3,
-  heading: number,
-  arc: number,
-  far: number,
-  size: number,
-) => {
-  rift(stage, {
-    at,
-    color: jade,
-    glow: 0.2,
-    length: far * arc * 2,
-    life: 3.4,
-    round: far,
-    spread: SWEEP,
-    turn: heading,
-    wide: 0.5 * size,
+const chunk = (stage: Stage, x: number, z: number, lean: number, size: number, delay: number) => {
+  const width = size * between(0.75, 1.15);
+  const tilt = between(0.25, 0.6);
+
+  slab(stage, {
+    delay,
+    ember: lights,
+    heat: 0.35,
+    hold: between(0.85, 1.25),
+    lean,
+    lift: Math.max(0.02, Math.min(0.14, KNEE - width * Math.sin(tilt))),
+    sinks: between(0.35, 0.55),
+    thick: width * between(0.35, 0.55),
+    tilt,
+    width,
+    x,
+    z,
   });
-  const many = Math.round(far * arc * 5 * (stage.low ? 0.55 : 1));
-
-  for (let i = 0; i < many; i += 1) {
-    const u = (i + Math.random()) / many;
-    const turn = heading + arc * (1 - 2 * u);
-
-    const wide =
-      (Math.random() < 0.3 ? between(0.6, 0.9) : between(0.22, 0.5)) *
-      size *
-      (0.5 + 0.6 * Math.sin(u * Math.PI));
-
-    const off = far + (Math.random() < 0.6 ? 1 : -1) * 0.2 * size;
-
-    const outer = off > far;
-
-    plate(stage, {
-      color: pale,
-      deep: wide * 1.15,
-      delay: Math.max(0, u - 0.4) * SWEEP + 0.01,
-      falls: between(0.2, 0.32),
-      heat: 0.16,
-      hold: between(1.5, 2.2),
-      length: wide * between(1.1, 1.7),
-      peak: between(0.6, 1.05),
-      thick: wide * between(0.24, 0.36),
-      turn: turn + (outer ? 0 : Math.PI) + between(-0.3, 0.3),
-      x: at.x + Math.cos(turn) * off,
-      z: at.z + Math.sin(turn) * off,
-    });
-  }
 };
 
 const crescent: SpellFx = {
@@ -300,15 +269,24 @@ const crescent: SpellFx = {
     wake(stage, {
       arc,
       at,
-      color: wind,
+      color: lit,
       heading,
       life: 0.8,
       reach: range - 0.9,
       since: SWEEP * 0.5,
       sweep: SWEEP,
     });
-    score(stage, at, heading, arc * 0.94, range * 0.79, 1);
-    score(stage, at, heading + 0.1, arc * 0.6, range * 0.5, 0.62);
+    rift(stage, {
+      at,
+      color: lit,
+      glow: 1.7,
+      length: range * 0.79 * arc * 1.9,
+      life: 1.9,
+      round: range * 0.79,
+      spread: SWEEP,
+      turn: heading,
+      wide: 0.44,
+    });
 
     for (let i = 0; i < 9; i += 1) {
       const u = i / 8;
@@ -344,11 +322,11 @@ const crescent: SpellFx = {
       });
       rubble(stage, {
         at: place,
-        count: 2,
+        count: 4,
         delay: u * SWEEP,
-        life: [1, 2],
-        radius: 0.2,
-        size: [0.02, 0.06],
+        life: [0.8, 1.5],
+        radius: 0.35,
+        size: [0.025, 0.07],
         speed: [2, 5],
         spread: 0.5,
         way: out,
@@ -394,14 +372,16 @@ const drop = (stage: Stage, zone: Zone, k: number, delay: number, turn: number) 
   });
   out.set(Math.cos(lean) * Math.sin(tilt), Math.cos(tilt), Math.sin(lean) * Math.sin(tilt));
   from.copy(place).addScaledVector(out, high);
-  long.set(zone.fz, 0.12, -zone.fx).multiplyScalar(tall * 0.36);
+  long.set(zone.fz, 0.12, -zone.fx).multiplyScalar(tall * 0.27);
   tear(stage, {
     at: from,
-    color: steel,
+    color: lit,
     delay: Math.max(0, delay - 0.18 - hang),
+    heat: 1.25,
     life: hang + 0.42,
     long,
-    wide: tall * 0.085,
+    open: true,
+    wide: tall * 0.06,
   });
 
   for (let i = 0; i < 4; i += 1) {
@@ -409,9 +389,10 @@ const drop = (stage: Stage, zone: Zone, k: number, delay: number, turn: number) 
     to.x += between(-0.2, 0.2);
     to.z += between(-0.2, 0.2);
     streak(stage, {
-      color: steel,
+      color: lit,
       delay: delay - 0.1,
       from,
+      heat: 1.5,
       life: 0.26,
       share: 0.8,
       solid: 0.6,
@@ -482,7 +463,7 @@ const bladefall: SpellFx = {
   },
   strike: (stage, { at, radius }) => {
     const last = radius > 2;
-    const many = last ? 9 : 5;
+    const many = last ? 14 : 7;
     place.copy(at).setY(0.15);
     flash(stage, { at: place, color: steel, life: 0.1, size: last ? 1.3 : 0.75 });
     light(stage, {
@@ -497,23 +478,15 @@ const bladefall: SpellFx = {
 
     for (let i = 0; i < many; i += 1) {
       const turn = ((i + between(-0.3, 0.3)) / many) * Math.PI * 2;
-      const deep = between(0.4, 0.62) * (last ? 1.35 : 1);
-      const far = 0.22 * radius;
-
-      plate(stage, {
-        color: pale,
-        deep,
-        delay: 0.005,
-        falls: between(0.18, 0.28),
-        heat: 0.3,
-        hold: between(1.7, 2.3),
-        length: ((Math.PI * 2 * far) / many) * between(0.9, 1.3),
-        peak: between(0.6, 1),
-        thick: deep * between(0.24, 0.34),
-        turn,
-        x: at.x + Math.cos(turn) * far,
-        z: at.z + Math.sin(turn) * far,
-      });
+      const far = (i % 2 ? 0.3 : 0.5) * radius * between(0.8, 1.15);
+      chunk(
+        stage,
+        at.x + Math.cos(turn) * far,
+        at.z + Math.sin(turn) * far,
+        turn + Math.PI + between(-0.4, 0.4),
+        between(0.2, 0.36) * (last ? 1.25 : 1),
+        far * 0.03,
+      );
     }
 
     sparks(stage, {
@@ -653,30 +626,6 @@ const mirror: SpellFx = {
   },
 };
 
-const lift = (stage: Stage, at: T.Vector3, way: T.Vector3, length: number, delay: number) => {
-  const heading = headingOf(way);
-
-  for (const hand of [-1, 1]) {
-    const deep = between(0.55, 0.85);
-    place.copy(at).addScaledVector(leftOf(way), hand * between(0.5, 0.6));
-
-    plate(stage, {
-      color: lit,
-      deep,
-      delay: delay + between(0, 0.03),
-      falls: between(0.16, 0.24),
-      heat: 0.85,
-      hold: between(2.1, 2.7),
-      length,
-      peak: between(0.75, 1.15),
-      thick: between(0.16, 0.24),
-      turn: heading + hand * Math.PI * 0.5,
-      x: place.x,
-      z: place.z,
-    });
-  }
-};
-
 const riftbreak: SpellFx = {
   windup: (stage, { body, from: at, spell, way }) => {
     for (const hand of ["left", "right"] as const) {
@@ -686,8 +635,7 @@ const riftbreak: SpellFx = {
     rift(stage, {
       at,
       color: abyss,
-      clean: true,
-      glow: 0.7,
+      glow: 1,
       length: 5,
       life: spell.windup + 0.5,
       spread: spell.windup,
@@ -717,78 +665,104 @@ const riftbreak: SpellFx = {
     const travel = duration;
     rift(stage, {
       at: start,
-      clean: true,
       color: lit,
-      glow: 1,
+      glow: 1.5,
       length,
-      life: 3.4,
+      life: 2.1,
       spread: travel,
       turn: headingOf(way),
-      wide: radius * 0.62,
+      wide: 0.52,
     });
-    const steps = Math.max(2, Math.round(length / (stage.low ? 1.7 : 1.05)));
+    crack(stage, { at: start, length, life: 2.2, radius: radius * 0.85, spread: travel, way });
+    const splits = Math.round(length * (stage.low ? 0.5 : 0.85));
 
-    for (let i = 0; i < steps; i += 1) {
-      const along = (i + 0.5) / steps;
-      lift(
-        stage,
-        ground.copy(start).addScaledVector(way, along * length),
-        way,
-        (length / steps) * 0.97,
-        along * travel,
-      );
-    }
-
-    const rips = stage.low ? 5 : 9;
-
-    for (let i = 0; i < rips; i += 1) {
-      const along = (i + 0.6) / rips;
+    for (let i = 0; i < splits; i += 1) {
+      const along = (i + between(0.3, 0.9)) / splits;
       const hand = i % 2 ? 1 : -1;
-      const tall = between(0.6, 0.95) * (i % 3 === 1 ? 1.35 : 0.85);
       ground
         .copy(start)
         .addScaledVector(way, along * length)
-        .addScaledVector(leftOf(way), hand * 0.75);
-      out
-        .copy(way)
-        .multiplyScalar(0.3)
-        .addScaledVector(side, hand * between(0.35, 0.6))
-        .addScaledVector(up, 1);
-      long.copy(out).multiplyScalar(tall);
-      place.copy(ground).addScaledVector(out, tall * 0.85);
-      tear(stage, {
-        at: place,
+        .addScaledVector(leftOf(way), hand * 0.12);
+      rift(stage, {
+        at: ground,
         color: lit,
         delay: along * travel,
-        heat: 1.3,
-        life: between(0.32, 0.5),
-        long,
-        wide: tall * between(0.15, 0.21),
+        glow: 1.1,
+        length: between(0.9, 1.7) * (1 - 0.3 * along),
+        life: between(1.5, 2),
+        spread: 0.1,
+        turn: headingOf(way) + hand * between(0.55, 1.05),
+        wide: between(0.1, 0.17),
       });
-      ground.setY(0.1);
-      out.normalize();
+    }
+
+    const stones = Math.round(length * (stage.low ? 1.3 : 2.4));
+
+    for (let i = 0; i < stones; i += 1) {
+      const along = (i + Math.random()) / stones;
+      const hand = Math.random() < 0.5 ? 1 : -1;
+      ground
+        .copy(start)
+        .addScaledVector(way, along * length)
+        .addScaledVector(leftOf(way), hand * between(0.5, 0.95));
+      chunk(
+        stage,
+        ground.x,
+        ground.z,
+        headingOf(way) + hand * Math.PI * 0.5 + between(-0.7, 0.7),
+        between(0.15, 0.36),
+        along * travel + between(0, 0.03),
+      );
+    }
+
+    const gusts = stage.low ? 5 : 9;
+
+    for (let i = 0; i < gusts; i += 1) {
+      const along = (i + 0.6) / gusts;
+      const hand = i % 2 ? 1 : -1;
+      ground
+        .copy(start)
+        .addScaledVector(way, along * length)
+        .setY(0.08);
+      out
+        .copy(way)
+        .multiplyScalar(0.35)
+        .addScaledVector(leftOf(way), hand * between(0.5, 0.9))
+        .addScaledVector(up, 0.8)
+        .normalize();
+      to.copy(ground).addScaledVector(out, between(0.5, 0.9));
+      streak(stage, {
+        color: lit,
+        delay: along * travel,
+        from: ground,
+        heat: 1.4,
+        life: 0.24,
+        solid: 0.6,
+        to,
+        width: between(0.03, 0.06),
+      });
+      place.copy(ground).addScaledVector(side, hand * 0.7);
       dust(stage, {
-        at: ground,
-        color: "#8796a3",
+        at: place,
         count: 1,
         delay: along * travel + 0.02,
         density: 0.2,
-        life: [0.3, 0.55],
+        life: [0.3, 0.6],
         radius: 0.3,
-        size: [0.35, 0.6],
-        speed: [1.5, 3.5],
-        spread: 0.4,
-        way: out,
+        rise: 0,
+        size: [0.25, 0.42],
+        speed: [1, 2.5],
+        spread: 0.3,
+        way: long.copy(side).multiplyScalar(hand),
       });
-      shards(stage, {
+      rubble(stage, {
         at: ground,
-        color: "#26333d",
-        count: 4,
+        count: 5,
         delay: along * travel,
-        life: [0.6, 1.1],
+        life: [0.8, 1.5],
         radius: 0.3,
-        size: [0.02, 0.06],
-        speed: [3, 7],
+        size: [0.02, 0.07],
+        speed: [2, 4.5],
         spread: 0.45,
         way: out,
       });
@@ -796,10 +770,10 @@ const riftbreak: SpellFx = {
         at: ground,
         color: lit,
         count: 3,
-        delay: 0.3 + along * travel,
-        life: [0.9, 1.9],
-        over: 1,
-        radius: 0.5,
+        delay: 0.2 + along * travel,
+        life: [0.6, 1.1],
+        over: 0.5,
+        radius: 0.4,
         speed: [0.4, 1.4],
       });
     }
@@ -820,8 +794,9 @@ const riftbreak: SpellFx = {
   hit: (stage, blow) => {
     impact(stage, { ...blow, color: gloom, force: Math.min(blow.force, 0.6) });
     stage.shock(blow.at, 0.55);
-    long.copy(up).multiplyScalar(1.15).addScaledVector(leftOf(blow.way), 0.4);
-    tear(stage, { at: blow.at, color: lit, heat: 1.5, life: 0.26, long, wide: 0.2 });
+    place.copy(blow.at).addScaledVector(blow.way, 0.45);
+    long.copy(leftOf(blow.way)).multiplyScalar(0.8).addScaledVector(up, 0.35);
+    tear(stage, { at: place, color: lit, life: 0.22, long, open: true, wide: 0.07 });
   },
 };
 
@@ -853,20 +828,6 @@ const warm = (stage: Stage) => {
   });
   dart(stage, lit, 0).end();
   mark(stage, { color: lit, cut: 0.1, seconds: 0.01, shadow: 0.1, turn: 0, x: 0, z: 0 });
-  plate(stage, {
-    color: lit,
-    deep: 0.02,
-    delay: 0,
-    falls: 0.01,
-    heat: 0,
-    hold: 0.01,
-    length: 0.02,
-    peak: 0,
-    thick: 0.02,
-    turn: 0,
-    x: 0,
-    z: 0,
-  });
   const body = stage.body(0);
   swing(stage, { arc: 0, body, color: pale, draws: 0.01, reach: 0.01 });
   guard(stage, {

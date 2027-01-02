@@ -347,10 +347,10 @@ const thunderclap: SpellFx = {
       const turn = heading + ((i + between(0.3, 0.7)) / 6 - 0.5) * 2 * arc * 0.9;
 
       scorch(stage, {
-        life: between(3, 4),
+        life: between(1.5, 2),
         long: range * between(0.74, 0.9),
         turn,
-        width: between(0.1, 0.17),
+        width: between(0.05, 0.085),
         x: from.x + Math.cos(turn) * 0.7,
         z: from.z + Math.sin(turn) * 0.7,
       });
@@ -364,9 +364,9 @@ const thunderclap: SpellFx = {
         draw: 0.16,
         flat: true,
         from: heading - hand * arc * 0.96,
-        life: 1.9,
+        life: 0.9,
         radius,
-        solid: 0.8,
+        solid: 0.6,
         sweep: hand * arc * 1.92,
         width: 0.2 + i * 0.09,
       });
@@ -617,7 +617,8 @@ const storm: SpellFx = {
         life: turn < 0 ? 0.28 : 0.2,
         radius: turn < 0 ? 0.8 : 0.6,
         sweep: turn * 5,
-        width: turn < 0 ? 0.15 : 0.07,
+        solid: 0.6,
+        width: turn < 0 ? 0.09 : 0.06,
       });
     }
   },
@@ -645,7 +646,7 @@ const storm: SpellFx = {
 
     dust(stage, {
       at: spot.setY(0.15),
-      color: "#18282b",
+      color: "#2c6a60",
       count: 8,
       density: 0.4,
       life: [0.5, 0.9],
@@ -682,7 +683,7 @@ const storm: SpellFx = {
         .addScaledVector(along, 0.9 + Math.abs(claw));
       crack(stage, {
         at: spot,
-        color: "#ffdf8a",
+        color: thunder,
         heat: 0.6,
         length: first.length - 1.2,
         life: 4.4,
@@ -696,7 +697,7 @@ const storm: SpellFx = {
       end: () => {
         beast.end();
         spot.copy(at).addScaledVector(along, first.length).setY(0.1);
-        crack(stage, { at: spot, color: "#ffdf8a", heat: 0.5, life: 4.2, radius: 1.5 });
+        crack(stage, { at: spot, color: thunder, heat: 0.5, life: 4.2, radius: 1.5 });
         dustRing(stage, {
           at: spot,
           count: 12,
@@ -739,7 +740,7 @@ const storm: SpellFx = {
           life: between(0.16, 0.3),
           stray: 0.3,
           to: other,
-          width: 0.13,
+          width: 0.24,
         });
         rubble(stage, {
           at: other,

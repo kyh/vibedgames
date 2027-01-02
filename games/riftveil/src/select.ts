@@ -43,7 +43,7 @@ const reach = ({ range, radius }: Spell) => {
     return `${range} m`;
   }
 
-  return radius > 0 ? "Around you" : "Yourself";
+  return radius > 0 ? `${radius} m around you` : "Yourself";
 };
 
 const row = (spell: Spell, i: number) =>

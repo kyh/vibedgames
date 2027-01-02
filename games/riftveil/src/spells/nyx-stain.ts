@@ -3,7 +3,7 @@ import { crackTexture } from "../fx/noise.ts";
 import { solid } from "../fx/solid.ts";
 import { card, shareSwarm } from "../fx/swarm.ts";
 import type { Stage } from "../fx/types.ts";
-import { dusk } from "./nyx-ink.ts";
+import { violet } from "./nyx-ink.ts";
 
 const VERTEX = `
 uniform float now;
@@ -63,7 +63,7 @@ const PAINT = `
   roughnessFactor=1.;
   // Turned from the sun: ink takes no light but what is added below.
   normal=normalize((viewMatrix*vec4(-sun,0.)).xyz);
-  totalEmissiveRadiance+=(sky*glance*.5*raise(wet.b,2.)+sky*lip*glance*.12+sunlight*glint*.3+murk*lip*.07)*body;
+  totalEmissiveRadiance+=(sky*glance*.5*raise(wet.b,2.)+sky*lip*glance*.12+sunlight*glint*.3+murk*lip*lip*1.1*exp(-vAge*.7)+murk*lip*.06)*body;
 `;
 
 const system = (stage: Stage) =>
@@ -77,7 +77,7 @@ const system = (stage: Stage) =>
       uniforms: {
         cracks: { value: crackTexture() },
         ground: uniforms.ground,
-        murk: { value: new T.Color(dusk) },
+        murk: { value: new T.Color(violet) },
         noise: uniforms.noise,
         now: uniforms.now,
         sky: uniforms.sky,

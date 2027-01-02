@@ -8,6 +8,7 @@ import {
   embers,
   flare,
   flash,
+  impact,
   limb,
   rubble,
   rush,
@@ -397,6 +398,15 @@ const drag = (stage: Stage, body: Body, seconds: number) => {
 };
 
 const cinderwave: SpellFx = {
+  hit: (stage, hit) => {
+    spot.copy(hit.at);
+
+    if (hit.victim.index !== stage.local) {
+      spot.addScaledVector(hit.way, 0.8).setY(Math.max(0.3, hit.at.y - 0.65));
+    }
+
+    impact(stage, { ...hit, at: spot });
+  },
   windup: (stage, { body, spell, way: ahead }) => {
     limb(stage, body, "right", spell.windup + 0.35, { color: "#ff7a30", hot: 0.45, width: 0.09 });
     body.foot(spot).addScaledVector(ahead, 0.5).setY(0.05);
@@ -525,14 +535,15 @@ const cinderwave: SpellFx = {
       });
 
       if (count % 2 === 0) {
+        point.addScaledVector(across, (count % 4 === 0 ? 1 : -1) * first.radius * 0.9);
         dust(stage, {
           at: point,
           color: "#6a574b",
           count: 2,
-          density: 0.36,
+          density: 0.3,
           life: [0.6, 1.3],
-          radius: 0.7,
-          size: [0.45, 0.85],
+          radius: 0.35,
+          size: [0.35, 0.65],
           speed: [1, 3],
           spread: 0.6,
           way,
@@ -549,9 +560,9 @@ const cinderwave: SpellFx = {
             hold: between(1.6, 2.2),
             lean: heading + Math.PI - off * 0.9,
             life: between(2.8, 3.4),
-            lift: between(0.35, 0.7),
-            tilt: between(0.8, 1.2),
-            width: between(0.6, 0.85),
+            lift: between(0.06, 0.14),
+            tilt: between(0.35, 0.55),
+            width: between(0.5, 0.7),
           });
         }
 
@@ -883,22 +894,33 @@ const meteor: SpellFx = {
 };
 
 const rings = [
-  { count: 8, far: [0.24, 0.36], hold: 2.5, stay: 0, tilt: [0.25, 0.6], width: [0.35, 0.6] },
-  { count: 13, far: [0.42, 0.6], hold: 3, stay: 0, tilt: [0.5, 1.05], width: [0.5, 0.95] },
-  { count: 12, far: [0.66, 0.82], hold: 3.1, stay: 0, tilt: [0.6, 1.25], width: [0.45, 1] },
-  { count: 6, far: [0.8, 0.9], hold: 3.3, stay: 6, tilt: [0.75, 1.2], width: [0.65, 1.05] },
-  { count: 34, far: [0.3, 0.97], hold: 2.9, stay: 0, tilt: [0.15, 1.1], width: [0.14, 0.34] },
+  { count: 8, far: [0.28, 0.38], hold: 2.5, stay: 0, tilt: [0.3, 0.7], width: [0.26, 0.42] },
+  { count: 17, far: [0.42, 0.6], hold: 3, stay: 0, tilt: [0.55, 1.15], width: [0.34, 0.6] },
+  { count: 17, far: [0.62, 0.82], hold: 3.1, stay: 0, tilt: [0.6, 1.25], width: [0.36, 0.66] },
+  { count: 7, far: [0.8, 0.9], hold: 3.3, stay: 7, tilt: [0.75, 1.2], width: [0.5, 0.72] },
+  { count: 40, far: [0.3, 0.97], hold: 2.9, stay: 0, tilt: [0.15, 1.1], width: [0.14, 0.34] },
 ] as const;
 
+const waist = 0.95;
+const shin = 0.42;
+
 const rear = (stage: Stage, at: T.Vector3, radius: number) => {
+  const { position } = stage.camera;
+  const near = Math.atan2(position.z - at.z, position.x - at.x);
+
   for (const ring of rings) {
     const many = Math.round(ring.count * (stage.low ? 0.55 : 1));
     const start = Math.random() * 6;
 
     for (let i = 0; i < many; i += 1) {
       const angle = start + ((i + between(-0.32, 0.32)) / many) * Math.PI * 2;
-      const width = between(ring.width[0], ring.width[1]);
+      const facing = T.MathUtils.smoothstep(Math.cos(angle - near), 0.1, 0.75);
+      const most = lerp(waist, shin, facing);
+      const width = between(ring.width[0], ring.width[1]) * lerp(1, 0.72, facing);
       const far = Math.min(between(ring.far[0], ring.far[1]) * radius, radius - width * 0.5);
+      const lift = width * between(0.3, 0.95);
+      const tilt = between(ring.tilt[0], ring.tilt[1]);
+      const share = Math.min(1, most / (1.12 * (lift + width * Math.sin(tilt))));
 
       settle(
         stage,
@@ -908,10 +930,10 @@ const rear = (stage: Stage, at: T.Vector3, radius: number) => {
           heat: 0.55 * (1 - far / radius),
           hold: ring.hold * between(0.85, 1.1),
           lean: angle + (Math.random() < 0.24 ? 0 : Math.PI) + between(-0.8, 0.8),
-          lift: width * between(0.3, 0.95),
+          lift: lift * share,
           sinks: between(0.5, 0.9),
-          thick: width * between(0.35, 0.6),
-          tilt: between(ring.tilt[0], ring.tilt[1]),
+          thick: Math.min(0.36, width * between(0.5, 0.85)),
+          tilt: Math.asin(Math.sin(tilt) * share),
           width,
           x: at.x + Math.cos(angle) * far,
           z: at.z + Math.sin(angle) * far,
@@ -923,6 +945,11 @@ const rear = (stage: Stage, at: T.Vector3, radius: number) => {
 };
 
 const quake: SpellFx = {
+  hit: (stage, hit) => {
+    const { victim, way: blow } = hit;
+    const foot = (to: T.Vector3) => victim.foot(to).addScaledVector(blow, 1.9);
+    impact(stage, { ...hit, victim: { ...victim, foot } });
+  },
   windup: (stage, { body, spell }) => {
     body.foot(spot).setY(0.05);
     crack(stage, { at: spot, life: 3, radius: 1.7, spread: spell.windup });
@@ -1041,22 +1068,22 @@ const quake: SpellFx = {
     dustRing(stage, {
       at: spot,
       count: 15,
-      density: 0.38,
+      density: 0.34,
       drag: 3,
-      life: [0.8, 1.7],
-      radius: 1.2,
-      size: [0.6, 1.15],
+      life: [0.6, 1.3],
+      radius: radius * 0.6,
+      size: [0.45, 0.85],
       speed: [radius, radius * 2],
     });
     dustRing(stage, {
       at: spot,
       count: 7,
       delay: 0.16,
-      density: 0.28,
-      life: [0.7, 1.4],
-      radius: radius * 0.75,
-      size: [0.5, 0.9],
-      speed: [0.5, 1.8],
+      density: 0.24,
+      life: [0.6, 1.1],
+      radius: radius * 0.9,
+      size: [0.4, 0.7],
+      speed: [0.8, 2],
     });
     stage.shock(spot, 1);
     stage.shake(at, 1);

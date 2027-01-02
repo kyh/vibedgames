@@ -1,7 +1,7 @@
 import * as T from "three";
 import { glow } from "../fx/glow.ts";
 import type { Stage } from "../fx/types.ts";
-import { bone, clamp01, smooth } from "./nyx-ink.ts";
+import { clamp01, lilac, smooth, violet } from "./nyx-ink.ts";
 
 const HOLE = 0.27;
 const REACH = 2.5;
@@ -61,10 +61,10 @@ void main(){
         float thick=clamp(edge*(flow*2.5-.45),0.,1.);
         vec3 orbit=normalize(vec3(-hit.z,0.,hit.x));
         float toward=raise(1.+.45*dot(orbit,-normalize(way)),2.);
-        // Ash and ink further out; only the last turn before the edge burns, pale as bone.
+        // Ash and ink further out; only the last turn before the edge burns, lilac going into violet.
         float hot=ramp(4.3,2.,q);
         float thread=ramp(.62,1.05,flow);
-        vec3 tone=murk*(.25+.9*thread)*(.5+.5*toward)+pale*hot*hot*(.25+1.5*thread)*toward*heat;
+        vec3 tone=murk*(.25+.9*thread)*(.5+.5*toward)+mix(murk*11.,pale,hot*hot*thread)*hot*hot*(.25+1.5*thread)*toward*heat;
         light+=clear*tone*thick;
         clear*=1.-thick*.93;
       }
@@ -75,7 +75,7 @@ void main(){
   float pass=sqrt(h2),soft=fwidth(pass)+.02;
   float eaten=1.-ramp(2.6-soft,2.6+soft,pass);
   float ring=exp(-raise((pass-2.72)/(.1+soft),2.))*(1.-eaten);
-  light+=clear*pale*ring*1.1*heat;
+  light+=clear*(pale*.75+murk*6.5)*ring*heat;
   float haze=exp(-max(pass-2.6,0.)*.42)*(1.-ramp(far*.35,far*.9,pass));
   float cover=max(eaten,1.-clear);
   // Light dies around it, so it is a hole also in front of a bright sky.
@@ -108,9 +108,9 @@ const make = (stage: Stage) => {
     age: { value: 0 },
     heat: { value: 1 },
     hole: { value: HOLE },
-    murk: { value: new T.Color("#2f2840") },
+    murk: { value: new T.Color(violet).multiplyScalar(0.16) },
     open: { value: 0 },
-    pale: { value: new T.Color(bone) },
+    pale: { value: new T.Color(lilac) },
     reach: { value: REACH },
   };
 

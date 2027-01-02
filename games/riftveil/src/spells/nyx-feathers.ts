@@ -19,18 +19,18 @@ vec3 plume(float long_,float seed){
 }
 `;
 
-/** GLSL for fragments: near black, a bone quill and a worn pale edge. */
+/** GLSL for fragments: near black, a lilac quill and a violet edge. */
 export const VANE = `
 float across=abs(vVane.y);
 float barb=texture2D(noise,vec2(vVane.x*.7+across*.25,across*.06+vVane.z)).b;
 float quill=ramp(.1,.03,across)*(1.-.7*vVane.x);
 float worn=ramp(.62,1.,across+(barb-.5)*.3);
-diffuseColor.rgb=mix(vec3(.007,.005,.012)+.02*barb,vec3(.5,.44,.34),quill*.75);
+diffuseColor.rgb=mix(vec3(.007,.005,.012)+.02*barb,vec3(.42,.24,.6),quill*.75);
 roughnessFactor=.55;
 metalnessFactor=.6*(1.-quill);
 vec3 eye=normalize(vViewPosition);
 float rim=raise(1.-abs(dot(normal,eye)),2.);
-totalEmissiveRadiance+=vec3(.34,.29,.4)*worn*.45+vec3(.14,.1,.3)*rim*.5;
+totalEmissiveRadiance+=vec3(.4,.08,1.)*worn*.55+vec3(.2,.03,.55)*rim*.6;
 `;
 
 const VERTEX = `

@@ -23,7 +23,7 @@ import { ghost, shroudCloak, warmCloaks } from "./nyx-cloak.ts";
 import { feathers } from "./nyx-feathers.ts";
 import { flock, peck, warmFlock } from "./nyx-flock.ts";
 import { hole } from "./nyx-hole.ts";
-import { blood, bone, clamp01, dusk, gloam, ink, soot } from "./nyx-ink.ts";
+import { blood, clamp01, gloam, ink, lilac, plum, soot, violet } from "./nyx-ink.ts";
 import { eclipseMark, lanceBody } from "./nyx-lance.ts";
 import { scar, scythe, warmScythe } from "./nyx-scythe.ts";
 import { stain } from "./nyx-stain.ts";
@@ -36,7 +36,7 @@ const to = new T.Vector3();
 const over = new T.Vector3();
 const side = new T.Vector3();
 const cold = new T.Color(0);
-const moon = new T.Color(bone);
+const glare = new T.Color(violet);
 const between = (a: number, b: number) => a + (b - a) * Math.random();
 
 const lance: SpellFx = {
@@ -81,11 +81,11 @@ const lance: SpellFx = {
     };
   },
   hit: (stage, { at, victim, way }) => {
-    touch(stage, victim, bone, 0.4, 0.12);
+    touch(stage, victim, violet, 0.4, 0.12);
     eclipseMark(stage, victim);
     sparks(stage, {
       at,
-      color: bone,
+      color: violet,
       count: 9,
       life: [0.12, 0.3],
       size: [0.008, 0.015],
@@ -102,7 +102,7 @@ const lance: SpellFx = {
       over.lerpVectors(at, to, 0.5);
       over.y += between(0.1, 0.45);
       streak(stage, {
-        color: ink,
+        color: i % 3 === 0 ? violet : ink,
         from: at,
         life: between(0.28, 0.42),
         over,
@@ -114,7 +114,7 @@ const lance: SpellFx = {
 
     dust(stage, {
       at,
-      color: ink,
+      color: plum,
       count: 4,
       density: 0.95,
       life: [0.2, 0.42],
@@ -152,14 +152,14 @@ const shade: SpellFx = {
         to.copy(aim).addScaledVector(side, 0.3).setY(between(0.1, 1));
         over.lerpVectors(from, to, 0.5).setY(0.15);
         streak(stage, {
-          color: i === 0 ? dusk : ink,
+          color: i % 3 === 0 ? violet : ink,
           delay: between(0, 0.05),
           from,
           life: between(0.22, 0.34),
           over,
           solid: 0.92,
           to,
-          width: i === 0 ? 0.014 : between(0.04, 0.1),
+          width: i % 3 === 0 ? 0.03 : between(0.04, 0.1),
         });
       }
     }
@@ -230,7 +230,7 @@ const drain = (stage: Stage, victim: T.Vector3, reaper: Body) => {
     const long = between(0.5, 0.68);
 
     trail(stage, {
-      color: i % 2 === 0 ? blood : "#2a0710",
+      color: i % 2 === 0 ? blood : violet,
       follow: (out) => {
         const t = clamp01((stage.now - began - waits) / long);
         reaper.chest(out);
@@ -363,11 +363,11 @@ const reap: SpellFx = {
     stage.shake(from, 0.35);
   },
   hit: (stage, hit) => {
-    impact(stage, { ...hit, color: moon });
+    impact(stage, { ...hit, color: glare });
     spot.copy(hit.at);
     dust(stage, {
       at: spot,
-      color: "#1d060c",
+      color: plum,
       count: 4,
       density: 0.8,
       life: [0.3, 0.6],
@@ -486,7 +486,7 @@ const ravens: SpellFx = {
     };
   },
   hit: (stage, { at, force, victim, way }) => {
-    touch(stage, victim, dusk, 0.3, 0.12);
+    touch(stage, victim, violet, 0.3, 0.12);
     peck(stage, at, way, force);
     victim.foot(spot).setY(0.05);
     stain(stage, { at: spot, life: 2.8, radius: between(0.8, 1.4) });
@@ -597,7 +597,7 @@ const TALL = 2.9;
 
 const singularity: SpellFx = {
   windup: (stage, { body, spell }) => {
-    const bead = orb(stage, { color: bone, dark: 1, light: 0, size: 0.1, tail: 0 });
+    const bead = orb(stage, { color: lilac, dark: 1, light: 0, size: 0.1, tail: 0 });
     stage.take("nyx bead", makeBead).start(stage, body, bead, spell.windup);
     body.chest(spot);
     swirl(stage, {
@@ -675,7 +675,7 @@ const singularity: SpellFx = {
           zone.z + Math.sin(turn + 1.2) * r * 0.6,
         );
         streak(stage, {
-          color: Math.random() < 0.3 ? bone : ink,
+          color: Math.random() < 0.3 ? violet : ink,
           from,
           life: between(0.3, 0.45),
           over,
@@ -700,23 +700,23 @@ const singularity: SpellFx = {
     };
   },
   hit: (stage, hit) => {
-    impact(stage, { ...hit, color: moon });
+    impact(stage, { ...hit, color: glare });
   },
   strike: (stage, { at, radius }) => {
     spot.copy(at).setY(1.5);
-    flash(stage, { at: spot, color: bone, life: 0.15, size: 3.8 });
-    flare(stage, { at: spot, color: bone, distance: 15, intensity: 70, life: 0.3 });
+    flash(stage, { at: spot, color: violet, life: 0.18, size: 4.2 });
+    flare(stage, { at: spot, color: violet, distance: 15, intensity: 130, life: 0.3 });
     const many = stage.low ? 14 : 30;
 
     for (let i = 0; i < many; i += 1) {
       const angle = Math.random() * 6.28;
       const r = radius * between(0.35, 1);
-      const pale = i % 7 === 0;
+      const pale = i % 3 === 0;
       from.copy(spot).setY(between(0.6, 2.4));
       to.set(at.x + Math.cos(angle) * r, between(0.1, 2.6), at.z + Math.sin(angle) * r);
       over.lerpVectors(from, to, between(0.4, 0.7)).setY(between(1.6, 5.2));
       streak(stage, {
-        color: pale ? bone : ink,
+        color: pale ? violet : ink,
         delay: between(0, 0.07),
         from,
         life: between(0.3, 0.5),
@@ -724,7 +724,7 @@ const singularity: SpellFx = {
         share: between(0.5, 0.85),
         solid: 0.97,
         to,
-        width: pale ? 0.022 : between(0.1, 0.42),
+        width: pale ? between(0.03, 0.09) : between(0.1, 0.42),
       });
     }
 
@@ -772,7 +772,7 @@ const singularity: SpellFx = {
     });
     sparks(stage, {
       at: spot,
-      color: bone,
+      color: violet,
       count: 46,
       drag: 2.6,
       life: [0.25, 0.55],

@@ -68,14 +68,14 @@ resize();
 addEventListener("resize", resize);
 
 const world = await createWorld({ renderer, scene, camera, low, reduced });
-const finish = createFinish({ renderer, scene, camera, low, reduced: reduced() });
+const finish = createFinish({ renderer, scene, camera, low, reduced });
 
 const fx = createStage({
   scene,
   camera,
   finish,
   low,
-  reduced: reduced(),
+  reduced,
   sun: world.toSun,
   ground: world.ground,
   floor: paved(),
@@ -589,6 +589,9 @@ const keepPace = (step: number) => {
     resize();
   }
 };
+
+/** Whether the picture still stays with the beaten player's body. */
+export const mourns = () => mourning > 0;
 
 const lastFallSeconds = 1.2;
 

@@ -11,11 +11,12 @@ import {
   rush,
   shards,
   sparks,
-  streak,
+  swirl,
   touch,
   trail,
 } from "../fx/index.ts";
 import type { Cast, Hit, SpellFx, Stage } from "../fx/types.ts";
+import { palette } from "../regalia.ts";
 import { ice, needle } from "./iria-ice.ts";
 import { rime } from "./iria-rime.ts";
 import { sleet } from "./iria-sleet.ts";
@@ -23,6 +24,7 @@ import { sleet } from "./iria-sleet.ts";
 const frost = "#8fd0f4";
 const deep = "#4f9fd0";
 const snow = "#9dbdd4";
+const seats = palette.length;
 
 const spot = new T.Vector3();
 const other = new T.Vector3();
@@ -37,6 +39,31 @@ const scatterOver = (at: T.Vector3, radius: number) => {
   const turn = Math.random() * 6.28;
   const out = radius * Math.sqrt(Math.random()) * 0.95;
   spot.set(at.x + Math.cos(turn) * out, between(0.1, 2.6), at.z + Math.sin(turn) * out);
+};
+
+const under = (stage: Stage, at: T.Vector3) => {
+  const { camera } = stage;
+  let most = 9;
+
+  for (let seat = 0; seat < seats; seat += 1) {
+    const body = stage.body(seat);
+
+    if (body.alive) {
+      body.chest(other);
+      const x = other.x - camera.position.x;
+      const z = other.z - camera.position.z;
+      const [ax, az] = [at.x - camera.position.x, at.z - camera.position.z];
+      const far = Math.max(0.01, x * x + z * z);
+      const share = (ax * x + az * z) / far;
+      const aside = Math.hypot(ax - x * share, az - z * share);
+
+      if (share > 0 && share < 1 && aside < 0.95) {
+        most = Math.min(most, mix(camera.position.y, other.y - 0.3, share));
+      }
+    }
+  }
+
+  return Math.max(0.26, most * 0.72);
 };
 
 const spindrift = (stage: Stage, at: T.Vector3, radius: number, count: number, speed: number) => {
@@ -299,8 +326,24 @@ const mist: SpellFx = {
 
 const glacier: SpellFx = {
   hit: (stage, hit) => {
-    impact(stage, hit);
     splinter(stage, hit, 0.6);
+    spot.copy(hit.at).addScaledVector(hit.way, 0.7);
+    flash(stage, { at: spot, color: frost, life: 0.16, size: 1.5, way: hit.way });
+    flare(stage, { at: spot, color: "#9fdcff", distance: 7, intensity: 24, life: 0.26 });
+
+    rush(stage, {
+      at: spot,
+      color: "#d4e9f6",
+      count: 7,
+      flare: 0.55,
+      heat: 1.2,
+      length: [1, 2.1],
+      life: [0.2, 0.32],
+      over: 0.03,
+      radius: 0.4,
+      way: hit.way,
+      width: [0.03, 0.08],
+    });
   },
   windup: (stage, cast) => {
     gather(stage, cast);
@@ -353,30 +396,31 @@ const glacier: SpellFx = {
 
     const heave = () => {
       const along = done / first.length;
-      const grand = k % 3 === 1 ? 1.5 : 1;
-      const tall = mix(0.7, 1.2, along ** 0.7) * grand * between(0.8, 1.1);
+      const grand = k % 3 === 1 ? 1.25 : 1;
+      const tall = mix(0.7, 1.25, along ** 0.7) * grand * between(0.85, 1.1);
       const hand = k % 2 === 0 ? 1 : -1;
       spot.copy(from).addScaledVector(way, done);
-      spot.addScaledVector(across, hand * between(0.42, 0.56) * first.radius);
+      spot.addScaledVector(across, hand * between(0.76, 0.86) * first.radius);
 
       ice(stage, {
         at: spot,
-        deep: between(0.2, 0.34) * grand,
+        deep: between(0.16, 0.26) * grand,
         from: 1.3,
         grows: 0.11,
         hold: between(0.2, 0.3),
         opens: 0.16,
         push: 1.7,
         slant: 0.5,
-        tall,
+        tall: Math.min(tall, under(stage, spot)),
         taper: between(0.5, 0.9),
         tilt: between(0.25, 0.42),
-        wide: between(0.34, 0.46) * grand,
-        yaw: heading + hand * between(0.7, 1.35),
+        wide: between(0.3, 0.42) * grand,
+        yaw: heading + hand * between(1.1, 1.5),
       });
 
       for (const [flank, far, size, stays] of [
-        [-hand, 0.6, 0.55, 0.2],
+        [-hand, 0.45, 0.5, 0.2],
+        [hand, 0.12, 0.42, 0.24],
         [hand, 0.9, 0.34, 1.5],
         [-hand, 0.96, 0.28, 1.8],
       ] as const) {
@@ -392,7 +436,11 @@ const glacier: SpellFx = {
           hold: stays * between(1, 1.35),
           rime: Math.random() * 0.2,
           slant: 0.6,
-          tall: Math.min(Math.min(tall, 1.3) * size * between(0.8, 1.2), stays > 1 ? 0.42 : 1),
+          tall: Math.min(
+            tall * size * between(0.8, 1.2),
+            stays > 1 ? 0.42 : 0.55,
+            under(stage, spot),
+          ),
           taper: between(0.3, 0.85),
           tilt: between(0.35, 0.8),
           wide: between(0.18, 0.34),
@@ -420,7 +468,7 @@ const glacier: SpellFx = {
           at: spot,
           color: snow,
           count: 2,
-          density: 0.3,
+          density: 0.16,
           life: [0.4, 0.85],
           radius: first.radius * 0.5,
           size: [0.3, 0.6],
@@ -485,8 +533,7 @@ const blizzard: SpellFx = {
   zone: (stage, first) => {
     const at = new T.Vector3(first.x, 0, first.z);
     const wind = new T.Vector3(-first.fz, 0, first.fx);
-    const heading = Math.atan2(wind.z, wind.x);
-    const storm = sleet(stage, at, wind, first.radius);
+    const storm = sleet(stage, at, first.radius);
     const beatOf = Math.random() * 6;
     const { radius } = first;
     let bites = 0;
@@ -495,47 +542,42 @@ const blizzard: SpellFx = {
     let age = 0;
     rime(stage, { at, drift: 1, life: 5.4, radius, spread: 0.9, way: wind, white: 0.5 });
 
-    const blow = (width: number, high: number, solid: number) => {
-      const off = between(-0.85, 0.85) * radius;
-      const half = Math.sqrt(radius * radius - off * off);
-      side.set(-wind.z, 0, wind.x);
-      spot.copy(at).addScaledVector(side, off).addScaledVector(wind, -half).setY(high);
-      tip.copy(at).addScaledVector(side, off + between(-0.3, 0.3));
-      tip.addScaledVector(wind, half).setY(high * between(0.3, 0.9) + 0.05);
-
-      streak(stage, {
+    const blow = (heavy: number, high: number, solid: number) => {
+      swirl(stage, {
+        at: spot.copy(at).setY(high),
+        climb: between(-0.1, 0.25),
         color: "#c3d8e8",
-        from: spot,
-        life: between(0.3, 0.5),
+        count: 1,
+        life: [0.3, 0.5],
+        over: 0.02,
+        radius: radius * between(0.45, 0.78),
         solid,
-        to: tip,
-        width,
+        tall: 0.2,
+        width: heavy,
       });
     };
 
     const drift = (force: number) => {
-      const off = between(-0.92, 0.92) * radius;
-      const half = Math.sqrt(radius * radius - off * off);
-      const start = between(-1, 0.3) * half;
+      const out = between(0.25, 0.92) * radius;
+      const turn = Math.random() * 6.28;
+      const room = Math.sqrt(radius * radius - out * out);
       const speed = between(3.5, 6.5) * force;
-      const high = Math.random() < 0.16;
-      side.set(-wind.z, 0, wind.x);
-      spot.copy(at).addScaledVector(side, off).addScaledVector(wind, start);
-      spot.setY(high ? between(0.9, 1.9) : between(0.05, 0.22));
+      side.set(Math.cos(turn), 0, Math.sin(turn));
+      spot.copy(at).addScaledVector(side, out).setY(between(0.05, 0.22));
 
       dust(stage, {
         at: spot,
-        color: high ? snow : "#c3d5e4",
+        color: "#c3d5e4",
         count: 1,
-        density: high ? 0.16 : 0.5,
+        density: 0.5,
         drag: 0.5,
         grow: 0.7,
-        life: Math.min(between(0.7, 1.15), (half - start) / speed + 0.15),
+        life: Math.min(between(0.7, 1.15), room / speed + 0.15),
         rise: 0.05,
-        size: high ? between(0.7, 1.2) : between(0.3, 0.62) * force,
+        size: between(0.3, 0.62) * force,
         speed,
         spread: 0.05,
-        way: wind,
+        way: side.set(-Math.sin(turn), 0, Math.cos(turn)),
       });
     };
 
@@ -550,7 +592,8 @@ const blizzard: SpellFx = {
         const fang = i % 3 === 0;
 
         if (fang) {
-          spot.addScaledVector(wind, -0.9);
+          spot.x += Math.sin(turn) * 0.9;
+          spot.z -= Math.cos(turn) * 0.9;
         }
 
         ice(stage, {
@@ -567,7 +610,7 @@ const blizzard: SpellFx = {
           taper: 0.08,
           tilt: between(0.55, 0.8),
           wide: fang ? between(0.24, 0.36) : between(0.1, 0.2),
-          yaw: heading + between(-0.25, 0.25),
+          yaw: turn + Math.PI / 2 + between(-0.25, 0.25),
         });
       }
 
@@ -840,7 +883,7 @@ export const iria = {
       ice(stage, { ...one, window: true });
       rime(stage, { at, life: 0.01, radius: 0.01 });
       needle(stage).end();
-      sleet(stage, at, new T.Vector3(1, 0, 0), 0.01).end();
+      sleet(stage, at, 0.01).end();
     },
   },
   zero,

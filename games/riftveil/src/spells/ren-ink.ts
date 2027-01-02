@@ -8,12 +8,12 @@ import type { Range } from "../fx/noise.ts";
 import { pick } from "../fx/noise.ts";
 import type { Stage } from "../fx/types.ts";
 
-/** Ren paints with four things: wet ink, rice paper, jade, and the pale gold of thunder. */
-export const ink = "#0d1a1c";
-export const paper = "#f1ead6";
-export const jade = "#3f9a78";
-export const pale = "#a9dcc4";
-export const thunder = "#fff0b8";
+/** Ren paints in one family: deep jade ink, pale jade light, and teal thunder. */
+export const ink = "#0b4a45";
+export const paper = "#a8ead2";
+export const jade = "#2fb591";
+export const pale = "#6fe0c0";
+export const thunder = "#86f2d8";
 
 const LEAF = `
 uniform float now;
@@ -66,7 +66,7 @@ const system = (stage: Stage) =>
     slots: ["a0", "a1", "a2", "a3"],
   }));
 
-const tones = ["#5f8f52", "#7c9a4c", "#b9953b", "#d2a845", "#3f7f63"].map(
+const tones = ["#4f9a6a", "#5faf86", "#c9a545", "#3f9a80", "#2f8f74"].map(
   (hex) => new T.Color(hex),
 );
 

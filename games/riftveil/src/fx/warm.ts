@@ -9,13 +9,11 @@ import { createOmens } from "./omen.ts";
 import { orb } from "./orb.ts";
 import { rubble, shards } from "./rubble.ts";
 import { slab } from "./slabs.ts";
-import { slash } from "./slash.ts";
 import { sparks } from "./sparks.ts";
 import { spike } from "./spikes.ts";
 import { streak } from "./streaks.ts";
 import { trail } from "./trail.ts";
 import type { Stage } from "./types.ts";
-import { vortex } from "./vortex.ts";
 
 /**
  * Takes one of every block, far under the floor or already over, so that `warm` of the stage finds and
@@ -34,7 +32,6 @@ export const warmBlocks = (stage: Stage) => {
   shards(stage, one);
   crack(stage, { at, life: 0.01, radius: 0.01 });
   streak(stage, { from: at, life: 0.01, to });
-  slash(stage, { at, color, life: 0.01, radius: 0.01, way: new T.Vector3(1, 0, 0) });
   bolt(stage, { color, from: at, life: 0.01, to });
   beam(stage, { color, from: at, life: 0.01, to, width: 0.01 });
   column(stage, { at, color, life: 0.01, width: 0.01 });
@@ -59,11 +56,7 @@ export const warmBlocks = (stage: Stage) => {
     z: 0,
   });
 
-  for (const held of [
-    orb(stage, { color, light: 0, size: 0.01 }),
-    vortex(stage, { color, radius: 0.01, tall: 0.01 }),
-    trail(stage, { seconds: 0 }),
-  ]) {
+  for (const held of [orb(stage, { color, light: 0, size: 0.01 }), trail(stage, { seconds: 0 })]) {
     held.end();
   }
 };

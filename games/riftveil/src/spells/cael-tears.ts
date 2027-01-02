@@ -35,13 +35,13 @@ varying vec2 vAt;
 varying vec4 vColor;
 varying vec3 vForm;
 void main(){
-  float v=vAt.y*1.06,x=vAt.x*2.2,life=vColor.a,seed=vForm.x,hand=step(0.,vAt.x);
+  float v=vAt.y*1.06,x=vAt.x*2.2,life=vColor.a,seed=fract(vForm.x),full=step(1.5,vForm.x),hand=step(0.,vAt.x);
   if(abs(v)>1.)discard;
   float along=v*vForm.z;
   // Both lips follow one ragged seam, as torn cloth does, and it ends in long needles.
   float taper=raise(1.-abs(v),.8);
   float seam=(zigzag(v*2.3+seed*61.)-.5)*1.25+(zigzag(v*6.3+seed*23.)-.5)*.5+(zigzag(v*19.+seed*41.)-.5)*.16;
-  seam*=min(taper*1.6,1.);
+  seam*=min(taper*1.6,1.)*mix(1.,.35,full);
   float side=step(0.,x-seam);
   float half_=taper*vForm.y*(.42+.6*zigzag(v*1.9+seed*97.)+.3*(zigzag(v*17.+side*31.+seed*11.)-.5));
   float gap=abs(x-seam)-half_;
@@ -57,7 +57,12 @@ void main(){
   vec3 pale=mix(vColor.rgb,vec3(1.,.99,.95),.45);
   float cover=max(hole*.96,max(min(edge,1.)*.85,loose*.5));
   vec3 light=dark*hole*(1.-min(edge,1.))+pale*edge*(.42+.55*raise(1.-life,2.))+vColor.rgb*loose*.5;
-  if(cover<.006)discard;
+  // Opened on the rift itself: light to its very lips, palest in the middle.
+  float core=1.-clamp(abs(x-seam)/max(half_,.01),0.,1.);
+  vec3 inside=vColor.rgb*(.75+.9*veil+1.1*core*core)+vec3(.5,.75,.8)*raise(core,3.);
+  light=mix(light,inside*hole+vColor.rgb*(edge*.9+exp(-max(gap,0.)*3.4)*taper*.3*vForm.y)+vColor.rgb*loose*.4,full);
+  cover=mix(cover,hole*.9,full);
+  if(cover+light.g*full<.006)discard;
   gl_FragColor=vec4(light,cover);
 }`;
 
@@ -87,13 +92,15 @@ export interface Tear {
   delay?: number;
   /** How strongly its lips are lit. Default 1. */
   heat?: number;
+  /** Light shines through it, where others are dark inside. */
+  open?: boolean;
 }
 
 const tone = new T.Color();
 
 /** A rip in the air: dark inside, ragged pale lips, healed again in `life` seconds. */
 export const tear = (stage: Stage, options: Tear) => {
-  const { at, color, delay = 0, heat = 1, life, long, way, wide } = options;
+  const { at, color, delay = 0, heat = 1, life, long, open = false, way, wide } = options;
   const swarm = tears(stage);
   const birth = stage.now + delay;
   tone.set(color).multiplyScalar(heat);
@@ -101,7 +108,7 @@ export const tear = (stage: Stage, options: Tear) => {
   swarm.put(one, 0, at.x, at.y, at.z, birth);
   swarm.put(one, 1, long.x, long.y, long.z, wide);
   swarm.put(one, 2, tone.r, tone.g, tone.b, life);
-  swarm.put(one, 3, way?.x ?? 0, way?.y ?? 0, way?.z ?? 0, Math.random());
+  swarm.put(one, 3, way?.x ?? 0, way?.y ?? 0, way?.z ?? 0, Math.random() * 0.99 + (open ? 2 : 0));
 };
 
 const WAKE_VERTEX = `
@@ -145,14 +152,14 @@ void main(){
   float up_=texture2D(noise,vec2(along*.33+v*.22+vForm.z,v*.16-old*.25)).b*.5
     +texture2D(noise,vec2(along*.71+v*.3,v*.3-old*.3)).a*.5;
   float lip=ramp(.45,.8,v);
-  float ink=mix(round_,up_,lip);
+  float ink=mix(round_,up_,lip*.35);
   float body=ramp(0.,.3,v)*(1.-ramp(.86,1.,v))*ramp(0.,.05,u)*(1.-ramp(.95,1.,u));
   float torn=ramp(.24+old*.62,.5+old*.62,ink+.16*(1.-abs(v-.72)*2.)+.1);
   float fresh=exp(-old*7.);
   float alpha=torn*body*mix(.3,.86,lip)*vColor.a*(1.-ramp(.55,1.,old));
   float crest=ramp(.6,.9,ink)*lip;
-  vec3 shade=vColor.rgb*(sky*.9+sunlight*(.16+.45*ink*ink));
-  vec3 light=shade+vec3(.92,1.,.98)*crest*(.24+.75*fresh);
+  vec3 shade=vColor.rgb*(.12+1.9*ink*ink+.45*fresh)+vColor.rgb*sunlight*.12;
+  vec3 light=shade+mix(vColor.rgb*1.5,vec3(.8,1.,1.),.35)*crest*(.3+.8*fresh);
   if(alpha<.006)discard;
   gl_FragColor=vec4(light*alpha,alpha);
 }`;

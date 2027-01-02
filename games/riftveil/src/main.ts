@@ -1398,7 +1398,7 @@ const ui = () => {
 
   drawClock(s, sight.yaw);
   drawCombat(s, me, sight.yaw, slots);
-  drawDefeat(s, me, !online);
+  drawDefeat(s, me, !online, view.mourns());
   const message = danger(a.h, a.target, out);
   setText(warning, message);
   refreshTips(s, a, message !== "");

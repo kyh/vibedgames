@@ -70,7 +70,7 @@ export const heroes = [
         arc: 1.05,
         range: 6.5,
         area: "cone",
-        windup: 0.26,
+        windup: 0.35,
       }),
       spell("bladefall", "Bladefall", 0x8a_d2_ff, 7.5, "Six swords rain on the mark", {
         radius: 3.3,
@@ -78,7 +78,7 @@ export const heroes = [
         area: "point",
         windup: 0.3,
       }),
-      spell("mirror", "Mirror Guard", 0xc9_f6_ff, 9, "Turn every bolt back for 1.1s", {
+      spell("mirror", "Mirror Guard", 0xc9_f6_ff, 8, "Turn every bolt back for 1.1s", {
         windup: 0.1,
       }),
       spell("riftbreak", "Riftbreak", 0x45_b8_ff, 10, "Tear the floor open in a line", {
@@ -141,7 +141,7 @@ export const heroes = [
       }),
       spell("bloom", "Frost Bloom", 0x8c_f0_ff, 7, "Push foes back and erase their bolts", {
         radius: 5.2,
-        windup: 0.2,
+        windup: 0.35,
       }),
       spell("zero", "Absolute Zero", 0x5f_c4_ff, 12, "Freeze foes solid for 1s", {
         radius: 3.75,
@@ -166,7 +166,7 @@ export const heroes = [
       }),
       spell("corona", "Corona", 0xff_b0_30, 7, "Flare up, push foes back and burn them", {
         radius: 5.4,
-        windup: 0.24,
+        windup: 0.4,
       }),
       spell("daybreak", "Daybreak", 0xff_e9_9a, 12, "Warm ground heals you and burns foes", {
         radius: 3.2,
@@ -193,7 +193,7 @@ export const heroes = [
         arc: 0.78,
         range: 6.5,
         area: "cone",
-        windup: 0.24,
+        windup: 0.4,
       }),
       spell("cyclone", "Cyclone", 0x6c_f0_b4, 9, "Send out a tornado that drags foes along", {
         radius: 2.2,
@@ -204,7 +204,7 @@ export const heroes = [
       spell("jade", "Jade Wind", 0x58_ff_a8, 17, "Heal 11, shed effects and run faster", {
         windup: 0.16,
       }),
-      spell("dragon", "Storm Dragon", 0x66_ff_d8, 11, "Become lightning and strike through foes", {
+      spell("dragon", "Storm Dragon", 0x66_ff_d8, 12, "Become lightning and strike through foes", {
         radius: 1.5,
         range: 11,
         area: "lane",
@@ -217,19 +217,19 @@ export const heroes = [
     title: "Dusk reaper",
     color: "#e994ff",
     spells: [
-      spell("lance", "Eclipse", 0xdf_72_ff, 1.2, "Fast high-damage lance"),
-      spell("shade", "Shadewalk", 0xb0_6a_ff, 5.2, "Teleport up to 5 m through cover"),
-      spell("reap", "Reap", 0xd0_5a_ff, 6, "Scythe all around and drain life", {
+      spell("lance", "Eclipse", 0xdf_72_ff, 1.1, "The swiftest and heaviest single bolt"),
+      spell("shade", "Shadewalk", 0xb0_6a_ff, 6.4, "Teleport up to 5 m through cover"),
+      spell("reap", "Reap", 0xd0_5a_ff, 7, "Scythe all around and drain life", {
         radius: 4.8,
-        windup: 0.28,
+        windup: 0.35,
       }),
-      spell("ravens", "Dusk Ravens", 0xa8_6c_ff, 9.5, "Five ravens hunt foes at the mark", {
+      spell("ravens", "Dusk Ravens", 0xa8_6c_ff, 11, "Five ravens hunt foes at the mark", {
         radius: 4.2,
         range: 16,
         area: "point",
         windup: 0.3,
       }),
-      spell("shroud", "Shroud", 0x8a_5c_ff, 10.5, "Turn to smoke, untouchable for 1.3s", {
+      spell("shroud", "Shroud", 0x8a_5c_ff, 12, "Untouchable for 1.3s. Attack or cast ends it", {
         windup: 0.1,
       }),
       spell(
