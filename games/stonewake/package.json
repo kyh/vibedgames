@@ -1,0 +1,32 @@
+{
+  "name": "@repo/stonewake",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "clean": "rm -rf .turbo dist node_modules",
+    "dev": "VITE_PARTY_HOST=http://localhost:8787 vite",
+    "preview": "vite preview",
+    "test": "node --test src/sim.test.ts src/motion.test.ts src/presentation.test.ts src/shoulders.test.ts src/arena.test.ts src/pacing.test.ts src/armed.test.ts",
+    "typecheck": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "@repo/embed": "workspace:*",
+    "@vibedgames/animation-lab": "workspace:^",
+    "@vibedgames/gamepad": "workspace:^",
+    "@vibedgames/multiplayer": "workspace:^",
+    "@vibedgames/playtest": "workspace:^",
+    "three": "^0.187.0",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@kyh/tsconfig": "catalog:",
+    "@types/node": "catalog:",
+    "@types/three": "^0.187.0",
+    "playwright-core": "^1.66.1",
+    "tsrs": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}
