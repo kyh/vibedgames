@@ -20,6 +20,9 @@ status needs a case for it. Deploy the matching party server first.
   and in order. Nothing to change in a game; `relay: false` turns it off. A server without
   the relay's keys, or a browser without WebRTC, plays over the WebSocket as before, and so does a room whose relay allowance runs out
   mid-match.
+- The interpolation delay covers 95% of the time, not 95% of the updates. A route that
+  delivers in bursts now gets enough delay in a game that reads state once a frame, where
+  each burst looked like one rare late update.
 - Shared-state, player-state and event messages carry a number (`n`), and `sync` says
   whether the server has a relay (`relay`).
 

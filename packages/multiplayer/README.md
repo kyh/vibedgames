@@ -111,7 +111,7 @@ arrivals how long one sender's updates take to reach you — sender to server to
 you — so the delay only has to cover jitter. The clock also measures that
 jitter: each update must stay the newest until the next one lands, so it tracks
 each send interval plus how late the next update arrives (`hold()`, covering 95%
-of the last five seconds). An outage is not jitter: a burst landing over half
+of the last five seconds, by time rather than by update, so bursts count in full). An outage is not jitter: a burst landing over half
 a second later than the rest is left out, unless bursts keep coming, so one
 stall doesn't double the delay for the next ten seconds. The `Interpolator` renders at the larger of that and
 `delayMs`, and the buffer grows on a jittery route, or on a device busy enough

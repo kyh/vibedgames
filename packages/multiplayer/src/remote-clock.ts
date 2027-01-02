@@ -14,6 +14,21 @@ const CLOCK_JUMP_MS = 3_600_000;
 const OUTAGE_MS = 500;
 const OUTAGE_BURSTS = 2;
 
+const coveringHold = (holds: readonly { gap: number; ms: number }[]) => {
+  const sorted = holds.toSorted((a, b) => a.ms - b.ms);
+  let left = HOLD_PERCENTILE * sorted.reduce((sum, { gap }) => sum + gap, 0);
+
+  for (const { gap, ms } of sorted) {
+    left -= gap;
+
+    if (left <= 0) {
+      return ms;
+    }
+  }
+
+  return sorted.at(-1)?.ms ?? null;
+};
+
 const live = new Set<WeakRef<RemoteClock>>();
 
 /**
@@ -89,7 +104,7 @@ export class RemoteClock implements SenderClock {
   private lastRead = 0;
   private lastStamp: number | null = null;
   private readonly gaps: number[] = [];
-  private readonly holds: { at: number; ms: number }[] = [];
+  private readonly holds: { at: number; gap: number; ms: number }[] = [];
   private readonly outages: number[] = [];
   private outage = false;
   private holdTarget: number | null = null;
@@ -152,7 +167,10 @@ export class RemoteClock implements SenderClock {
    * arrives, so render time must trail by each send interval plus however
    * late the next update lands — on a jittery route, or a busy device that
    * reads its messages a frame late. This covers 95% of the last five
-   * seconds' updates (a rarer late one extrapolates), ignores idle silences
+   * seconds of the stream (a rarer late update extrapolates), counting each
+   * update for the time since the one before: a game that reads once a frame
+   * sees a late burst as a single update, and must not take it for a rare one.
+   * It ignores idle silences
    * and outages (a burst landing over half a second later than the rest,
    * unless it keeps happening: then that is the route, not a stall),
    * and moves at most 10% of elapsed time per read, so a change slows or
@@ -222,7 +240,7 @@ export class RemoteClock implements SenderClock {
       return;
     }
 
-    this.holds.push({ at: receivedAt, ms });
+    this.holds.push({ at: receivedAt, gap, ms });
 
     while (
       this.holds.length > HOLD_SAMPLES ||
@@ -232,8 +250,7 @@ export class RemoteClock implements SenderClock {
     }
 
     if (this.holds.length >= HOLD_MIN_SAMPLES) {
-      const sorted = this.holds.map((hold) => hold.ms).toSorted((a, b) => a - b);
-      this.holdTarget = sorted[Math.floor((sorted.length - 1) * HOLD_PERCENTILE)] ?? null;
+      this.holdTarget = coveringHold(this.holds);
     }
   }
 

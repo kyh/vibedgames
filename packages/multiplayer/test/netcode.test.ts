@@ -380,6 +380,24 @@ test("RemoteClock's hold rides out a stall instead of doubling for seconds", () 
   assert.ok(slow.hold(27_000) > 500, "a route that is late half the time is the route");
 });
 
+test("RemoteClock's hold covers a stall that a game reading once a frame sees as one late update", () => {
+  const clock = new RemoteClock();
+
+  for (let i = 0; i < 200; i += 1) {
+    const late = i % 20;
+
+    if (late === 0 || late > 3) {
+      clock.observe(i * 50, 10_010 + i * 50);
+    } else if (late === 3) {
+      clock.observe(i * 50, 10_030 + i * 50);
+    }
+  }
+
+  clock.hold(20_000);
+  const hold = clock.hold(24_000);
+  assert.ok(Math.abs(hold - 170) < 1, `three intervals and 20 ms late, every second: ${hold}`);
+});
+
 test("RemoteClock slews a changed hold instead of jumping render time", () => {
   const clock = new RemoteClock();
 
