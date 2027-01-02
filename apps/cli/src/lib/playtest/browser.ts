@@ -45,8 +45,13 @@ const BLANK_LOOKS = 4;
 const BLANK_LOOK_GAP_MS = 1500;
 const NO_ANSWER = /no response came back/u;
 
-const TOO_SLOW =
-  "the browser stopped answering while the game drew: the game is too heavy for this machine. Play it on a computer with a graphics card: `vg playtest run` there, without `--where cloud`.";
+const PACE_FRAMES = 20;
+const PACE_MS = 10_000;
+
+const tooSlow = (seen: string) =>
+  new HarnessError(
+    `the game draws too slowly on this machine to judge it: ${seen}. Run \`vg playtest run\` on a computer with a graphics card.`,
+  );
 
 interface GpuInfo {
   renderer: string | null;
@@ -106,7 +111,7 @@ export class GameBrowser {
     const second = this.spawn(args);
 
     if (NO_ANSWER.test(`${second.stderr}${second.stdout}`)) {
-      throw new HarnessError(TOO_SLOW);
+      throw tooSlow("the browser was too busy drawing to answer");
     }
 
     return second;
@@ -254,6 +259,30 @@ export class GameBrowser {
     }
   }
 
+  private assertPlayablePace() {
+    const pace = this.evaluate(
+      `new Promise((resolve) => {
+        const started = performance.now();
+        let frames = 0;
+        const finish = () => resolve({ frames, ms: performance.now() - started });
+        setTimeout(finish, ${PACE_MS});
+        const frame = () => {
+          frames += 1;
+          if (frames >= ${PACE_FRAMES}) { finish(); } else { requestAnimationFrame(frame); }
+        };
+        requestAnimationFrame(frame);
+      })`,
+    );
+
+    const frames = isJsonObject(pace) ? num(pace.frames) : 0;
+
+    if (frames < PACE_FRAMES) {
+      const seconds = isJsonObject(pace) ? Math.round(num(pace.ms) / 1000) : PACE_MS / 1000;
+      this.assertNoPageErrors();
+      throw tooSlow(`it drew ${frames} frame${frames === 1 ? "" : "s"} in ${seconds} s`);
+    }
+  }
+
   private picture(file: string) {
     const taken = [
       ["screenshot", "canvas", file],
@@ -264,13 +293,15 @@ export class GameBrowser {
   }
 
   /**
-   * Fail a game that is too broken to play: an uncaught error, or a screen that stays blank. It
-   * looks more than once, because a game can fade in from black. Returns a warning when the picture
+   * Fail a game that is too broken to play: an uncaught error, or a screen that stays blank. Stop
+   * without a verdict when it draws under two frames a second, too few to judge. The screen gets
+   * more than one look, because a game can fade in from black. Returns a warning when the picture
    * can't be trusted (a headless browser often captures a WebGPU canvas as black) or can't be taken,
    * because a heavy scene on a machine with no GPU draws too slowly. `out` keeps the picture.
    */
   async assertAlive(out: string | null) {
     this.assertNoPageErrors();
+    this.assertPlayablePace();
     const scratch = mkdtempSync(path.join(tmpdir(), "vg-playtest-"));
     const file = path.resolve(out ?? path.join(scratch, "start.png"));
 
@@ -313,7 +344,7 @@ export class GameBrowser {
     }
 
     const webgpu = this.evaluate(
-      "(() => { try { return !!document.querySelector('canvas')?.getContext('webgpu'); } catch { return false; } })()",
+      "(() => { try { const c = document.querySelector('canvas'); return !!c && !c.getContext('2d') && !!c.getContext('webgpu'); } catch { return false; } })()",
     );
 
     if (webgpu === true) {

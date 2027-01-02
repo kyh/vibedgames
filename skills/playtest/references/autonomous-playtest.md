@@ -163,7 +163,7 @@ The same JSON works as a `--controls` file for a game you don't own or can't edi
 | `--keep-open`                     | Leave the page open afterwards                                                                                                               |
 | `--json` / `--field <path>`       | The full report as JSON, or one value from it                                                                                                |
 
-Exit `0` = the game plays under the playtester, `1` = it doesn't (the report names which check failed; a blank screen or an uncaught error at the start ends the run before the model plays), `2` = the harness itself failed (bad flags, no browser, the game never booted, the model unreachable). Not logged in exits `1` like every other command.
+Exit `0` = the game plays under the playtester, `1` = it doesn't (the report names which check failed; a blank screen or an uncaught error at the start ends the run before the model plays), `2` = the harness itself failed (bad flags, no browser, the game never booted or draws under two frames a second, the model unreachable). Not logged in exits `1` like every other command.
 
 The page calls the API itself, so the two have to be able to reach each other: a local game against the deployed API works, a deployed game against the deployed API works, and a **deployed game against a `localhost` `VG_API_URL` does not** — Chrome refuses a public page a request to a loopback address. `run` says so up front (exit `2`) rather than failing every decision with "Failed to fetch".
 

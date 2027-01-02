@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 — 2027-01-02
 
-- **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays; a game too slow to photograph gets a warning instead
+- **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays
 - `vg playtest run --out shot.png` saves a picture of the game as play starts
-- `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's, and each decision waits for a slow page to draw before the next. A browser too busy to answer is asked once more, then the run says the game is too heavy for the machine
+- `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's, and each decision waits for a slow page to draw before the next
+- `vg playtest run` stops without a verdict, exit 2, when a game draws under two frames a second: heavy 3D needs a computer with a graphics card
+- `vg blender project-texture` shades cloth on the model's own folds instead of painting a second set beside them, and keeps a side picture's marks off the cheeks
 
 ## 0.18.0 — 2027-01-02
 
