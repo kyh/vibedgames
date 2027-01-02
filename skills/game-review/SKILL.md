@@ -125,11 +125,18 @@ get (the deployed or preview URL, not a dev server):
 
 Plays with no knowledge beyond what the game itself shows. It gets no
 `--goal` text from the builder: it writes its own goal from the title screen
-and first frames, then plays with `vg playtest run` and by hand through
-`vg playtest` screenshots. It reports in time order:
+and first frames, then plays by hand with game time standing still between its
+commands (`playtest` → `modules/step-clock.md`), and with `vg playtest run`. Tell
+it nothing, not even which keys there are, and keep file names neutral. It plays 4
+to 8 minutes of game time, writes down what it believes the goal is whenever that
+changes, and never computes exact paths. It reports in time order, in game time:
 
 - When it understood what to do, and what told it. Over 10 seconds with no
   idea is a FAIL.
+- The second at which it understood each rule, as a list, and the rules it only
+  learnt by losing. A rule nothing on screen ever showed is a finding.
+- What it enjoyed, by moment. A repair has to keep that.
+- The second at which a real player would have quit, and why.
 - The first moment it was bored, confused or punished unfairly.
 - Whether it wanted to retry after the first fail, and why.
 - After five runs, one of them played lazily: the seconds in which something
