@@ -4,7 +4,6 @@ import * as T from "three";
 const vertexShader = `
 varying vec2 v;
 uniform float age,reach;
-uniform int spell;
 void main(){
   v=uv;
   float u=uv.x*6.2831853;
@@ -13,29 +12,8 @@ void main(){
   float lift=sin(min(1.,age*3.)*1.57)*(1.-age*age);
   float crest=.55+.25*sin(7.*u+age*5.)+.2*sin(19.*u+age*9.);
   float r=reach*spread*(.9+.1*y);
-  float h=y*lift*(1.8+crest*2.);
-  if(spell==2||spell==0){
-    r*=.94+.06*cos(5.*y);
-    h*=spell==2?.32:.36;
-    if(spell==0){r*=.94+.13*sin(3.*u+age*6.);h+=.16*cos(3.*u+age*6.);}
-  }else if(spell==1){
-    float curl=.48+.29*sin(u*11.+age*3.)+.23*cos(u*5.-age*2.+sin(u*8.));
-    r=reach*spread*(.57+.4*y+.09*crest);
-    h=sin(y*2.5)*lift*(.5+1.54*curl+.28*crest);
-    u+=.39*y*y+.095*sin(u*5.+y*3.);
-  }else if(spell==6){
-    r=reach*(.06+.94*y*y)*(1.-.86*age);
-    h=y*4.*(1.-age*.65);
-    u+=y*4.-age*5.;
-  }else if(spell==7||spell==5){
-    r=(.35+.49*crest+.69*y)*(1.-age)*(spell==5?.42+1.16*spread:1.);
-    h=y*16.;
-    if(spell==7){h-=.28;r*=.34+.66*smoothstep(0.,.09,y);}
-    u+=y*3.-age*4.;
-  }else{
-    r*=.82+.18*y;
-    h*=1.4;
-  }
+  float h=y*lift*(1.8+crest*2.)*.32;
+  r*=.94+.06*cos(5.*y);
   gl_Position=projectionMatrix*modelViewMatrix*vec4(r*cos(u),.06+h,r*sin(u),1.);
 }`;
 
@@ -43,7 +21,6 @@ const fragmentShader = `
 varying vec2 v;
 uniform vec3 tint;
 uniform float age;
-uniform int spell;
 float hash(vec2 p){
  vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
  a+=dot(a,a.yzx+33.33);
@@ -62,52 +39,23 @@ void main(){
  float field=noise(p)*.62+noise(p*2.7)*.26+noise(p*6.)*.12;
  float edge=.16+.83*field-y;
  float bright=exp(-abs(edge)*46.)+exp(-y*9.);
- float body=smoothstep(-.05,.21,edge)*(.23+.76*field);
- if(spell==1){
-   float jet=.5+.5*cos(11.*a+3.*age+y*1.5+field*2.+sin(7.*a+y*3.));
-   float flame=jet*.44+field*.8-y;
-   body=smoothstep(.08,.41,flame)*(.16+.84*jet);
-   bright=.63*exp(-abs(flame-.19)*14.)+.44*exp(-y*4.);
- }else if(spell==2){
-   bright*=.16;
-   body=.35*(1.-y)+.22*field;
- }else if(spell==6){
-   float spiral=abs(sin(a*2.+y*13.-age*7.+field*.7));
-   bright=exp(-spiral*13.);
-   body=(.28+.6*exp(-spiral*3.))*field;
- }else if(spell==7||spell==5){
-   float ray=abs(sin(a*3.+field*1.4+age*6.));
-   bright=.04+.88*exp(-ray*9.);
-   body=.2+field*.57+exp(-y*16.);
-   bright+=exp(-y*21.)*(1.-age);
- }
+ float body=.35*(1.-y)+.22*field;
+ bright*=.16;
  float alpha=(body*.74+bright*.8)*(1.-smoothstep(.24,1.,age))*(1.-smoothstep(.72,1.,y));
- vec3 hue=spell==7?vec3(1.,.038,.005):tint*tint;
- if(spell==5)hue=vec3(.32,.009,1.);
- if(spell==1)hue=mix(vec3(1.,.018,.003),vec3(1.,.66,.03),body);
- gl_FragColor=vec4(mix(hue,vec3(1.),min(1.,bright*bright)),min(1.,alpha)*smoothstep(.85,4.7,1./gl_FragCoord.w)*(spell==2?.76:1.));
+ vec3 hue=tint*tint;
+ gl_FragColor=vec4(mix(hue,vec3(1.),min(1.,bright*bright)),min(1.,alpha)*smoothstep(.85,4.7,1./gl_FragCoord.w)*.76);
  #include <colorspace_fragment>
 }`;
 
-export const surge = (
-  parent: T.Group,
-  spell: number,
-  reach: number,
-  tint: T.Color,
-  age: { value: number },
-) => {
-  if (spell === 3 || spell === 4) {
-    return;
-  }
-
-  plumes(parent, spell, reach, tint, age);
+export const surge = (parent: T.Group, reach: number, tint: T.Color, age: { value: number }) => {
+  plumes(parent, reach, tint, age);
 
   const surface = new T.Mesh(
-    new T.PlaneGeometry(1, 1, 144, 14),
+    new T.PlaneGeometry(1, 1, 96, 5),
     new T.ShaderMaterial({
       vertexShader,
       fragmentShader,
-      uniforms: { age, reach: { value: reach }, tint: { value: tint }, spell: { value: spell } },
+      uniforms: { age, reach: { value: reach }, tint: { value: tint } },
       transparent: true,
       depthWrite: false,
       side: T.DoubleSide,

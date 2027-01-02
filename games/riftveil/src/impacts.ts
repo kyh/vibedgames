@@ -1,3 +1,5 @@
+import { eruption } from "./eruption.ts";
+import { lightning } from "./lightning.ts";
 import { iceRidge } from "./ice.ts";
 import { streamers } from "./streamers.ts";
 import { surge } from "./surge.ts";
@@ -14,20 +16,16 @@ const profiles = new Map([
   ["meteor", { id: 7, seconds: 0.99 }],
 ]);
 
-const flourishes = new Map([
-  ["nova", 6],
-  ["blast", 7],
-  ["storm", 5],
-  ["meteor", 2],
+const flourishes = new Map<string, 3 | 4>([
   ["vortex", 3],
   ["frost", 4],
 ]);
 
-const topology = () => {
+const topology = (bands: number) => {
   const positions: number[] = [];
   const indices: number[] = [];
 
-  for (let band = 0; band < 7; band += 1) {
+  for (let band = 0; band < bands; band += 1) {
     for (let j = 0; j <= 112; j += 1) {
       const n = positions.length / 3;
       positions.push(j / 112, -1, band, j / 112, 1, band);
@@ -59,7 +57,6 @@ vec3 arc(float along, float side, float band, float bloom){
   float r=reach*bloom;
   float h=.095;
   float width=.43;
-  float tip=0.;
   strength=1.;
   if(band==0.){
     theta=along*tau;
@@ -73,22 +70,7 @@ vec3 arc(float along, float side, float band, float bloom){
     r*=.95-.048*band+.054*wave;
     strength=.77*taper;
     h+=.18+.105*band+.14*wave;
-    if(spell==0){
-      theta=phase+spin*(along*2.55+age*4.);
-      h=.18+.33*band+sin(theta+phase)*.65;
-      width=.32;
-      r*=.85+.18*along;
-      tip=.44;
-    }else if(spell==1||spell==7){
-      h+=chop*chop*(spell==7?1.35:.66)*(1.-age);
-      if(spell==1){
-        h=.1+.85*taper*taper*(1.-age);
-        r*=.3+.7*along;
-      }
-      width=.57;
-      tip=.21;
-      if(spell==7&&band>3.){r*=.44;h+=along*2.1*(1.-age);}
-    }else if(spell==2){
+    if(spell==2){
       h=.07+.04*band*chop; strength*=.44;
       width=.42;
       r*=.93+.07*chop;
@@ -100,19 +82,8 @@ vec3 arc(float along, float side, float band, float bloom){
       h=.1+along*1.96;
       r=.9*bloom*sqrt(max(.01,1.-pow(abs(h-1.08)*.85,2.)));
       width=.25;
-    }else if(spell==5){
-      h=.16+.38*chop;
-      r*=.25+.75*along;
-      width=.36;
-    }else if(spell==6){
-      theta=phase+along*5.6-age*7.;
-      r=reach*(1.-age*.76)*(.16+.93*along);
-      h=.06+3.*along*along;
-      width=.52;
-      tip=.25;
     }
     float drift=width*side*taper;
-    r+=drift*tip;
     h+=drift;
   }
   return vec3(r*cos(theta),h,r*sin(theta));
@@ -140,9 +111,6 @@ void main(){
  float heat=.72*core*core+.12*fine;
  opacity*=.78*core+.36*fine+.51*pow(max(0.,1.-edge),1.6);
  vec3 color=mix(tint*tint,vec3(1.),min(1.,heat+.18*(1.-smoothstep(.02,.18,age))));
- if(spell==1){
-   color=mix(vec3(.96,.055,.003),vec3(1.,.75,.085),min(1.,heat+.25*strength));
- }
  gl_FragColor=vec4(color,min(.86,opacity)*smoothstep(.85,4.7,1./gl_FragCoord.w));
  #include <colorspace_fragment>
 }
@@ -155,11 +123,30 @@ export const impact = (
   kind: string,
   radius: number,
   color: number,
+  arena: { value: number },
 ) => {
   const profile = profiles.get(kind) ?? { id: 0, seconds: 0.46 };
   const a = new T.Group();
   a.position.set(x, 0.04, z);
   const age = { value: 0 };
+
+  scene.add(a);
+
+  if (kind === "nova" || kind === "blast" || kind === "meteor" || kind === "storm") {
+    eruption(a, profile.id, radius, age, arena);
+
+    if (kind === "storm") {
+      lightning(a, radius, age);
+    }
+
+    return {
+      a,
+      d: profile.seconds,
+      fn: (t: number) => {
+        age.value = t;
+      },
+    };
+  }
 
   const material = new T.ShaderMaterial({
     vertexShader,
@@ -179,16 +166,15 @@ export const impact = (
 
   if (kind === "frost") {
     iceRidge(a, age, radius);
+    surge(a, radius, new T.Color(color), age);
   }
 
-  const front = new T.Mesh(topology(), material);
+  const front = new T.Mesh(topology(kind === "vortex" ? 1 : 7), material);
   front.frustumCulled = false;
   front.renderOrder = 3;
-  surge(a, profile.id, radius, new T.Color(color), age);
   const mode = flourishes.get(kind);
   const flourish = mode === undefined ? undefined : streamers(a, color, mode, radius);
   a.add(front);
-  scene.add(a);
 
   return {
     a,

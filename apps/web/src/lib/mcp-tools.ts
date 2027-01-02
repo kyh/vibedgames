@@ -127,7 +127,7 @@ const generateTools = {
   generate_upload: asTool(appRouter.generate.upload, {
     annotations: external,
     description:
-      "Upload a game asset, model input or built game archive. PUT the bytes to `uploadUrl` within 15 minutes with the returned `headers`. Pass `fileUrl` to the next tool, for example as `archive_url` for playtest_run or check. Publishing uses deploy's own upload slot.",
+      "Upload a game asset, model input or built game archive. PUT the bytes to `uploadUrl` within 15 minutes with the returned `headers`. Pass `fileUrl` to the next tool, for example as `archive_url` for playtest_run, playtest_canvas or playtest_scripted. Publishing uses deploy's own upload slot.",
     name: "generate_upload",
     title: "Upload a game file",
   }),

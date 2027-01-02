@@ -30,6 +30,7 @@ interface StepSummary {
   peak: number;
   frameBefore: number;
   frame: number;
+  pageFrames: number;
   scoreBefore: number;
   score: number;
   x: number;
@@ -348,8 +349,14 @@ const READ_FN = `const __botRead = () => {
 const __botDist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);`;
 
 const TRACK_BEGIN_BODY = `const s = __botRead();
-  const t = { start: s, last: s, path: 0, peak: 0, score: s.score };
+  const t = { start: s, last: s, path: 0, peak: 0, score: s.score, pageFrames: 0 };
   window.__BOT_TRACK__ = t;
+  const onPageFrame = () => {
+    if (window.__BOT_TRACK__ !== t || t.ended) return;
+    t.pageFrames += 1;
+    requestAnimationFrame(onPageFrame);
+  };
+  requestAnimationFrame(onPageFrame);
   clearInterval(window.__BOT_TICK__);
   window.__BOT_TICK__ = setInterval(() => {
     const c = __botRead();
@@ -378,10 +385,11 @@ const TRACK_SUMMARY = `(() => {
   clearInterval(window.__BOT_TICK__);
   const t = window.__BOT_TRACK__;
   if (!t) return null;
+  t.ended = true;
   const c = __botRead();
   const path = t.path + __botDist(c, t.last);
   const peak = Math.max(t.peak, __botDist(c, t.start));
-  return { path: +path.toFixed(3), peak: +peak.toFixed(3), frameBefore: t.start.frame, frame: c.frame, scoreBefore: t.start.score, score: Math.max(t.score, c.score), x: c.x, y: c.y, z: c.z, complete: c.complete };
+  return { path: +path.toFixed(3), peak: +peak.toFixed(3), frameBefore: t.start.frame, frame: c.frame, pageFrames: t.pageFrames, scoreBefore: t.start.score, score: Math.max(t.score, c.score), x: c.x, y: c.y, z: c.z, complete: c.complete };
 })()`;
 
 /**
@@ -389,6 +397,24 @@ const TRACK_SUMMARY = `(() => {
  * tracker was lost (the page navigated).
  */
 export const TRACK_END = `${READ_FN}\nreturn ${TRACK_SUMMARY};`;
+
+const SLOWEST_FPS = 10;
+const LONGEST_HOLD = 4;
+
+/**
+ * In-page source that goes on holding a step until the page has drawn what 10 frames a second would
+ * have given it, for at most four times its length. Many games cap the time one frame may simulate,
+ * so a machine with no GPU moves the player a fraction of the way in the same hold.
+ */
+export const holdForFrames = (ms: number) => `await new Promise((done) => {
+  const t = window.__BOT_TRACK__;
+  const until = performance.now() + ${ms * (LONGEST_HOLD - 1)};
+  const check = () => {
+    if (!t || t.pageFrames >= ${Math.ceil((ms / 1000) * SLOWEST_FPS)} || performance.now() >= until) done();
+    else setTimeout(check, ${SAMPLE_MS});
+  };
+  check();
+});`;
 
 const SAMPLE = `(() => { ${READ_FN} return __botRead(); })()`;
 
@@ -535,6 +561,7 @@ export const readSummary = (value: JsonValue | undefined, what: string) => {
   const summary: StepSummary = {
     ...sample,
     frameBefore: numberIn(fields, "frameBefore", what),
+    pageFrames: numberIn(fields, "pageFrames", what),
     path: numberIn(fields, "path", what),
     peak: numberIn(fields, "peak", what),
     scoreBefore: numberIn(fields, "scoreBefore", what),

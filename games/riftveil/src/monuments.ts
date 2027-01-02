@@ -9,6 +9,68 @@ const light = 0xff_e2_a2;
 const iron = 0x22_21_38;
 const ice = 0x7c_ea_ff;
 
+const finish = (shader: T.WebGLProgramParametersWithUniforms) => {
+  shader.vertexShader = `attribute vec2 finish;varying vec2 trim;
+${shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntrim=finish;")}`;
+  shader.fragmentShader = `varying vec2 trim;
+${shader.fragmentShader}`
+    .replace(
+      "#include <map_fragment>",
+      `
+      vec3 ore = texture2D(map,vMapUv).rgb;
+      float grain = clamp((ore.g-.055)*7.,-.37,.45);
+      float wear = smoothstep(.028,.145,texture2D(map,vMapUv*3.).g);
+      float gem = step(.5,trim.y);
+      float sunstone = step(1.5,trim.y);
+      float gold = trim.x;
+      float etch = smoothstep(.026,.22,ore.r-ore.g);
+      vec3 patina = diffuseColor.rgb * (.91+grain*(.86-.27*gold)+.24*wear);
+      vec3 metal = mix(patina,vec3(.72,.33,.09),etch*.23);
+      diffuseColor.rgb = mix(metal,diffuseColor.rgb*(.48+.32*grain),gem);
+    `,
+    )
+    .replace(
+      "#include <roughnessmap_fragment>",
+      `
+      float roughnessFactor = mix(.49,.31,gold) + .13*grain - .18*gem;
+    `,
+    )
+    .replace(
+      "#include <metalnessmap_fragment>",
+      `
+      float metalnessFactor = .12+.52*gold;
+    `,
+    )
+    .replace(
+      "#include <emissivemap_fragment>",
+      `
+      #include <emissivemap_fragment>
+      float facing = saturate(dot(normal,normalize(vViewPosition)));
+      float fresnel = pow(1.-facing,3.);
+      float up = dot(viewMatrix[1].xyz,normal);
+      float facet = saturate(.38+.41*up+.31*dot(normal,mat3(viewMatrix)*vec3(-.8,.24,.31)));
+      vec3 quartz = mix(vec3(.016,.18,.68), vec3(.70,.083,.004),sunstone);
+      vec3 tip = mix(vec3(.14,.94,1.35),vec3(1.36,.83,.16),sunstone);
+      float fire = smoothstep(.15,.99,facet + .42*fresnel + .25*grain);
+      vec3 shine = mix(quartz,tip,fire) * diffuse;
+      totalEmissiveRadiance += gem*shine*(.47+.57*facet+.62*fresnel);
+      float glint = .5+.5*cos(vMapUv.y*34.+.63);
+      totalEmissiveRadiance += gold*vColor.rgb*patina*(.13+.37*fresnel+.16*glint);
+      totalEmissiveRadiance += vec3(.009,.021,.047)*wear*(1.-gem)*(1.-gold);
+      totalEmissiveRadiance += vec3(.013,.045,.086)*exp(-abs(vMapUv.y-.621)*24.)*(1.-gold);
+      totalEmissiveRadiance += .07*patina*vColor.rgb;
+    `,
+    )
+    .replace(
+      "#include <opaque_fragment>",
+      `
+      vec3 excess = max(outgoingLight-vec3(.72),vec3(0.));
+      outgoingLight -= pow2(excess)/(.38+excess);
+      #include <opaque_fragment>
+    `,
+    );
+};
+
 const monument = (crystal: boolean) => {
   const parts: T.BufferGeometry[] = [];
 
@@ -27,18 +89,22 @@ const monument = (crystal: boolean) => {
     geo.translate(x, y, z);
     const uv = geo.getAttribute("uv");
 
-    for (let i = 0; i < uv.count; i += 1) {
-      const p = geo.getAttribute("position");
-      uv.setXY(i, 0.5 + 0.22 * (p.getX(i) + p.getZ(i)), 0.12 + 0.19 * p.getY(i));
-    }
-
     geo.computeVertexNormals();
     const normal = geo.getAttribute("normal");
     const pos = geo.getAttribute("position");
     const color = new T.Color(c);
     const colors = [];
+    const finishes = [];
+    const brass = c === gold || c === light;
+    const ember = c === 0xfe_7b_28 || c === 0xff_ac_38 || c === 0xff_dc_84;
 
     for (let i = 0; i < pos.count; i += 1) {
+      const cap = Math.abs(normal.getY(i)) > 0.72;
+      const side = !cap && Math.abs(normal.getX(i)) > Math.abs(normal.getZ(i));
+      const u = side ? pos.getZ(i) : pos.getX(i);
+      uv.setXY(i, 0.5 + u * 0.27, cap ? 0.5 + pos.getZ(i) * 0.27 : 0.103 + 0.185 * pos.getY(i));
+      finishes.push(brass ? 1 : 0, ember ? 2 : Number(c === ice));
+
       const shade =
         0.72 +
         0.24 * normal.getY(i) +
@@ -53,6 +119,7 @@ const monument = (crystal: boolean) => {
     }
 
     geo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+    geo.setAttribute("finish", new T.Float32BufferAttribute(finishes, 2));
     parts.push(geo);
   };
 
@@ -147,21 +214,52 @@ const monument = (crystal: boolean) => {
   return mergeGeometries(parts);
 };
 
-export const monuments = (scene: T.Scene, pattern: T.Texture, gradient: T.Texture) => {
-  const map = pattern;
-
-  const shadow = new T.MeshBasicMaterial({
-    color: 0,
+const footing = (arena: { value: number }, crystal: boolean) =>
+  new T.ShaderMaterial({
     transparent: true,
-    opacity: 0.95,
-    map: gradient,
     depthWrite: false,
+    uniforms: { arena, ember: { value: Number(crystal) } },
+    vertexShader: `
+    varying vec2 p,offset;
+    void main(){
+      vec4 world=modelMatrix*vec4(position,1.);
+      p=world.xz;
+      offset=position.xy;
+      gl_Position=projectionMatrix*viewMatrix*world;
+    }`,
+    fragmentShader: `
+    uniform float arena, ember;
+    varying vec2 p,offset;
+    void main(){
+      float r=length(offset);
+      float ao=exp(-max(0.,r-1.12)*3.8);
+      vec2 trail=offset+vec2(.72,.86);
+      float penumbra=exp(-dot(trail,trail)*.64);
+      float occlusion=1.-(1.-.96*ao)*(1.-.51*penumbra);
+      float glow=exp(-max(0.,r-1.12)*1.92)*ember;
+      float mask=1.-smoothstep(arena-.05,arena,length(p));
+      gl_FragColor=vec4(vec3(.002,.002,.011)+glow*vec3(.43,.077,.002),
+        min(1.,occlusion+.37*glow)*mask);
+      #include <colorspace_fragment>
+    }`,
   });
+
+export const monuments = (
+  scene: T.Scene,
+  map: T.Texture,
+  gradient: T.Texture,
+  arena: { value: number },
+) => {
+  const shadow = footing(arena, false);
+  const warm = footing(arena, true);
 
   const plane = new T.PlaneGeometry(7.5, 7.5);
 
   const stone = monument(false);
   const amber = monument(true);
+  const damageColors = [0, 0xff_57_37, 0xff_a3_64, 0xff_ff_ff];
+  const strip = new T.TorusGeometry(0.96, 0.018, 5, 8).rotateX(PI / 2);
+  const brass = new T.MeshBasicMaterial({ color: 0xff_b9_56 });
 
   const groups = cover.map((c) => {
     const group = new T.Group();
@@ -171,31 +269,12 @@ export const monuments = (scene: T.Scene, pattern: T.Texture, gradient: T.Textur
     const mat = new T.MeshStandardMaterial({
       vertexColors: true,
       map,
-      bumpMap: pattern,
-      bumpScale: 0.052,
-      metalness: c.crystal ? 0.08 : 0.3,
-      roughness: c.crystal ? 0.19 : 0.42,
-      emissive: c.crystal ? 0x41_12_04 : 0x05_09_1b,
+      bumpMap: map,
+      bumpScale: c.crystal ? 0.003 : 0.017,
+      emissive: c.crystal ? 0x2a_0a_04 : 0x04_07_12,
     });
 
-    mat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <emissivemap_fragment>",
-        `
-        #include <emissivemap_fragment>
-        vec3 ore = texture2D(map,vMapUv).rgb;
-        float grain = clamp(pow(max(0.001,ore.g)*18.0,0.76),0.28,2.15);
-        vec3 inlay = vColor.rgb * diffuse;
-        float etch = smoothstep(0.015,0.14,ore.r-ore.g);
-        vec3 patina = mix(inlay * grain,vec3(0.94,0.55,0.18),etch*0.52);
-        diffuseColor.rgb=patina;
-        inlay=mix(patina,inlay,0.2);
-        float crystal = smoothstep(0.35,0.9,inlay.b);
-        float bevel = pow(1.0-max(0.0,dot(normal,normalize(vViewPosition))),3.0);
-        totalEmissiveRadiance += inlay * (0.23 + 0.38 * crystal + 0.3 * bevel);
-      `,
-      );
-    };
+    mat.onBeforeCompile = finish;
 
     const ghost = new T.MeshBasicMaterial({
       vertexColors: true,
@@ -204,52 +283,69 @@ export const monuments = (scene: T.Scene, pattern: T.Texture, gradient: T.Textur
       depthWrite: false,
     });
 
-    const contact = new T.Mesh(plane, shadow);
+    const contact = new T.Mesh(plane, c.crystal ? warm : shadow);
     contact.position.y = 0.014;
     contact.rotation.x = -PI / 2;
+    contact.renderOrder = -1;
     group.add(contact);
-    const cast = contact.clone();
-    cast.position.set(-0.58, 0.012, 0.68);
-    cast.scale.set(0.7, 1.38, 1);
-    cast.rotation.z = -0.7;
-    group.add(cast);
     const body = new T.Mesh<T.BufferGeometry, T.Material>(c.crystal ? amber : stone, mat);
     body.castShadow = true;
     body.receiveShadow = true;
     group.add(body);
 
-    const bands = Array.from({ length: c.crystal ? 3 : 0 }, (_, i) => {
-      const strip = new T.Mesh(
-        new T.TorusGeometry(0.96, 0.018, 5, 8),
-        new T.MeshBasicMaterial({ color: 0xff_b9_56 }),
-      );
+    const halo = new T.Sprite(
+      new T.SpriteMaterial({
+        map: gradient,
+        color: c.crystal ? 0xff_77_21 : ice,
+        blending: T.AdditiveBlending,
+        transparent: true,
+        depthWrite: false,
+        opacity: c.crystal ? 0.39 : 0.54,
+      }),
+    );
 
-      strip.rotation.x = PI / 2;
-      strip.position.y = 0.6 + i * 0.14;
-      group.add(strip);
+    halo.position.y = c.crystal ? 2.06 : 3.78;
+    halo.scale.setScalar(c.crystal ? 3.8 : 2.26);
+    group.add(halo);
 
-      return strip;
-    });
+    const bands = c.crystal ? new T.InstancedMesh(strip, brass, 3) : null;
+
+    if (bands) {
+      for (let i = 0; i < bands.count; i += 1) {
+        bands.setMatrixAt(i, new T.Matrix4().makeTranslation(0, 0.6 + i * 0.14, 0));
+      }
+
+      bands.computeBoundingSphere();
+      group.add(bands);
+    }
 
     scene.add(group);
 
-    return { group, mat, bands, c, body, ghost };
+    return { group, mat, bands, c, body, ghost, halo };
   });
 
   return (health: readonly number[], cam: T.Camera, a: Fighter) => {
     const dx = cam.position.x - a.x;
     const dz = cam.position.z - a.z;
 
-    for (const [i, { group, mat, bands, c, body, ghost }] of groups.entries()) {
+    for (const [i, { group, mat, bands, c, body, ghost, halo }] of groups.entries()) {
       const hp = health[i] ?? 0;
       group.visible = hp > 0;
-      const t = Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / (dx * dx + dz * dz));
-      const behind = t > 0 && Math.hypot(a.x + t * dx - c.x, a.z + t * dz - c.z) < c.radius + 0.56;
-      body.material = behind ? ghost : mat;
-      mat.color.setHex([0, 0xff_57_37, 0xff_a3_64, 0xff_ff_ff][c.crystal ? hp : 3] ?? 0xff_ff_ff);
 
-      for (const [j, b] of bands.entries()) {
-        b.visible = j < hp && !behind;
+      if (!group.visible) {
+        continue;
+      }
+
+      const t = Math.min(1, ((c.x - a.x) * dx + (c.z - a.z) * dz) / (dx * dx + dz * dz));
+      const gap = Math.hypot(a.x + t * dx - c.x, a.z + t * dz - c.z) - c.radius;
+      const behind = t > 0 && gap < 0.56 + 0.84 * t;
+      ghost.opacity = T.MathUtils.lerp(0.014, 0.22, T.MathUtils.smoothstep(gap, 0.56, 1.4));
+      body.material = behind ? ghost : mat;
+      halo.visible = !behind;
+
+      if (bands) {
+        mat.color.setHex(damageColors[hp] ?? 0xff_ff_ff);
+        bands.count = behind ? 0 : hp;
       }
     }
   };

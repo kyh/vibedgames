@@ -1,21 +1,42 @@
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
-import { jumpHeight, jumpTime } from "./arena.ts";
+import { jumpHeight } from "./arena.ts";
+import { refineShoulders } from "./shoulders.ts";
+import { readTakes, retarget } from "./retarget.ts";
+import { scarf } from "./scarf.ts";
+import { smoothLoop } from "./interpolation.ts";
+import { footwork, soles } from "./footwork.ts";
+import { posture } from "./posture.ts";
+import { locomotion } from "./locomotion.ts";
 import type { Fighter } from "./sim.ts";
 
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { heroes } from "./heroes.ts";
+import { fighterPaint } from "./fighter-paint.ts";
 import { brushStrokes } from "./brush.ts";
-import { castLayer, castMotion } from "./casting.ts";
+import { castLayer, castMotion, releaseTime } from "./casting.ts";
 import { createHandPose } from "./hands.ts";
-import { hitReaction } from "./reaction.ts";
+import { bodyReaction } from "./reaction.ts";
+import type { HandCast } from "./launch.ts";
 import type { Impulse } from "./reaction.ts";
 
-const paceOf = (speed: number) => Math.min(1, speed / 5.6);
+const isSkin: (node: T.Object3D) => node is T.SkinnedMesh = (node) => node instanceof T.SkinnedMesh;
+
+const palms = {
+  Cael: [12, 87, -11],
+  Varr: [23, 84, -16],
+  Iria: [-3, 85, -1],
+  Sola: [-4, 102, -8],
+  Ren: [1, 92, -2],
+  Nyx: [3, 90, 0],
+} satisfies Record<(typeof heroes)[number]["name"], [number, number, number]>;
+
+const lowerBody = /Hips|Leg|Foot|ToeBase/u;
 
 /** Decode six length-prefixed Meshy rigs and one shared animation library. */
-export const loadRoster = async (bytes: ArrayBuffer) => {
+export const loadRoster = async (bytes: ArrayBuffer, magic: ArrayBuffer) => {
+  const captures = readTakes(magic);
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const data = new DataView(bytes);
   let offset = 0;
@@ -49,9 +70,7 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
           name,
           duration,
           tracks.filter(
-            (track) =>
-              /Hips|Leg|Foot|ToeBase/u.test(track.name) !== torso &&
-              !/Hand\w+\d\./u.test(track.name),
+            (track) => lowerBody.test(track.name) !== torso && !/Hand\w+\d\./u.test(track.name),
           ),
         );
 
@@ -69,6 +88,14 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
     return pair;
   };
 
+  for (const key of ["magic_idle", "fight_idle", "standard_run", "standard_walk", "run_backward"]) {
+    for (const animation of clip(key)) {
+      for (const track of animation.tracks) {
+        smoothLoop(track, animation.duration);
+      }
+    }
+  }
+
   const upper = (name: string) => clip(name)[1];
   const jump = clip("jump");
   const impact = upper("hit_reaction");
@@ -80,63 +107,45 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
     const rest = lift.values[2] ?? 0;
 
     for (let i = 2; i < lift.values.length; i += 3) {
+      if ((lift.times[(i - 2) / 3] ?? 0) >= jump[0].duration * 0.6) {
+        break;
+      }
+
       lift.values[i] = T.MathUtils.lerp(rest, lift.values[i] ?? rest, 0.18);
     }
   }
 
   return roster.map((source, hero) => {
     source.scene.traverse((node) => {
-      if (!(node instanceof T.SkinnedMesh) || !(node.material instanceof T.MeshStandardMaterial)) {
+      if (!isSkin(node) || !(node.material instanceof T.MeshStandardMaterial)) {
         return;
       }
 
       node.frustumCulled = false;
-      node.material.onBeforeCompile = (shader) => {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <opaque_fragment>",
-          `float edge = clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0);
-           float key = dot(normal, vec3(-0.4, 0.7, 0.58));
-           float lit = smoothstep(0.07, 0.16, key);
-           vec3 shade = mix(vec3(.64, .68, .83), vec3(1.1, 1.04, .95), lit);
-           vec3 paint = mix(outgoingLight, diffuseColor.rgb * shade, .46);
-           paint += vec3(.31, .28, .24) * lit * (1.0 - smoothstep(.22, .37, edge));
-           outgoingLight = mix(vec3(.005, .005, .012), paint, smoothstep(.15, .28, edge));
-           #include <opaque_fragment>`,
-        );
-      };
+      refineShoulders(node);
     });
     const melee = hero === 1 || hero === 4;
     const idle = clip(melee ? "fight_idle" : "magic_idle");
     const run = clip("standard_run");
     const retreat = clip("run_backward");
     const walk = clip("standard_walk");
-    const locomotion = [idle, run, retreat, jump, walk];
-
-    const forwardRate = heroes[hero]?.name === "Sola" ? 1.36 : 1.24;
-
-    const strideRate = (pace: number, backward: boolean) =>
-      T.MathUtils.lerp(0.81, backward ? 1.64 : forwardRate, pace);
-
-    const cycle = (velocity: number, backward = false) => {
-      const pace = paceOf(velocity);
-
-      if (!pace) {
-        return idle[0].duration;
-      }
-
-      const forward = T.MathUtils.smoothstep(pace, 0.28, 0.65) < 0.5 ? walk : run;
-
-      return (backward ? retreat : forward)[0].duration / strideRate(pace, backward);
-    };
-
+    const clips = [idle, run, retreat, jump, walk];
     const nova = hero === 2 || hero === 5 ? "magic_2h_beam" : "magic_2h_blast";
 
     const gesture = (name: Parameters<typeof castMotion>[0]) => castMotion(name, clip(name));
 
+    const burst = gesture(melee ? "magic_2h_slam" : nova);
+    const sweeping = hero === 1 || hero === 5;
+    const straight = gesture("magic_1h_forward");
+    const sweep = gesture("magic_1h_sweep");
+    const followUp = sweeping ? straight : sweep;
+    const guardSide = sweeping ? 1 : -1;
+
     const casts = new Map([
-      ["flare", gesture(hero === 1 || hero === 5 ? "magic_1h_sweep" : "magic_1h_forward")],
+      ["flare", sweeping ? sweep : straight],
       ["storm", gesture("magic_1h_upward")],
-      ["nova", gesture(melee ? "magic_2h_slam" : nova)],
+      ["nova", burst],
+      ["mend", burst],
       ["ward", gesture("magic_2h_beam")],
       ["blink", gesture("magic_2h_blast")],
     ]);
@@ -151,6 +160,9 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
       root.add(model);
       scene.add(root);
 
+      const name = heroes[hero]?.name ?? "Cael";
+      const [across, reach, depth] = palms[name];
+
       const hands = ["Left", "Right"].map((side) => {
         const hand = model.getObjectByName(`mixamorig${side}Hand`);
 
@@ -160,12 +172,31 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
 
         const scale = 1 / hand.getWorldScale(new T.Vector3()).y;
         const aura = glow(color, 0.22 * scale, hand);
-        aura.position.y = 0.08 * scale;
+        aura.position
+          .set(side === "Left" ? across : -across, reach, depth)
+          .multiplyScalar(scale / 1000);
 
         return { aura, hand, scale };
       });
 
-      const strokes = brushStrokes(root, hands, color);
+      const strokes = brushStrokes(root, hands, color, hero);
+
+      const reduced = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)") ?? {
+        matches: false,
+      };
+
+      model.traverse((node) => {
+        if (node instanceof T.SkinnedMesh && node.material instanceof T.MeshStandardMaterial) {
+          const skin = node.material.clone();
+          skin.onBeforeCompile = (shader, context) => {
+            fighterPaint(shader, context);
+            shader.uniforms.palmLight = { value: strokes.light };
+            shader.uniforms.castLight = { value: strokes.radiance };
+          };
+
+          node.material = skin;
+        }
+      });
       const head = model.getObjectByName("mixamorigHead");
       const spine = model.getObjectByName("mixamorigSpine");
 
@@ -179,6 +210,8 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
 
       const joints: {
         speedLimit: number;
+        lower: boolean;
+        previous: T.Quaternion;
         rotation: T.Quaternion;
         sampled: T.Quaternion;
         shown: T.Quaternion;
@@ -188,68 +221,92 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
         if (node instanceof T.Bone && !/Hand\w+\d$/u.test(node.name)) {
           const rotation = node.quaternion;
           const speedLimit = T.MathUtils.degToRad(node.name.endsWith("Hand") ? 1080 : 1380);
-          joints.push({ rotation, sampled: rotation.clone(), shown: rotation.clone(), speedLimit });
+          joints.push({
+            rotation,
+            sampled: rotation.clone(),
+            shown: rotation.clone(),
+            previous: rotation.clone(),
+            lower: lowerBody.test(node.name),
+            speedLimit,
+          });
         }
       });
 
+      const sampledHips = hips.position.clone();
+      const previousHips = hips.position.clone();
       let started = false;
-      let turn = 0;
+      const gait = locomotion(name, idle[0].duration);
+      const plantFeet = footwork(root, name);
+      const balance = posture(root, name, idle[0].duration);
+      const cloth = name === "Cael" || name === "Varr" ? scarf(root, name) : undefined;
       const poseHands = createHandPose(model);
       const mixer = new T.AnimationMixer(model);
 
-      const base = locomotion.map((pair) =>
+      const base = clips.map((pair) =>
         pair.map((animation) => mixer.clipAction(animation).setEffectiveWeight(0).play()),
       );
 
-      const spell = castLayer(mixer, spine, hips, rightArm);
-      const hit = hitReaction(model, impact);
-      let speed = 0;
-      let back = 0;
+      const spell = castLayer(mixer, root, spine, hips, rightArm);
+      const motion = retarget(root, hips, captures, soles[name]);
+      const reaction = bodyReaction(model, impact);
+      let guard = 0;
+      let link = 0;
+      let transition = 0;
+
+      const remember = () => {
+        previousHips.copy(hips.position);
+
+        for (const { previous, shown } of joints) {
+          previous.copy(shown);
+        }
+      };
 
       return {
-        cycle,
-        draw(a: Fighter, dt: number, time: number) {
-          root.position.set(a.x, jumpHeight(a.air, a.airStart), a.z);
-          root.rotation.y = Math.atan2(a.fx, a.fz);
-          const pace = a.dash > 0 ? 1 : paceOf(Math.hypot(a.dx, a.dz));
-          speed = T.MathUtils.damp(speed, pace, 16, dt);
-          back = T.MathUtils.damp(back, Number(a.dx * a.fx + a.dz * a.fz < -0.1), 15, dt);
-          const air = T.MathUtils.smoothstep(root.position.y, 0, 0.8);
-          const moving = T.MathUtils.smoothstep(speed, 0, 0.26);
-          const walking = moving * (1 - back) * (1 - T.MathUtils.smoothstep(speed, 0.28, 0.65));
+        cycle: gait.cycle,
+        release: (kind: string, duration: number) =>
+          releaseTime(casts.get(kind)?.name ?? "", duration),
+        study(take: string) {
+          if (take || motion.grip.weight > 0) {
+            remember();
+            transition = 0.18;
+            link = 0;
+            spell.cancel();
+            motion.study(take);
+          }
+        },
+        connect: strokes.connect,
+        palm: strokes.light,
+        get elapsed() {
+          return spell.elapsed;
+        },
+        draw(a: Fighter, dt: number, time: number, inPlace = false) {
+          const travel =
+            started && !inPlace
+              ? Math.hypot(a.x - root.position.x, a.z - root.position.z)
+              : undefined;
 
-          const planted = (1 - Math.max(moving, T.MathUtils.smoothstep(pace, 0, 0.22))) * (1 - air);
-          const cast = spell.update(dt, 1, planted);
+          const height = jumpHeight(a.air, a.airStart);
+          root.position.set(a.x, height, a.z);
+          const stride = gait.sample(a, dt, travel);
+          root.rotation.y = stride.facing;
 
-          const weights = [
-            (1 - moving) * (1 - air),
-            (moving * (1 - back) - walking) * (1 - air),
-            moving * back * (1 - air),
-            air,
-            walking * (1 - air),
-          ];
+          const { air, moving, speed, turn, planted, weights, phases } = stride;
+          link = Math.max(0, link - dt);
+          const cast = spell.update(dt, planted);
 
           for (const [i, pair] of base.entries()) {
             for (const [part, action] of pair.entries()) {
               action.setEffectiveWeight(
-                (weights[i] ?? 0) * (part === 0 ? 1 - cast * planted : 1 - cast),
+                (weights[i] ?? 0) * (part === 0 ? 1 - spell.lowerWeight : 1 - cast),
               );
 
-              if (i === 3) {
+              if (i !== 0) {
                 action.paused = true;
-                // WARNING: The 0.64 s physics jump fits the airborne portion of the 2.17 s clip.
-                const span = a.doubleJumped ? 0.43 : 0.6;
-                action.time = (0.8 - (span * a.air) / jumpTime) * jump[0].duration;
-              } else if (i !== 0) {
-                action.timeScale = a.dash > 0 ? 1.75 : strideRate(speed, i === 2);
+                action.time = (phases[i] ?? 0) * action.getClip().duration;
               }
             }
           }
 
-          const side = a.dx * a.fz - a.dz * a.fx;
-          const forward = a.dx * a.fx + a.dz * a.fz;
-          const yaw = Math.atan2(side, Math.abs(forward)) * (1 - 2 * back);
-          turn = T.MathUtils.damp(turn, yaw * pace, 18, dt);
           model.rotation.y = turn;
 
           // WARNING: Three skips writing unchanged tracks. Restore the last raw pose before mixing.
@@ -257,21 +314,45 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
             rotation.copy(sampled);
           }
 
+          hips.position.copy(sampledHips);
           mixer.update(dt);
+          sampledHips.copy(hips.position);
 
           for (const { rotation, sampled } of joints) {
             sampled.copy(rotation);
           }
 
           spell.align(cast, turn, moving);
+          const study = motion.pose(dt, spell.phase, cast, planted);
+          const active = Math.max(cast, study);
+          spell.recoil();
+          guard = T.MathUtils.damp(guard, T.MathUtils.smoothstep(link, 0, 0.33), 13, dt);
+          balance(dt, stride, active, guardSide * guard, study);
 
-          const recoil = hit.pose(dt, a.fx, a.fz, cast);
-          poseHands({ air, cast, recoil, speed, phase: spell.phase, dt });
-          const blend = 1 - (1 - moving) * (1 - air) * Math.exp(-55 * dt);
+          const recoil = reaction.pose(dt, a, cast, stride.dodge);
+          poseHands({ air, cast: active, recoil, speed, phase: spell.phase, dt }, motion.grip);
+          hips.position.z += 0.115 * stride.compress + 0.08 * Math.sin(Math.PI * stride.brake);
+          spine.rotateX(0.215 * stride.compress * (1 - cast));
 
-          for (const { rotation, shown, speedLimit } of joints) {
+          plantFeet.ground(hips, study * planted);
+
+          plantFeet.solve(stride, spell);
+          transition = Math.max(0, transition - dt);
+          const carry = Math.max(spell.carry, T.MathUtils.smoothstep(transition, 0, 0.18));
+
+          if (carry > 0) {
+            hips.position.lerp(previousHips, carry * planted);
+
+            for (const { rotation, previous, lower } of joints) {
+              rotation.slerp(previous, lower ? carry * planted : carry);
+            }
+          }
+
+          const blend = Math.exp(-55 * dt) * (1 - study);
+
+          for (const { rotation, shown, speedLimit, lower } of joints) {
             if (started && dt > 0) {
-              rotation.slerp(shown, 1 - blend);
+              rotation.slerp(shown, lower ? 0 : blend);
               shown.rotateTowards(rotation, speedLimit * dt);
               rotation.copy(shown);
             } else {
@@ -279,20 +360,30 @@ export const loadRoster = async (bytes: ArrayBuffer) => {
             }
           }
 
-          strokes.draw(a, time, spell.phase, cast);
+          cloth?.(a, dt, speed, cast);
+          strokes.draw(a, time, spell.phase, cast, spell.elapsed, reduced.matches, motion.trace);
           started = true;
         },
         head,
-        play(k: string, seconds: number, tint = color, impulse?: Impulse) {
-          const animation = casts.get(k);
+        play(k: string, seconds: number, tint = color, impulse?: Impulse, launch?: HandCast) {
+          const chained = k === "flare" && link > 0;
+          const animation = chained ? followUp : casts.get(k);
 
           if (animation) {
-            strokes.cue(animation.name, tint, seconds);
-            spell.start(animation, seconds);
+            const lead = k === "flare" && !chained;
+            link = lead ? (heroes[hero]?.spells[0].cooldown ?? 1) + 0.41 : 0;
+            plantFeet.capture();
+
+            if (spell.start(animation, seconds, k)) {
+              remember();
+            }
+
+            motion.cue(k, animation.name);
+            strokes.cue(animation.name, tint, k, seconds, launch);
           }
 
           if (k === "hit") {
-            hit.start(seconds, impulse);
+            reaction.start(seconds, impulse);
           }
         },
         root,

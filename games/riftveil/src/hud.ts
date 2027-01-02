@@ -1,6 +1,7 @@
-import { at } from "./sim.ts";
+import { at, upgradeSlots } from "./sim.ts";
 import type { Game, Fighter } from "./sim.ts";
-import { spellsFor } from "./heroes.ts";
+import { groundThreat } from "./threat.ts";
+import { markedSpell, spellsFor } from "./heroes.ts";
 
 const element = (selector: string) => {
   const node = document.querySelector<HTMLElement>(selector);
@@ -12,9 +13,17 @@ const element = (selector: string) => {
   return node;
 };
 
+export const setText = (node: HTMLElement, value: string) => {
+  if (node.textContent !== value) {
+    node.textContent = value;
+  }
+};
+
 const timer = element("#timer");
 const compass = element("#compass");
 const sun = element("#sun");
+let clockTick = -1;
+let heading: number | undefined;
 
 const marks = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].map((label) => {
   const mark = document.createElement("span");
@@ -25,18 +34,27 @@ const marks = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].map((label) => {
 });
 
 export const drawClock = (game: Game, yaw: number) => {
-  const seconds = game.phase === "ready" ? 60 : Math.max(0, game.time);
-  const left = Math.ceil(seconds);
-  timer.textContent = left === 60 ? "1:00" : `0:${String(left).padStart(2, "0")}`;
-  const fraction = 1 - seconds / 60;
-  sun.setAttribute("transform", `translate(${fraction * 260} ${28 * (1 - 2 * fraction) ** 2})`);
+  const tick = game.phase === "ready" ? 600 : Math.max(0, Math.ceil(game.time * 10));
+
+  if (tick !== clockTick) {
+    clockTick = tick;
+    const left = Math.ceil(tick / 10);
+    setText(timer, left === 60 ? "1:00" : `0:${String(left).padStart(2, "0")}`);
+    const fraction = 1 - tick / 600;
+    sun.setAttribute("transform", `translate(${fraction * 260} ${28 * (1 - 2 * fraction) ** 2})`);
+  }
+
+  if (heading === yaw) {
+    return;
+  }
+
+  heading = yaw;
 
   for (const [i, mark] of marks.entries()) {
     const angle = (i * Math.PI) / 4 - yaw;
     const offset = Math.atan2(Math.sin(angle), Math.cos(angle)) * 44;
-    mark.hidden = Math.abs(offset) > 49;
 
-    if (!mark.hidden) {
+    if (!mark.toggleAttribute("hidden", Math.abs(offset) > 49)) {
       mark.style.left = `${50 + offset}%`;
     }
   }
@@ -56,13 +74,42 @@ export const toggleStandings = () => {
   showStandings(roster.hidden === true);
 };
 
+const conditions = element("#conditions");
+
+const timers = (["burn", "chill", "shock"] as const).map((name) => ({
+  name,
+  tag: element(`#${name}`),
+  remaining: element(`#${name} b`),
+}));
+
+const showEffects = (fighter: Fighter) => {
+  let active = false;
+
+  for (const { name, tag, remaining } of timers) {
+    const duration = fighter[name];
+    tag.toggleAttribute("hidden", duration <= 0);
+
+    if (duration > 0) {
+      setText(remaining, (Math.ceil(duration * 10) / 10).toFixed(1));
+      active = true;
+    }
+  }
+
+  conditions.toggleAttribute("hidden", !active);
+};
+
 const wound = element("#wound");
 const incoming = element("#incoming");
 const lost = element("#lost");
+const healthBar = element("#bar i");
+const healthLabel = element("#mine");
 let impact: Game["events"][number] | undefined;
 let trailHealth = 100;
 
 const damageFeedback = (s: Game, health: number, yaw: number) => {
+  setText(healthLabel, String(Math.ceil(health)));
+  healthBar.style.width = `${health}%`;
+
   const event = impact;
   const age = event && s.phase === "fight" ? Math.max(0, s.t - event.t) : 1;
 
@@ -96,6 +143,9 @@ const hits = element("#style small");
 let chain = 0;
 let last = -4;
 let seen = 0;
+let remainingPercent = -1;
+let acted = false;
+let lastVolley = -1;
 
 export const resetCombat = () => {
   impact = undefined;
@@ -103,18 +153,18 @@ export const resetCombat = () => {
   chain = 0;
   last = -4;
   seen = 0;
+  acted = false;
+  lastVolley = -1;
 };
 
-const grades = ["D", "C", "B", "A", "S"];
-const titles = ["", "Sharp", "On fire", "Brilliant", "Unstoppable"];
+const grades = [
+  { minHits: 10, letter: "S", title: "Unstoppable" },
+  { minHits: 6, letter: "A", title: "Brilliant" },
+  { minHits: 3, letter: "B", title: "On fire" },
+  { minHits: 1, letter: "C", title: "Sharp" },
+];
 
-export const drawCombat = (s: Game, seat: number, yaw: number) => {
-  badge.hidden = at(s.p, seat).h <= 0;
-
-  if (s.phase !== "fight") {
-    seen = s.id;
-  }
-
+const trackHits = (s: Game, seat: number) => {
   for (const event of s.events) {
     if (event.id <= seen || event.k !== "hit") {
       continue;
@@ -127,6 +177,44 @@ export const drawCombat = (s: Game, seat: number, yaw: number) => {
       last = event.t;
     }
   }
+};
+
+const threat = element("#threat");
+const threatName = element("#threat b");
+const threatTime = element("#threat span");
+const response = element("#threat strong");
+const fuse = element("#threat i");
+
+const warn = (s: Game, me: number, player: Fighter) => {
+  const mark = groundThreat(s, me);
+  threat.toggleAttribute("hidden", !mark);
+
+  if (!mark) {
+    return;
+  }
+
+  setText(threatName, markedSpell(mark).name);
+  setText(threatTime, `${(Math.ceil(mark.life * 10) / 10).toFixed(1)}s`);
+  fuse.style.transform = `scaleX(${mark.life / mark.duration})`;
+
+  const dodge =
+    player.dash === 0 && (player.cd[1] === 0 || (player.recovery > 0 && player.escapeCd === 0));
+
+  threat.toggleAttribute("data-dodge", dodge);
+
+  if (dodge) {
+    setText(response, spellsFor(player.kit)[1].name);
+  }
+};
+
+export const drawCombat = (s: Game, seat: number, yaw: number) => {
+  const player = at(s.p, seat);
+  showEffects(player);
+  warn(s, seat, player);
+
+  if (s.phase === "fight" && s.id !== seen) {
+    trackHits(s, seat);
+  }
 
   seen = s.id;
 
@@ -134,18 +222,27 @@ export const drawCombat = (s: Game, seat: number, yaw: number) => {
     chain = 0;
   }
 
-  damageFeedback(s, at(s.p, seat).h, yaw);
-  const tier = [0, 1, 3, 6, 10].findLastIndex((threshold) => chain >= threshold);
-  const letter = at(grades, tier);
+  damageFeedback(s, player.h, yaw);
+  const tier = grades.find(({ minHits }) => chain >= minHits);
+  badge.toggleAttribute("hidden", !tier || player.h <= 0);
 
-  if (grade.textContent !== letter) {
-    grade.textContent = letter;
-    label.textContent = at(titles, tier);
-    badge.dataset.tier = letter;
+  if (!tier || player.h <= 0) {
+    return;
   }
 
-  hits.textContent = chain > 0 ? `${chain} ${chain === 1 ? "hit" : "hits"}` : "";
-  grade.style.setProperty("--remaining", `${Math.max(0, 100 - (s.t - last) * 25)}%`);
+  if (grade.textContent !== tier.letter) {
+    grade.textContent = tier.letter;
+    label.textContent = tier.title;
+    badge.dataset.tier = tier.letter;
+  }
+
+  setText(hits, `${chain} ${chain === 1 ? "hit" : "hits"}`);
+  const percent = Math.ceil(100 - (s.t - last) * 25);
+
+  if (percent !== remainingPercent) {
+    remainingPercent = percent;
+    grade.style.setProperty("--remaining", `${percent}%`);
+  }
 };
 
 const title = element("#location");
@@ -153,7 +250,7 @@ const subtitle = element("#location span");
 const notice = element("#notice");
 export const touch = matchMedia("(pointer: coarse), (max-width: 680px)");
 
-const prompt = (s: Game, a: Fighter) => {
+const prompt = (s: Game, a: Fighter, warning: boolean) => {
   if (s.phase === "draw") {
     return "Draw · Replaying round";
   }
@@ -162,39 +259,67 @@ const prompt = (s: Game, a: Fighter) => {
     const upgrade = a.up.at(-1);
 
     if (upgrade !== undefined) {
-      const spell = at(spellsFor(a.kit), at([0, 2, 3], upgrade));
+      const spell = at(spellsFor(a.kit), at(upgradeSlots, upgrade));
 
       return `${spell.name} · Rank ${a.up.filter((n) => n === upgrade).length + 1}`;
     }
 
-    return touch.matches ? "Drag left to move, right to aim" : "WASD to move · Mouse to aim";
+    return touch.matches
+      ? "Drag left to move, right to aim"
+      : "WASD to move · Mouse to aim · F to fire";
   }
 
   if (s.phase !== "fight" || a.h <= 0) {
     return "";
   }
 
-  if (s.time > 59) {
-    return "Fight!";
-  }
-
   if (s.time < 45 && s.time > 43) {
     return "The ring is closing";
   }
 
-  if (s.round === 1 && s.time > 55) {
+  return openingHint(s, a, warning);
+};
+
+const openingHint = (s: Game, a: Fighter, warning: boolean) => {
+  if (s.time <= 51) {
+    return "";
+  }
+
+  acted ||=
+    a.jumpCd > 0 ||
+    a.escapeCd > 0 ||
+    Math.abs(a.dx) + Math.abs(a.dz) > 0.1 ||
+    a.cd.some((cd) => cd > 0);
+
+  if (s.shots.length > 0 || s.marks.length > 0 || a.recovery > 0) {
+    lastVolley = s.t;
+  }
+
+  if (warning || a.recovery > 0) {
+    return "";
+  }
+
+  if (s.time > 59.4) {
+    return "Fight!";
+  }
+
+  if (acted || s.round !== 1 || s.t - lastVolley < 0.75 || roster.hidden === false) {
+    return "";
+  }
+
+  if (s.time > 55) {
     return touch.matches ? "Tap a spell to cast" : "Hold click or F to fire";
   }
 
-  if (s.round === 1 && s.time > 51) {
-    return touch.matches ? "Tap Jump twice to dodge" : "Tap Space twice to dodge";
-  }
-
-  return "";
+  return touch.matches ? "Tap Jump again in midair" : "Tap Space again in midair";
 };
 
-export const refreshTips = (s: Game, a: Fighter) => {
-  title.hidden = s.phase !== "ready" || roster.hidden === false;
-  subtitle.textContent = `First to three wins · ${Math.ceil(s.time)}`;
-  notice.textContent = prompt(s, a);
+export const refreshTips = (s: Game, a: Fighter, warning: boolean) => {
+  title.toggleAttribute("hidden", s.phase !== "ready" || roster.hidden === false);
+
+  if (title.hidden === false) {
+    setText(subtitle, `First to three wins · ${Math.ceil(s.time)}`);
+  }
+
+  setText(notice, prompt(s, a, warning));
 };

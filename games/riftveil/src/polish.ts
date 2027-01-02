@@ -1,23 +1,44 @@
 import * as T from "three";
+import { silhouetteLayer } from "./silhouette.ts";
+
+const surface = `
+vec3 ore = texture2D(map,vMapUv).rgb;
+float brass = smoothstep(.016,.16,ore.r-ore.b);
+float gem = smoothstep(.08,.42,ore.g-ore.r);
+float variation = texture2D(map,vMapUv*4.).r;
+float grain = texture2D(map,vMapUv*12.).r;
+float luster = smoothstep(.025,.24,ore.b+variation*.42);
+float occlusion = smoothstep(.002,.048,ore.g+.012*grain);
+vec3 slate = ore*diffuse*mix(vec3(.54,.63,.86),vec3(1.03,1.12,1.23),luster);
+vec3 alloy = mix(ore*vec3(.94,.77,.56),vec3(.81,.47,.154),.28);
+diffuseColor.rgb = mix(slate,alloy*diffuse.r*2.2,brass) * (.7+.3*occlusion);
+`;
 
 const gloss = `
 vec2 uvFloor=gl_FragCoord.xy/surfacePixels;
 uvFloor.y=1.-uvFloor.y;
-vec3 rock=texture2D(map,vMapUv).rgb;
-float variation=texture2D(map,vMapUv*4.).r;
-float grain=texture2D(map,vMapUv*12.).r;
-float sheen=smoothstep(.005,.21,rock.b+variation*.45);
-float grazing=1.-abs(dot(normal,normalize(vViewPosition)));
-vec2 ripple=vec2((grain-.09)*.008,(variation-.09)*.033+(rock.b-rock.r)*.025);
+float grazing=1.-abs(dot(normal,geometryViewDir));
+vec2 ripple=vec2((grain-.09)*.009,(variation-.09)*.038+(ore.b-ore.r)*.014);
 vec2 sampleAt=uvFloor+ripple;
-vec2 blur=vec2(.0025,.009)*(1.22-.71*sheen);
-vec3 reflection=texture2D(arenaLight,sampleAt).rgb*.32;
+vec2 blur=vec2(.003,.012)*(1.23-.64*luster);
+vec3 skyTint=mix(vec3(.072,.066,.125),vec3(.16,.17,.35),grazing);
+vec3 reflection=skyTint;
+if(mirrorWeight>0.){
+reflection=texture2D(arenaLight,sampleAt).rgb*.32;
 reflection+=.20*(texture2D(arenaLight,sampleAt+blur).rgb+texture2D(arenaLight,sampleAt-blur).rgb);
 blur.x*=-.7;
 blur.y*=2.;
 reflection+=.14*(texture2D(arenaLight,sampleAt+blur).rgb+texture2D(arenaLight,sampleAt-blur).rgb);
-float spec=(.17+.29*grazing*grazing)*(.66+.62*sheen);
-outgoingLight=outgoingLight*(1.-spec*.56)+reflection*spec;
+reflection=mix(skyTint,reflection,mirrorWeight);
+}
+float spec=(.096+.27*grazing*grazing)*(.58+.65*luster)*(.62+.38*occlusion);
+float edge = length(vMapUv-.5)*2.;
+float halo=exp(-max(0.,1.-edge)*21.);
+outgoingLight=outgoingLight*(1.-spec*.46)+reflection*spec*.84;
+outgoingLight+=vec3(.26,.056,.004)*halo*(.46+.56*luster);
+outgoingLight+=brass*vec3(.061,.03,.008)*occlusion+gem*vec3(.008,.15,.25);
+vec3 excess=max(outgoingLight-.65,vec3(0.));
+outgoingLight-=pow2(excess)/(.46+excess);
 #include <opaque_fragment>
 `;
 
@@ -31,6 +52,7 @@ export const polish = (
   const scale = matchMedia("(pointer: coarse)").matches ? 2 : 3;
   const target = new T.WebGLRenderTarget(160 * scale, 90 * scale);
   const mirror = new T.PerspectiveCamera();
+  mirror.layers.enable(silhouetteLayer);
   const direction = new T.Vector3();
   const plane = new T.Plane();
   const up = new T.Vector3(0, 1, 0);
@@ -38,14 +60,22 @@ export const polish = (
   const corner = new T.Vector4();
   const size = new T.Vector2();
   let ready = false;
+  const weight = { value: 1 };
   floor.material.onBeforeCompile = (shader) => {
+    shader.uniforms.mirrorWeight = weight;
     shader.uniforms.arenaLight = { value: target.texture };
     shader.uniforms.surfacePixels = { value: size };
-    shader.fragmentShader = `uniform sampler2D arenaLight; uniform vec2 surfacePixels;\n${shader.fragmentShader.replace("#include <opaque_fragment>", gloss)}`;
+    shader.fragmentShader = `uniform float mirrorWeight; uniform sampler2D arenaLight; uniform vec2 surfacePixels;\n${shader.fragmentShader.replace("#include <map_fragment>", surface).replace("#include <metalnessmap_fragment>", "float metalnessFactor = .09+.53*brass;").replace("#include <roughnessmap_fragment>", "float roughnessFactor = .52-.18*luster-.074*brass +.09*grain;").replace("#include <opaque_fragment>", gloss)}`;
   };
 
-  return () => {
+  return (live: boolean, dt: number) => {
     renderer.getDrawingBufferSize(size);
+    weight.value = T.MathUtils.clamp(weight.value + (live ? 4 : -6) * dt, 0, 1);
+
+    if (weight.value === 0) {
+      return;
+    }
+
     mirror.position.copy(cam.position);
     mirror.position.y *= -1;
     cam.getWorldDirection(direction);

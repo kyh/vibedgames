@@ -1,6 +1,8 @@
+import "./loadout.css";
 import { sound } from "./audio.ts";
 import { asset } from "./asset.ts";
-import { heroes, heroFor, heroIndex, kitForSpells, spellsFor } from "./heroes.ts";
+import type { heroFor } from "./heroes.ts";
+import { heroes, heroIndex, kitForSpells, spellSlots } from "./heroes.ts";
 
 const glyphs = new Map([
   ["spark", "M16 1V6M16 26V31M1 16H6M26 16H31M7 16A9 9 0 1 0 25 16A9 9 0 1 0 7 16"],
@@ -41,20 +43,25 @@ export const icon = (kind: string) =>
 const spellArt = ["nova", "storm", "mend", "blast", "meteor", "recoil", "vortex", "frost", "ward"];
 const tile = (i: number) => `${(i % 3) * 50}% ${Math.floor(i / 3) * 100}%`;
 
+const keys = ["Q", "E", "R"];
+
 const stage = `
 <article id="loadout">
   <div class="splash" aria-hidden="true"><div></div></div>
-  <button id="modelView">3D view</button>
-  <div class="draft">
-    <div class="steps"><b>Fighter</b><i></i><b>Spellbook</b></div>
+  <div class="fighter">
+    <nav><button id="cancel">← Back</button><button id="modelView">3D view</button></nav>
     <div id="profile" aria-live="polite"></div>
+  </div>
+  <div class="draft">
+    <h2>Choose your fighter</h2>
     <div id="heroes" role="group" aria-label="Choose your fighter"></div>
-    <div id="choices" role="group" aria-label="Choose two spells" hidden></div>
-    <div id="bindings" hidden><span></span><button id="swap">Swap <span class="shortcut">Q &amp; E</span><span class="mobile">slots</span></button></div>
+    <header><h2>Pick 3 spells</h2><span id="count" aria-live="polite"></span></header>
+    <div id="choices" role="group" aria-label="Pick three spells"></div>
     <footer>
-      <button id="cancel">Back</button>
-      <button id="next" class="primary">Choose spells</button>
-      <button id="confirm" hidden class="primary"></button>
+      <div id="bindings" role="group" aria-label="Choose which slot to change">
+        <span></span>${keys.map((k) => `<button aria-label="Assign to ${k}">${k}</button>`).join("")}
+      </div>
+      <button id="confirm" class="primary"></button>
     </footer>
   </div>
 </article>`;
@@ -72,7 +79,8 @@ const element = (panel: HTMLElement, selector: string) => {
 const portrait = (hero: ReturnType<typeof heroFor>) => {
   const [primary, dodge] = hero.spells;
 
-  return `<small>${hero.title}</small><h2>${hero.name}</h2><div id="basekit">${[primary, dodge].map((s, i) => `<div>${icon(s.kind)}<div><b>${s.name}</b><kbd>${i === 0 ? "F / Click" : "Shift"}</kbd><span>${s.description}</span></div></div>`).join("")}</div>`;
+  return `<div class="identity"><h2>${hero.name}</h2><small>${hero.title}</small></div>
+  <div id="basekit">${[primary, dodge].map((s, i) => `<div>${icon(s.kind)}<div><b>${s.name}</b><kbd>${i === 0 ? "F / Click" : "Shift"}</kbd><span>${s.description}</span></div></div>`).join("")}</div>`;
 };
 
 export const selectKit = (
@@ -83,11 +91,10 @@ export const selectKit = (
   inspect: (hero: number) => void,
 ) => {
   let index = heroIndex(initial);
-  const pool = heroFor(initial).spells.slice(2);
-
-  let selected = spellsFor(initial)
-    .slice(2)
-    .map((spell) => pool.indexOf(spell));
+  const drafts = heroes.map(() => [0, 1, 2]);
+  let selected = spellSlots(initial);
+  drafts[index] = selected;
+  let slot = 0;
 
   panel.hidden = false;
   panel.innerHTML = stage;
@@ -96,13 +103,10 @@ export const selectKit = (
   const profile = element(root, "#profile");
   const roster = element(root, "#heroes");
   const choices = element(root, "#choices");
-  const next = element(root, "#next");
   const bindings = element(root, "#bindings");
-  const swap = root.querySelector<HTMLButtonElement>("#swap");
-  const cancel = element(root, "#cancel");
   const confirm = root.querySelector<HTMLButtonElement>("#confirm");
 
-  if (!confirm || !swap) {
+  if (!confirm) {
     throw new Error("Missing lock-in control");
   }
 
@@ -114,62 +118,65 @@ export const selectKit = (
   element(root, "#modelView").addEventListener("click", () => {
     inspect(index);
   });
+  element(root, "#cancel").addEventListener("click", back);
 
   const updateSlots = () => {
     for (const [i, node] of choices.querySelectorAll("button").entries()) {
-      const key = ["Q", "E"][selected.indexOf(i)];
-      node.setAttribute("aria-pressed", String(Boolean(key)));
-      element(node, "kbd").textContent = key ?? "+";
+      const assigned = selected.indexOf(i);
+      node.setAttribute("aria-pressed", String(assigned !== -1));
+      node.classList.toggle("target", assigned === slot);
+      element(node, "kbd").textContent = keys[assigned] ?? "+";
     }
 
-    confirm.disabled = selected.length !== 2;
-    swap.disabled = confirm.disabled;
-    element(bindings, "span").textContent = confirm.disabled
-      ? "Pick a spell to fill the open slot."
-      : "Upgrade one spell after each round.";
+    for (const [i, node] of bindings.querySelectorAll("button").entries()) {
+      node.setAttribute("aria-pressed", String(i === slot));
+      node.disabled = selected.includes(-1) && selected[i] !== -1;
+    }
+
+    const count = selected.filter((v) => v >= 0).length;
+    element(root, "#count").textContent = `${count} / 3`;
+    const replacement = selected[slot];
+    const spell = replacement === undefined ? undefined : heroes[index]?.spells[replacement + 2];
+    element(bindings, "span").textContent =
+      count === 3 ? `Replace ${spell?.name}` : "Fill empty slot";
+    confirm.disabled = count !== 3;
     confirm.textContent = confirm.disabled
-      ? "Pick two spells"
-      : `Lock in ${heroFor(index * 3).name}`;
+      ? `Pick ${3 - count} more`
+      : `Lock in ${heroes[index]?.name}`;
   };
 
-  swap.addEventListener("click", () => {
-    selected.reverse();
-    sound("dash", 0.24);
+  const assign = (target: number) => {
+    slot = target;
+    sound("dash", 0.21);
     updateSlots();
-  });
+  };
+
+  for (const [i, node] of bindings.querySelectorAll("button").entries()) {
+    node.addEventListener("click", () => {
+      assign(i);
+    });
+  }
 
   const toggle = (i: number) => {
-    selected = selected.includes(i) ? selected.filter((v) => v !== i) : [...selected.slice(-1), i];
-    sound(selected.includes(i) ? "flare" : "dash", 0.24);
-    updateSlots();
-  };
+    const current = selected.indexOf(i);
 
-  const buildCards = () => {
-    choices.replaceChildren();
-
-    for (const [i, s] of heroFor(index * 3)
-      .spells.slice(2)
-      .entries()) {
-      const btn = document.createElement("button");
-      btn.style.setProperty("--spell", `#${s.color.toString(16).padStart(6, "0")}`);
-      const artIndex = spellArt.indexOf(s.kind);
-      btn.innerHTML = `<i style="background-position:${(artIndex % 3) * 50}% ${Math.floor(artIndex / 3) * 50}%"></i><kbd></kbd><b>${icon(s.kind)}${s.name}</b><span>${s.description}</span><small>${s.cooldown}s cooldown</small>`;
-      btn.addEventListener("click", () => {
-        toggle(i);
-      });
-      choices.append(btn);
+    if (current === -1) {
+      selected[slot] = i;
+      slot = selected.includes(-1) ? selected.indexOf(-1) : (slot + 1) % keys.length;
+    } else {
+      selected[current] = -1;
+      slot = current;
     }
 
+    sound(current === -1 ? "flare" : "dash", 0.24);
     updateSlots();
   };
 
   const show = (i: number) => {
-    if (i !== index) {
-      selected = [0, 1];
-    }
-
     index = i;
-    const hero = heroFor(i * 3);
+    selected = drafts[i] ?? [0, 1, 2];
+    slot = Math.max(0, selected.indexOf(-1));
+    const hero = heroes[i] ?? heroes[0];
     root.style.setProperty("--accent", hero.color);
     root.style.setProperty("--face", tile(i));
     splash.replaceChildren(document.createElement("div"));
@@ -178,11 +185,25 @@ export const selectKit = (
     for (const [j, node] of roster.querySelectorAll("button").entries()) {
       node.setAttribute("aria-pressed", String(i === j));
     }
+
+    choices.replaceChildren();
+
+    for (const [j, s] of hero.spells.slice(2).entries()) {
+      const btn = document.createElement("button");
+      const artIndex = spellArt.indexOf(s.kind);
+      btn.innerHTML = `<i style="background-position:${(artIndex % 3) * 50}% ${Math.floor(artIndex / 3) * 50}%"></i><div><b>${s.name}</b><small aria-label="${s.cooldown} second cooldown">${s.cooldown}s</small><span>${s.description}</span></div><kbd></kbd>`;
+      btn.addEventListener("click", () => {
+        toggle(j);
+      });
+      choices.append(btn);
+    }
+
+    updateSlots();
   };
 
   for (const [i, hero] of heroes.entries()) {
     const btn = document.createElement("button");
-    btn.innerHTML = `<i style="background-position:${tile(i)}"></i><b>${hero.name}</b>`;
+    btn.innerHTML = `<span><i style="background-position:${tile(i)}"></i></span><b>${hero.name}</b>`;
     btn.addEventListener("click", () => {
       sound("dash", 0.21);
       show(i);
@@ -190,69 +211,56 @@ export const selectKit = (
     roster.append(btn);
   }
 
-  const page = (spells: boolean) => {
-    root.classList.toggle("picking", spells);
-    choices.hidden = !spells;
-    bindings.hidden = !spells;
-    confirm.hidden = !spells;
-    roster.hidden = spells;
-    next.hidden = spells;
-    sound("dash", 0.27);
-
-    if (spells) {
-      const hero = heroFor(index * 3);
-      profile.innerHTML = `<small>${hero.name} &nbsp; / &nbsp; ${hero.title}</small><h2>Choose two spells</h2>`;
-      buildCards();
-      choices.querySelector("button")?.focus();
-    } else {
-      show(index);
-      next.focus();
-    }
-  };
-
-  next.addEventListener("click", () => {
-    page(true);
-  });
-  cancel.addEventListener("click", () => {
-    if (choices.hidden === true) {
-      back();
-    } else {
-      page(false);
-    }
-  });
   confirm.addEventListener("click", () => {
-    const [q, e] = selected;
+    const [q, e, r] = selected;
 
-    if (q !== undefined && e !== undefined) {
+    if (!confirm.disabled && q !== undefined && e !== undefined && r !== undefined) {
       sound("nova", 0.29);
       panel.hidden = true;
-      accept(kitForSpells(index, q, e));
+      accept(kitForSpells(index, q, e, r));
     }
   });
+
   root.addEventListener("keydown", (e) => {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") {
+    const target = keys.indexOf(e.key.toUpperCase());
+
+    if (target !== -1) {
+      e.stopPropagation();
+      bindings.querySelectorAll("button")[target]?.click();
+
+      return;
+    }
+
+    if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp"].includes(e.key)) {
       return;
     }
 
     e.preventDefault();
     e.stopPropagation();
-    const buttons = [...(choices.hidden === true ? roster : choices).querySelectorAll("button")];
+    const cards = [...choices.querySelectorAll("button")];
 
     const focused =
       document.activeElement instanceof HTMLButtonElement
-        ? buttons.indexOf(document.activeElement)
+        ? cards.indexOf(document.activeElement)
         : -1;
 
-    const active = choices.hidden === true ? index : focused;
+    const horizontal = e.key === "ArrowRight" || e.key === "ArrowLeft";
+    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1;
 
-    const offset = e.key === "ArrowRight" ? 1 : buttons.length - 1;
-    const target = buttons[active < 0 ? 0 : (active + offset) % buttons.length];
-    target?.focus();
+    if (focused === -1 && horizontal) {
+      const hero =
+        roster.querySelectorAll("button")[(index + step + heroes.length) % heroes.length];
 
-    if (choices.hidden === true) {
-      target?.click();
+      hero?.focus();
+      hero?.click();
+    } else if (focused === -1) {
+      cards[0]?.focus();
+    } else if (focused < 2 && e.key === "ArrowUp") {
+      roster.querySelectorAll("button")[index]?.focus();
+    } else {
+      cards[(focused + step * (horizontal ? 1 : 2) + cards.length) % cards.length]?.focus();
     }
   });
   show(index);
-  next.focus();
+  roster.querySelectorAll("button")[index]?.focus();
 };
