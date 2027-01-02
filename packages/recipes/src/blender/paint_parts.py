@@ -54,6 +54,7 @@ SMALL = 1500  # pixels; an eye, a button
 SET_IN = 0.05  # the most that an eye or a brow measures, likewise
 TINY = 0.03  # the size of an eye or a button, as a share of the height
 EDGE = 6  # how far hair or a hat spills over a face at most, in picture pixels
+FINE = 16  # how much longer the fine end of a curl is than what shows clearly, likewise
 SHINE = 0.02  # the light a matte surface mirrors in a studio, whatever its colour (linear)
 TONE = 1 / 75  # over how much of the height the tone of one picture passes into the next one's
 FOLDS = (0.0008, 0.0014)  # from which depth on folds are modelled, as a share of the height
@@ -248,6 +249,30 @@ def spilled(likely, part, mine, front, patterned, face, pic, parts):
                 open_to = loose & ~face[box]
             for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                 ran |= slide(ran, *step) & open_to
+        # The fine end of a curl is half skin, too pale to count as loose. Its colour lies between
+        # the two, where that of a mouth or a nostril is redder.
+        if within and p != skin:
+            way = parts[p] - parts[skin]
+            share = (pic[box] - parts[skin]) @ way / (way @ way + 1e-6)
+            beside_it = np.abs(pic[box] - parts[skin] - share[..., None] * way).max(-1)
+            fine = ~here[box] & face[box] & (share > 0.5) & (beside_it < 0.06)
+            for _ in range(FINE):
+                for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    ran |= slide(ran, *step) & fine
+            # Nor is a moustache that reaches up to the nose red there, or black as a nostril.
+            rim = here[box] & spread(~here[box], FINE, np.logical_or)
+            hues = [
+                c / (c.sum(-1, keepdims=True) + 1e-3) for c in (pic[box], parts[skin], parts[p])
+            ]
+            off = np.minimum(*(np.abs(hues[0] - hue).max(-1) for hue in hues[1:]))
+            bright = pic[box].sum(-1)
+            red = spread(rim & (off > 0.045) & (bright > 0.5), 4, np.logical_or)
+            red = ~spread(~red, 4, np.logical_or) & rim
+            deep = rim & (bright < 0.6 * parts[p].sum())
+            for _ in range(FINE):
+                red |= spread(red, 1, np.logical_or) & deep
+            red = spread(spread(red, 1, np.logical_and), 1, np.logical_or)
+            reached[box] |= red
         # The sliver of an eyeball that shows between the lids doesn't spill a whole eye.
         if ran.sum() < 4 * here.sum():
             reached[box] |= ran

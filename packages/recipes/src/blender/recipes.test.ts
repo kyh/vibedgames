@@ -2093,6 +2093,98 @@ assert kept > 0.35 * drawn, ("the single hairs are blurred away", drawn, kept)
     );
   });
 
+  test("the end of a curl leaves no mark on a cheek, nor a nostril on a moustache", async () => {
+    await execute(
+      "curled",
+      `
+from parts import *
+clear()
+COAT, HAIR, SKIN = paint("coat", "#4060a0"), paint("hair", "#4a2f22"), paint("skin", "#dc9a76")
+box("coat", (-.3, .3), (-.2, .2), (0, 1.4), COAT)
+box("head@Head", (-.15, .15), (-.15, .15), (1.4, 1.8), SKIN)
+box("moustache@Head", (-.07, .07), (-.17, -.1), (1.52, 1.56), HAIR)
+bpy.ops.export_scene.gltf(filepath=${py("curled-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 500 },
+      files: { model_url: at("curled-parts.glb") },
+      out: at("curled-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 2048, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const front = await seen(model.path, "curled-front");
+
+    const faces = `
+import bpy
+import numpy as np
+def picture(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    return image, np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+image, px = picture(${JSON.stringify(front)})
+`;
+
+    await execute(
+      "curled-drawn",
+      `${faces}
+hair, skin = (np.array(c) / 255 for c in ((0x4A, 0x2F, 0x22), (0xDC, 0x9A, 0x76)))
+ys, xs = np.nonzero(np.abs(px[..., :3] - hair).max(-1) < 0.03)
+low, high, left, right = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+np.save(${py("curled.npy")}, [low, high, left, right])
+px[high : high + 8, left + 2 : left + 22, :3] = hair  # a curl that the model has lower
+fine = 0.65 * hair + 0.35 * skin
+px[high + 3 : high + 5, left + 22 : left + 36, :3] = fine  # its end
+px[low - 70 : low - 50, left:right, :3] = fine  # so dark a beard is the skin's own
+middle = (left + right) // 2
+px[high - 14 : high, middle - 20 : middle + 20, :3] = (0.5, 0.2, 0.13)  # the lip under a nose
+px[high - 6 : high, middle - 16 : middle + 16, :3] = (0.12, 0.02, 0.01)  # and a nostril
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, model_url: model.path },
+      out: at("curled-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+    const shown = await seen(glb.path, "curled-after");
+
+    await execute(
+      "curled-compared",
+      `${faces}
+low, high, left, right = np.load(${py("curled.npy")})
+after = picture(${JSON.stringify(shown)})[1][..., :3]
+light = after[high + 1 : high + 24, left:right].sum(-1)
+dark = int((light < 0.8 * np.median(light)).sum())
+assert dark < 8, ("the curl's end is on the cheek", dark)
+hair = after[low + 4 : high - 4, left + 4 : right - 4]
+odd = np.abs(hair - np.median(hair, axis=(0, 1))).max(-1) > 0.1
+assert odd.mean() < 0.02, ("the nostril is on the moustache", float(odd.mean()))
+`,
+    );
+  });
+
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
     const { outputs } = await runRecipe("render", {
       params: { engine: "paint", size: 256, transparent: false, view: "front" },
