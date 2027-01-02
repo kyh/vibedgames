@@ -1,4 +1,6 @@
-import { RULES, standings } from "./rules.ts";
+import type { Removal } from "@vibedgames/multiplayer";
+
+import { RULES, isBot, standings } from "./rules.ts";
 import type { Fighter, MatchState } from "./rules.ts";
 
 export interface HudView {
@@ -8,6 +10,8 @@ export interface HudView {
   now: number;
   status: string;
   title: boolean;
+  /** Puts a player out of the match, or null while this player may not. */
+  remove: ((id: string, ban: boolean) => void) | null;
   callsign: (id: string) => string;
 }
 
@@ -73,9 +77,23 @@ const killRow = (
   return row;
 };
 
+const button = (text: string, label: string, act: () => void) => {
+  const node = document.createElement("button");
+  node.className = "btn small";
+  node.type = "button";
+  node.textContent = text;
+  node.setAttribute("aria-label", label);
+  node.addEventListener("click", act);
+
+  return node;
+};
+
 export class MatchHud {
   private bar: HTMLElement | null = null;
   private board: HTMLElement | null = null;
+  private readonly admin = el("div", "mx-admin");
+  private drawnAdmin = "";
+  private out: HTMLElement | null = null;
   private drawnBar = "";
   private drawnBoard = "";
   private boardOpen = false;
@@ -110,6 +128,81 @@ export class MatchHud {
   update(view: HudView) {
     this.drawBar(view);
     this.drawBoard(view);
+    this.drawAdmin(view);
+  }
+
+  /** The host put this player out: say so, over everything, with a way on. */
+  removed(removal: Removal | null) {
+    const ui = document.querySelector("#ui");
+
+    if (this.out !== null || ui === null) {
+      return;
+    }
+
+    const card = el("div", "m-card");
+    card.append(
+      el("div", "m-k", removal?.banned === true ? "Banned from this match" : "Out of this match"),
+      el("h2", "m-h", "Removed"),
+      el("p", "m-line", removal?.reason ?? "The host removed you."),
+    );
+    const actions = el("div", "m-actions col");
+
+    const next = button("Find another match", "Find another match", () => {
+      const url = new URL(location.href);
+      url.searchParams.delete("room");
+      location.assign(url);
+    });
+
+    next.className = "btn primary";
+    actions.append(next);
+    card.append(actions);
+    this.out = el("div", "mx-out");
+    this.out.setAttribute("role", "alertdialog");
+    this.out.setAttribute("aria-label", "Removed from the match");
+    this.out.append(card);
+    ui.append(this.out);
+    document.exitPointerLock();
+    next.focus();
+  }
+
+  private drawAdmin(view: HudView) {
+    const { remove } = view;
+
+    const ids =
+      remove === null
+        ? []
+        : [...(view.match?.roster.keys() ?? [])].filter((id) => id !== view.me && !isBot(id));
+
+    const key = ids.join(",");
+
+    if (key === this.drawnAdmin) {
+      return;
+    }
+
+    this.drawnAdmin = key;
+    document.querySelector('.menu [data-s="paused"]')?.append(this.admin);
+    this.admin.replaceChildren();
+
+    if (remove === null || ids.length === 0) {
+      return;
+    }
+
+    this.admin.append(el("h3", "", "Players"));
+
+    for (const id of ids) {
+      const name = view.callsign(id);
+      const row = el("div", "mx-admin-row");
+      row.append(
+        el("b", "", name),
+        button("Kick", `Kick ${name}`, () => {
+          remove(id, false);
+        }),
+        button("Ban", `Ban ${name}`, () => {
+          remove(id, true);
+        }),
+      );
+      this.admin.append(row);
+    }
   }
 
   private drawBar(view: HudView) {

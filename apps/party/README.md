@@ -24,6 +24,13 @@ Clients connect via WebSocket. The server handles:
   reclaim. Deliberate leaves (`destroy()`, close code 1000) and pages that
   unload (a closed tab, a reload: the browser's 1001) skip the grace window
   entirely; the token lived in that page, so nothing could reclaim the seat.
+- **Kept seats** — a client that sends `_keepSeat` keeps its token for the tab,
+  so a 1001 holds its seat for `SEAT_HOLD_MS` (60 s) and hands the host role on
+  at once. `start_match`, host only, frees the seats of pages that are away. A
+  room left with held seats alone is unlisted; a newcomer starts it afresh.
+- **Kick and ban** — `kick`, host only, sends `removed` and closes with 4003. A
+  ban refuses that reconnect token and the browser's `_browserId` until the room
+  empties. Players have no account, so clearing site data gets around it.
 - **Host liveness** — clients heartbeat on a rAF interval (so a backgrounded tab
   stops); a host silent past `HOST_LIVENESS_TIMEOUT_MS` loses the role and the
   server elects a new one, rather than waiting out the TCP timeout. A separate

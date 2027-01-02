@@ -107,6 +107,12 @@ are worse shots on purpose: late to react, slower fire, range falloff, 16 a
 hit. A promoted host inherits them where they stood. With `?bots=0`, alone
 the room sits in warmup.
 
+**Reloading** keeps your fighter: for a minute the same tab comes back with its
+kills, its health and the spot it left. Out of the match meanwhile, the body is
+neither drawn nor hit. A new match frees the seat. In a private match
+(`?room=`) the host's pause card lists the players with Kick and Ban; quick
+matches have neither, as their host is whichever stranger came first.
+
 Damage: the weapon's own numbers, ×4 to the head (a rifle headshot kills).
 Everyone wears the same coyote kit and there are no name plates: you have to
 find who you are fighting.

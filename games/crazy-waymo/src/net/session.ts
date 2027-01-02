@@ -42,6 +42,10 @@ const roomStatusText = (net: MultiplayerClient) => {
       return others > 0 ? `${others} ONLINE` : "";
     }
 
+    case "removed": {
+      return "REMOVED BY HOST";
+    }
+
     case "offline": {
       return "";
     }

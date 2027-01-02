@@ -17,12 +17,12 @@ export const openRoom = async (
   const code = params.get("room");
 
   if (code !== null && code !== "") {
-    return new MultiplayerClient({ ...base, room: roomId(code) });
+    return new MultiplayerClient({ ...base, keepSeat: true, room: roomId(code) });
   }
 
   const room = await quickMatch({ lobby: LOBBY, maxPlayers: MAX_PLAYERS }).catch(() =>
     roomId("public"),
   );
 
-  return new MultiplayerClient({ ...base, lobby: LOBBY, room });
+  return new MultiplayerClient({ ...base, keepSeat: true, lobby: LOBBY, room });
 };
