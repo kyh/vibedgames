@@ -1889,6 +1889,19 @@ wide = lambda z: np.ptp(at[np.abs(at[:, 2] - z) < .008][:, 0])
 assert abs(at[:, 2].max() - 1.75) < .003, ("its height", at[:, 2].max())
 assert wide(1.69) > .29, ("it closes like a mushroom", wide(1.69))
 assert wide(1.6) < .3, ("it swells like a balloon", wide(1.6))
+# Cuts read off the pictures between the two are followed, and the top stays flat.
+o = flare("drawn", neck, level(1.7, -.14, .14, -.14, .14), 1.75, white, on=[level(1.6, -.16, .16, -.16, .16)], around=240)
+at = np.array([v.co for v in o.data.vertices])
+assert abs(wide(1.6) - .32) < .01 and abs(wide(1.7) - .28) < .015, ("its drawn sides", wide(1.6), wide(1.7))
+try:
+    flare("upside", neck, rim, 1.75, white, on=[level(1.62, -.16, .16, -.16, .16), level(1.55, -.1, .1, -.1, .1)])
+except ValueError:
+    pass
+else:
+    raise AssertionError("cuts out of order")
+# A mirrored limb swaps left and right.
+assert np.allclose(slant((.1, 1), (-.1, 1.2), (-.1, 1), (.1, 1)), slant((-.1, 1.2), (.1, 1), (-.1, 1), (.1, 1)))
+assert np.allclose(level(1, .2, .1, -.1, .1), level(1, .1, .2, -.1, .1))
 `,
     );
   });
@@ -1917,12 +1930,55 @@ else:
 root, edge = level(1.6, -.08, .08, -.1, .1), level(1.45, -.1, .1, -.12, .12)
 hair = locks("lock", root, edge, 14, brown)
 at = np.concatenate([[v.co for v in o.data.vertices] for o in hair])
-assert len(hair) == 14 and at[:, 1].min() > -.06, ("hair on the face", at[:, 1].min())
+assert len(hair) == 15 and at[:, 1].min() > -.06, ("hair on the face", at[:, 1].min())
 assert 1.42 < at[:, 2].min() < 1.47, ("where it ends", at[:, 2].min())
 angle = np.degrees(np.arctan2(at[:, 1], at[:, 0]))
 for z in (1.5, 1.55):
     row = np.sort(angle[(np.abs(at[:, 2] - z) < .01) & (angle > 15) & (angle < 165)])
     assert np.diff(row).max() < 6, ("the head shows between the locks", z, np.diff(row).max())
+# Smooth down to its tips, and its front edges lie on the head.
+sheet = np.array([v.co for v in hair[0].data.vertices])
+band = sheet[np.abs(sheet[:, 2] - 1.53) < .008]
+turn, far = np.degrees(np.arctan2(band[:, 1], band[:, 0])), np.hypot(band[:, 0], band[:, 1])
+outer = lambda low, high: far[(turn > low) & (turn < high)].max()
+assert outer(5, 14) < outer(30, 50) - .015, ("its edge stands off the head", outer(5, 14), outer(30, 50))
+assert len(locks("plain", root, edge, 14, brown, curl=0)) == 1
+`,
+    );
+  });
+
+  test("a collar's ends stand in front of the throat, and a rolled sleeve has bands", async () => {
+    await execute(
+      "collared",
+      `
+import contextlib
+import io
+import numpy as np
+from parts import *
+clear()
+white = paint("white", "#ffffff")
+neck = loft("neck", [level(z, -.06, .06, -.06, .06) for z in (1.1, 1.2, 1.3)], white)
+low, high = slant((-.1, 1.19), (.1, 1.19), (-.09, 1.16), (.09, 1.22)), slant((-.09, 1.245), (.09, 1.245), (-.08, 1.21), (.08, 1.28))
+said = io.StringIO()
+with contextlib.redirect_stdout(said):
+    o = collar("collar", low, high, ((-.03, .03), (-.04, .04)), white, over=neck)
+at = np.array([v.co for v in o.data.vertices])
+assert not said.getvalue(), said.getvalue()
+front = at[at[:, 1] < -.05]
+assert abs(np.abs(front[:, 0]).min() - .03) < .004, ("how wide it opens", np.abs(front[:, 0]).min())
+assert abs(at[:, 2].max() - 1.28) < .004 and at[:, 1].max() > .085, "it doesn't go round the back"
+thick = loft("thick", [level(z, -.06, .06, -.11, .06) for z in (1.1, 1.2, 1.3)], white)
+with contextlib.redirect_stdout(said):
+    collar("buried", low, high, ((-.03, .03), (-.04, .04)), white, over=thick)
+assert "sticks out 1 cm" in said.getvalue(), ("a buried end", said.getvalue())
+cuts = [level(z, -.1, .1, -.1, .1) for z in (0, .15, .3)]
+o = loft("sleeve", cuts, white, ends=(0, 0), around=72, step=.004, wave=rolls((.3, .6), .1))
+at = np.array([v.co for v in o.data.vertices])
+wide = lambda z: np.hypot(at[:, 0], at[:, 1])[np.abs(at[:, 2] - z) < .004].mean()
+for crease in (.09, .18):
+    assert wide(crease) < .093, ("no crease", crease, wide(crease))
+for band in (.02, .135, .26):
+    assert wide(band) > .098, ("no band", band, wide(band))
 `,
     );
   });

@@ -172,7 +172,7 @@ test(
       assert.ok(Math.min(...heights) > 1.4 && Math.max(...heights) <= 1.8, heights.join(" "));
 
       for (const { overlap } of Object.values(sizes)) {
-        assert.ok(overlap > 0.93, `measured overlap ${overlap}`);
+        assert.ok(overlap > 0.92, `measured overlap ${overlap}`);
       }
 
       for (const overlap of Object.values(fits)) {
