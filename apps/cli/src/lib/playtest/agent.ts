@@ -44,6 +44,10 @@ export interface AgentConfig {
   keyTable: Record<string, AgentKeyInit>;
   ticks: number;
   tickMs: number;
+  /** Frames the page must draw under a decision's inputs before the next one lands. */
+  holdFrames: number;
+  /** The longest a decision waits for `holdFrames`, so a frozen page still ends the run. */
+  maxHoldMs: number;
   finalHoldMs: number;
   actionThreshold: number;
   motionEpsilon: number;
@@ -533,6 +537,7 @@ export const inPageAgent = (config: AgentConfig, env: AgentEnv) => {
     tick: number;
     decisionMs: number;
     appliedAt: number;
+    appliedFrame: number;
     reflexFrames: number;
     reflexStuck: boolean;
     reflex: Reflex | null;
@@ -975,6 +980,31 @@ export const inPageAgent = (config: AgentConfig, env: AgentEnv) => {
     usage.maxDecisionMs = Math.max(usage.maxDecisionMs, decisionMs);
   };
 
+  const holdFor = async (current: Pending, ms: number) => {
+    const remaining = ms - (env.now() - current.appliedAt);
+
+    if (remaining > 0) {
+      await env.delay(remaining);
+    }
+
+    const waitForFrames: () => Promise<void> = async () => {
+      const drawn = result.pageFrames - current.appliedFrame;
+
+      if (
+        stopped ||
+        drawn >= config.holdFrames ||
+        env.now() - current.appliedAt >= config.maxHoldMs
+      ) {
+        return;
+      }
+
+      await env.delay(16);
+      await waitForFrames();
+    };
+
+    await waitForFrames();
+  };
+
   const run = async () => {
     rafId = env.raf(frame);
 
@@ -993,11 +1023,7 @@ export const inPageAgent = (config: AgentConfig, env: AgentEnv) => {
       }
 
       if (pending) {
-        const remaining = config.tickMs - (env.now() - pending.appliedAt);
-
-        if (remaining > 0) {
-          await env.delay(remaining);
-        }
+        await holdFor(pending, config.tickMs);
       }
 
       const reflex = env.reflexFor(decision.move);
@@ -1015,6 +1041,7 @@ export const inPageAgent = (config: AgentConfig, env: AgentEnv) => {
 
       pending = {
         appliedAt: env.now(),
+        appliedFrame: result.pageFrames,
         decision,
         decisionMs,
         reflex,
@@ -1036,7 +1063,7 @@ export const inPageAgent = (config: AgentConfig, env: AgentEnv) => {
     await play(0, env.snapshot());
 
     if (pending && !stopped) {
-      await env.delay(Math.max(config.tickMs, config.finalHoldMs));
+      await holdFor(pending, Math.max(config.tickMs, config.finalHoldMs));
       const measured = flush();
       settle(pending, measured);
 

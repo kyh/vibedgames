@@ -237,9 +237,11 @@ const config = (overrides: Partial<AgentConfig> = {}) => ({
   decisionTimeoutMs: 1000,
   finalHoldMs: 100,
   goal: "Go right.",
+  holdFrames: 0,
   idleRestTicks: 8,
   idleRun: 3,
   keyTable: keyTable(),
+  maxHoldMs: 1500,
   model: "jev-latest",
   motionEpsilon: 0.2,
   move: {
@@ -355,6 +357,40 @@ test("records a window per decision with usage, and measures motion under it", a
   assert.equal(result.usage.calls, 3);
   assert.equal(result.usage.inputTokens, 300);
   assert.ok(result.wallMs > 0);
+});
+
+const framesPerDecision = async (maxHoldMs: number) => {
+  const page = makePage({ pick: () => "right" });
+
+  const result = inPageAgent(config({ holdFrames: 5, maxHoldMs, tickMs: 150, ticks: 3 }), page.env);
+
+  await repeatRounds(
+    60,
+    async () => {
+      page.sample.x += 1;
+      page.frame(250);
+      await page.settle();
+    },
+    () => result.done,
+  );
+
+  assert.ok(result.done);
+
+  return result.records.map((r) => r.window.frame - r.window.frameBefore);
+};
+
+test("a page that draws slowly gets its frames before the next decision, and a frozen one still ends", async () => {
+  const patient = await framesPerDecision(5000);
+  assert.ok(
+    patient.every((frames) => frames >= 5),
+    `each decision should span 5 frames: ${patient.join(", ")}`,
+  );
+
+  const capped = await framesPerDecision(500);
+  assert.ok(
+    capped.every((frames) => frames < 5),
+    `the cap should end the wait first: ${capped.join(", ")}`,
+  );
 });
 
 test("withdraws a move that produced nothing twice, then the next one, until the player moves", async () => {
