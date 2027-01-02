@@ -18,7 +18,7 @@ Recipe inputs, time caps, images and required tools are declared once in
 | `src/blender/`         | `add-animations`, `bake`, `fbx-to-glb`, `render`, `rig`, and the scene host: real `.py` modules on `prelude.py` |
 | `src/browser/`         | `render-model`: renders a three.js factory in headless Chromium                                                 |
 | `src/tool/`            | `tool`: runs any `vg asset <tool>` from the built CLI, for callers with no shell                                |
-| `src/playtest/`        | `playtest-*`: serve a built game on loopback and run `vg playtest run`, `canvas` or `scripted`                  |
+| `src/playtest/`        | `playtest-run`: serve a built game on loopback and run `vg playtest run`                                        |
 | `src/gltf/` (`./gltf`) | inspect, normalize, simplify, compress and same-rig clip merge, in pure JS (gltf-transform + meshoptimizer)     |
 
 `./gltf` is imported on its own by the web Worker and the CLI: it runs anywhere,

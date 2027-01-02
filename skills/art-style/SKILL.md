@@ -51,7 +51,7 @@ same frame in both, and let the person choose from pictures.
 
 1. **Pick three frames of real play** from the player's camera: the usual view,
    the busiest one, and one facing the light. Give each a test hook
-   (`playtest` → `references/scripted-playtest.md`) so every capture is the same
+   (`playtest` → `references/diagnostics-contract.md`) so every capture is the same
    moment. Save them as the "before".
 2. **Name the place and the hour**: "salt desert, low sun ahead, dust". Light
    direction, sky, palette and haze all follow from it. With no reference, get

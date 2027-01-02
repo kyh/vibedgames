@@ -12,7 +12,7 @@ Copy it into the project's tests and run it after every change to a map. It took
 
 For each trouble, put the player there with `setState`, save a screenshot named after the spot, and look at it: code that compiles can still have a road tile over half the stairs. Fix the cause, never the bot, walk again, and commit each version that passes.
 
-Every objective must be reached. Of the other points, look at each one that isn't. It can't jump, climb or fight, so begin again from the far side of each jump, and use the scripted playtest for the rest.
+Every objective must be reached. Of the other points, look at each one that isn't. It can't jump, climb or fight, so begin again from the far side of each jump, and use `vg playtest run` for the rest.
 
 ```ts
 import type { NavMeshQuery } from "recast-navigation";

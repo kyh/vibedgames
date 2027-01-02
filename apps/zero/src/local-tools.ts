@@ -32,7 +32,7 @@ const VG = `\`vg\` is the studio's toolbox. Before you write or make something y
   - \`vg generate image|sound|music|speech|3d\` makes assets.
   - \`vg asset\` slices, packs, optimizes, inspects and compares them, and \`vg asset audio-master\` levels every sound.
   - \`vg blender\` models, rigs, bakes and renders.
-  - \`vg playtest\` plays the game in a browser, \`vg playtest run\` lets a model play it, and \`vg playtest canvas\` checks that the build draws.`;
+  - \`vg playtest\` plays the game in a browser, \`vg playtest run\` fails a blank or broken build at once, then lets a model play it.`;
 
 /** What an agent is told about the programs on this computer and the Vibedgames account. */
 export const toolsBrief = (signedIn: boolean) => {
