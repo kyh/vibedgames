@@ -1915,7 +1915,7 @@ except ValueError:
 else:
     raise AssertionError("a button beside the coat")
 root, edge = level(1.6, -.08, .08, -.1, .1), level(1.45, -.1, .1, -.12, .12)
-hair = locks("lock", root, edge, 14, brown, between=(190, 350))
+hair = locks("lock", root, edge, 14, brown)
 at = np.concatenate([[v.co for v in o.data.vertices] for o in hair])
 assert len(hair) == 14 and at[:, 1].min() > -.06, ("hair on the face", at[:, 1].min())
 assert 1.42 < at[:, 2].min() < 1.47, ("where it ends", at[:, 2].min())

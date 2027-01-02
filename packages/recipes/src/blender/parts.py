@@ -404,7 +404,7 @@ def limb(name, points, material=None, flat=1.0, wide=(1, 0, 0), step=0.006, stra
 
 
 def locks(
-    name, root, edge, count, material=None, curl=0.02, between=(10, 170), on=None, thick=0.35
+    name, root, edge, count, material=None, curl=0.02, between=(190, 350), on=None, thick=0.35
 ):
     """Smooth hair all around a head: `count` long locks side by side, each from under the hat or
     the parting down to where the hair ends, their tips turning up and out.
