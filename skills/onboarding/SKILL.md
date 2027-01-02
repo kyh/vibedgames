@@ -56,6 +56,11 @@ skill to stay in the flow channel.
   drive until it lights up, let go. Use that in the first challenge at most, then take it
   away. A marker that lights up as soon as the player is near teaches the wrong thing. The
   first challenge that needs the good version asks for nothing else.
+- **Name things as the player sees them.** "Get out of the red circle", and not the name
+  the design document gave it. Two things on screen that look alike, such as two rings,
+  never share a word in a hint. A hint never points at something the player can't see.
+- **Every miss says which way it missed**, the first time too: too short as well as too
+  long, too early as well as too late.
 - **Hints are adaptive, not up-front**: "Try planting further left!" only
   after the relevant failure (3 in a row) or 60–90 s stuck, a nudge first and
   a clearer one later. No modal popups that pause play, and an off switch.
