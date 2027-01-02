@@ -26,7 +26,8 @@ your notes, and `__CLOCK__.release()` lets time run again.
 - It stops `requestAnimationFrame`, timers, `performance.now` and `Date`. Sound, CSS animations,
   video and workers run on, so it doesn't fit a game timed by its music or simulated in a worker.
 - Not for online games: the server sees a player who froze.
-- You see stills. Judge the feel of a movement from a film of the game at full speed.
+- You see stills. Judge the feel of a movement from a film of the game at full
+  speed, in a second session without this script.
 - Endless time to think makes a game easier than it is, and timed key presses make you clumsier
   than a hand. Don't set the difficulty by it.
 
