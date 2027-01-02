@@ -61,6 +61,8 @@ FOLDS = (0.0008, 0.0014)  # from which depth on folds are modelled, as a share o
 STAIN = 0.15  # how far from the cloth around it paint is more than shading (natural log)
 ONE_SHEET = 0.08  # how much the surface turns within a few millimetres when nothing is stacked
 CREASE = 0.15  # how dark a modelled crease is painted
+BARE = 0.2  # how far skin in light and shade lies from its usual colour
+HALO = 5  # how far around a drawn button its shadow darkens the cloth, in picture pixels
 CLEARLY = 0.006  # how much better the outlines must agree for a picture to be laid anew
 FACE_OFF = 20  # how far a face may lie above or below the drawn one, in picture pixels
 
@@ -494,6 +496,8 @@ if found:
     low, high, colours = found
     skin = np.bincount(nearest(colours, parts)).argmax()
     on_face = (belongs == skin) & ((place >= low) & (place <= high)).all(1)
+    above = place[:, 2] >= low[2]
+    on_head = np.array([above[belongs == p].mean() > 0.6 for p in range(len(parts))])
 # The front comes last: the other pictures show best which parts are patterned.
 names = [name for name in ("back", "left", "right", "front") if IN.get(name + "_url")]
 
@@ -609,6 +613,7 @@ def set_in(pic, view, aside):
     return at_head & near & np.isin(belongs, part[box])
 
 
+studs = [p for p in range(len(parts)) if (belongs == p).any() and tiny[belongs == p].mean() > 0.9]
 first, taught, known_front, eyes = None, None, None, np.zeros(1, bool)
 if "front" in names:
     first = laid("front")
@@ -698,6 +703,12 @@ for name, closer in rounds:
     elif name == "front":
         spilt = alien
     alien |= lacks
+    if skin is not None and name != "front":
+        # Dark hair that a side picture draws a little off its locks has skin between them. White
+        # hair has shadows of that colour, but shade makes nothing lighter.
+        bare = distances(slid, parts[[skin]])[0]
+        unlike = on_head & (parts[skin].mean() - parts.mean(1) > BARE)
+        alien |= astray(slid, part, parts) & unlike[part] & (bare < BARE)
     if name == "front" and eyes.any():  # dark as the hair, and still not the hair's
         here = np.zeros(part.shape, bool)
         last = np.array(part.shape)[:, None] - 1
@@ -716,6 +727,10 @@ for name, closer in rounds:
         over = alien & (part >= 0) & ~np.isin(part, [*checked]) & (likely.argmax(0) == q)
         over = ~spread(~spread(over, CHECK, np.logical_or), CHECK, np.logical_or)
         alien |= over & (part >= 0) & ~np.isin(part, [*checked])
+    # A button drawn a little off its own leaves its shadow and its soft rim on the cloth.
+    for q in studs:
+        drawn = spread(alien & (likely.argmax(0) == q), round(HALO * grown), np.logical_or)
+        alien |= drawn & (part >= 0) & (part != q) & ~face
     good = (part >= 0) & ~alien
     # The rim of a picture is tinged by what is behind.
     good &= ~spread(~inside, margin, np.logical_or)
@@ -857,7 +872,9 @@ for p in range(len(parts)):
     usual = np.median(colour[rest], axis=0) if rest.sum() > SMALL < largest[p] else parts[p]
     unsure = np.where(tiny[mine] | (largest[p] < SMALL), 0.8, 0)[:, None]
     overall = (1 - unsure) * tone(place[mine]) + unsure * usual
-    sure = sure * np.where(tiny[mine], 0.35, 1)[:, None]
+    # On a button, away from any face, its own rim and shine are worth more than that risk.
+    faint = tiny[mine] & (at_head[mine] | ~at_head.any())
+    sure = sure * np.where(faint, 0.35, 1)[:, None]
     done[mine] = overall + done[mine] / np.maximum(weight[mine], 1e-9)[:, None] * sure
 for p in checked:
     # The inside of a checked trouser leg would stay plain: it takes the check of its outside. What
