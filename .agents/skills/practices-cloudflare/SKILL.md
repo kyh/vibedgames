@@ -1,6 +1,6 @@
 ---
 name: practices-cloudflare
-description: How this repo does Cloudflare Workers and the public docs each convention follows (runtime types, bindings and secrets, static assets, Workers Builds and one-off D1 writes). Use before changing a cloudflare.config.ts, a Worker's bindings or types, the Builds settings, .node-version or a script that writes to D1, so the change follows the current upstream guide.
+description: How this repo does Cloudflare Workers and the public docs each convention follows (runtime types, bindings and secrets, static assets, Workers Builds and one-off D1 writes). Use before changing a cloudflare.config.ts, a Worker's bindings or types, a secret or .env key, the Builds settings, .node-version or a script that writes to D1, or when a deploy or Preview fails, so the change follows the current upstream guide.
 ---
 
 # Cloudflare practices
@@ -10,6 +10,11 @@ How this repo does it, and the public guide each choice follows. Each row is a c
 - **Read the linked page before you build.** The link is the source of truth, not the row. If upstream has moved on, follow upstream and update the row.
 - **Change the row with the code.** Adopting, dropping or changing a convention changes its row in the same commit.
 - **No row without a link.** Where upstream is silent, the row says what the choice rests on instead.
+
+Two files beside this one:
+
+- [`references/deploys.md`](references/deploys.md): each Worker's Workers Builds settings, tokens and watch paths, Previews and their bindings, the R2 lifecycle, the games workflow. Read it before changing any of those, adding a workspace package to a Worker, or when a deploy or Preview fails.
+- [`references/environment.md`](references/environment.md): who reads `.env`, how a secret reaches the Worker, and what an empty `RESEND_API_KEY` does. Read it before adding or renaming a key, or when the Worker doesn't see one.
 
 | Practice                                                                                                                                                                                                                                                                       | Where                                                                             | Upstream                                                                                                                                                                                |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

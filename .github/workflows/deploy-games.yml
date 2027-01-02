@@ -1,6 +1,6 @@
 # The bundled example games deploy to Vibedgames itself, through `vg deploy`. The platform's
-# Workers (web, party, games) deploy from Cloudflare Workers Builds, not from here: AGENTS.md →
-# Deploys has their settings. Run it by hand (Actions → Deploy games → Run workflow) to retry a
+# Workers (web, party, games) deploy from Cloudflare Workers Builds, not from here:
+# .agents/skills/practices-cloudflare/references/deploys.md has their settings. Run it by hand (Actions → Deploy games → Run workflow) to retry a
 # failed deploy or redeploy games a push did not touch.
 name: Deploy games
 

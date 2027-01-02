@@ -48,6 +48,10 @@ remote Claude Code session — resolves the skills with no setup; only the
 Update the table above after adding or removing a skill. Run `node scripts/skills-sync.ts` to verify the inventory and links, then commit the
 `.claude/skills/` change.
 
+## How they are served
+
+`skills/` is the only place a skill is edited. `/mcp` serves it over MCP's skills extension (how Claude and the Claude directory connector get skills; there is no Claude Code plugin or marketplace); `/.well-known/agent-skills/index.json` lists it as an Agent Skills discovery index (`apps/web/src/lib/agent-skills.ts`: a skill that is `SKILL.md` alone as `skill-md`, any other as a `.tar.gz` of its directory, dated the epoch so every isolate builds the bytes its digest names), which `vg init --skills` and `vg update` install from, checking each digest (`apps/cli/src/lib/skills-install.ts`); and `pnpm build:openai-plugin [out.zip]` packs it with the OpenAI-only manifest in `apps/openai-plugin/` (`plugin.json`, `mcp.json`, `assets/`) into the zip the ChatGPT and Codex directory takes, because that listing counts only skills inside the zip: `plugin.json` at the zip root, `vibedgames-<version>.zip` by default. uicapsule's plugin zip follows the same contract, so keep it stable. The directories' checks allow only Markdown, text, JSON, YAML and raster images in a plugin, so skills ship no scripts: their tools are `vg asset <tool>` and `vg playtest <test>` (`apps/cli/src/commands/asset.ts`, `playtest-tests.ts`), with the Python ones and the tilemap editor's HTML in `apps/cli/assets/`. A skill never fetches or runs code from outside the package either (ChatGPT's plugin review flags it): `image-to-threejs`'s pipeline is img2threejs vendored into `apps/cli/assets/rebuild-object/` and run as `vg asset rebuild-object <step>`. Never edit it there: re-run `pnpm -F vibedgames vendor:rebuild-object <checkout>`, which copies it, rewrites every command it prints to a `vg` step and writes `steps.json`, then re-check the skill's `references/spec-contract.md` against the new version.
+
 ## The pattern
 
 Every skill has the same shape, and `node scripts/skills-sync.ts` fails on one that doesn't.
