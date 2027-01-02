@@ -28,7 +28,7 @@ Draw the other views, one `generate_image` call each, started together, every on
 
 A right view is only worth drawing when the two sides differ: without it, the painter in step 5 turns the left one round.
 
-Put them side by side. The same item must sit at the same height in all of them. Redraw the one that disagrees.
+Put them side by side. The same item must sit at the same height in all of them. Redraw the one that disagrees. If the person's pictures are final, or are only a centimetre or two apart, build every height and width from the front picture and take only depths from the side ones.
 
 When no picture can be drawn, go on with the front alone: every step takes one picture. Build the sides and the back from what the front implies, and still let step 5 paint it. A face, cloth or armour painted by hand in code looks far worse than the picture laid on the model.
 

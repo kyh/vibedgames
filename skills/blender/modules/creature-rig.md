@@ -335,7 +335,7 @@ for foot, m in missed.items():
 - Two legs (a bird, a raptor): only the `Back…` legs, with `FEET = {"BackFoot_L": 0, "BackFoot_R": 0.5}`. On a bird the thigh hides in the feathers, and the joint you see halfway down is the hock. A bird 2.4 m tall walked well with `SECONDS` 0.9, `STRIDE` 0.55, `DOWN` 0.62, `CROUCH` 0.05, `LIFT` 0.18, and ran with 0.6, 0.8, 0.38, 0.10, 0.25 and `BOB` 0.04. Set `SHELL` to the height of the lower edge of the body feathers, so the legs don't drag the wings and tail about, then even out the thighs with `SMOOTH = 3` in [`rig-check.md`](rig-check.md).
 - Six or eight legs: add a `Mid…` leg to `BONES` and its foot to `FEET`. Legs that stick out sideways work the same: draw them that way in `BONES`. Insects move the first and last leg on one side with the middle leg on the other, then swap: `{"FrontFoot_L": 0, "MidFoot_R": 0, "BackFoot_L": 0, "FrontFoot_R": 0.5, "MidFoot_L": 0.5, "BackFoot_R": 0.5}`. Keep `STRIDE` under half a leg, and take the spine, neck and tail lines you have no bones for out of `SWAY`.
 - Run it once per clip with another `CLIP` name. `STRIDE = 0` with a slow `SWAY` makes an idle.
-- Attacks, falls and gallops need their own keyframes.
+- Attacks, falls and gallops need their own keyframes. Start each from the haunches, then the spine, then the head or claw (`game-feel` → `references/body-weight.md`).
 - Good for animals in the background or seen from a distance. The walk holds up better than the trot, which stays close to a quick walk and pinches the hock on a high step. An animal the camera follows needs hand-set keyframes on top.
 
 ## 4. Check it
