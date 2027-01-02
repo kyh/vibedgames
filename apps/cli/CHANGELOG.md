@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `vg playtest scripted` no longer fails a working game on a slow machine, such as Vibedgames' servers: it holds each step until the page has drawn enough frames, and compares the game's frames with the page's
+
 ## 0.18.0 — 2027-01-02
 
 - **Breaking:** `vg check` is gone: `vg check canvas` is `vg playtest canvas` and `vg check scripted-playtest` is `vg playtest scripted`
