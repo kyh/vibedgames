@@ -27,14 +27,14 @@ export interface Diagnostics {
    */
   pending?: number;
   /**
-   * For an online game: what `vg check net` compares across two pages to
+   * For an online game: what a two-page lag test compares to
    * measure the latency and jitter players see on each other.
    */
   net?: NetDiagnostics | null;
 }
 
 /**
- * One page's view of the room this frame, in world units. `vg check net`
+ * One page's view of the room this frame, in world units. A lag test
  * lines up each page's `self` with where the other page `drawn` it, so it
  * judges what was put on screen, whatever path drew it.
  */

@@ -160,7 +160,7 @@ vg playtest session list
 
 Two concurrent sessions are isolated: `p1` and `p2` each held their own page state against the same URL at the same time. So a two-client multiplayer check is possible, with two caveats:
 
-- Sync through the party server hasn't been exercised this way yet. Confirm both clients actually connected before trusting a finding.
+- Confirm both clients met before trusting a finding: `__VG_NET__.clients()` on each page gives its room and status (`multiplayer` skill → Local dev loop, step 4).
 - Concurrent WebGL sessions contend for the GPU (~8 run fine), so any _timing_ measured under contention is noise. Assert on state; take load/perf numbers serially in a fresh session — `canvas-determinism.md` § Headless Footguns.
 
 ## Install and Diagnostics

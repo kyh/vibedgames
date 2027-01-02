@@ -14,7 +14,7 @@ const CLI = fileURLToPath(new URL("../src/index.ts", import.meta.url));
 const HARNESS_FAILURE = 2;
 
 const run = (args: string[]) => {
-  const res = spawnSync(process.execPath, [CLI, "check", "scripted-playtest", ...args], {
+  const res = spawnSync(process.execPath, [CLI, "playtest", "scripted", ...args], {
     encoding: "utf-8",
     env: { ...inheritedEnv(), CI: "1", PATH: "" },
     timeout: 30_000,

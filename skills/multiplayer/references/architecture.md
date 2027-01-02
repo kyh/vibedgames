@@ -459,9 +459,9 @@ WebRTC of your own.
 - It doesn't speed up claims or tick rooms, which wait for the server's answer.
 - With `interest`, a modified client can read positions out of its range.
 - Each game has a monthly relay allowance; past it the WebSocket plays on,
-  mid-match. So a game must hold up without the relay: keep `Interpolator`, and
-  keep passing `vg check net`.
-- `relay: false` turns it off, to compare or to save upload.
+  mid-match. So a game must hold up without the relay: keep `Interpolator`.
+- `relay: false` turns it off: to save upload, or to run the latency pass
+  (SKILL.md → Local dev loop) as a player whose network blocks it.
 
 ## Lockstep and rollback: tick rooms
 
@@ -553,23 +553,8 @@ under reconnects, migrations and lag:
 
 ## Automated two-client check
 
-For lag, start with `vg check net` (SKILL.md → Local dev loop): it
-already runs two clients in a fresh room with lag and resend stalls on the
-party socket (Playwright WebSocket routing, frames delayed but never
-reordered), drives both from your playtest moves, and judges each two ways:
-what the page drew for the other player (from `__GAME_DIAGNOSTICS__.net`,
-lined up against the other page's own position frame by frame: latency, path
-error, uneven and frozen frames), and `window.__VG_NET__` — the SDK's count of
-`Interpolator` frames drawn past the newest update (starved) or frozen
-(stalled), and how far behind server time remotes were drawn. The first catches
-a body drawn without an `Interpolator`, which the SDK cannot see. It reports
-each page's frame rate and calls a page under 20 fps "too slow" rather than
-blaming the netcode; run it with a real GPU when you can. Runs vary: a run where
-the players fight, die and respawn has fewer moving frames to judge, so repeat
-a surprising result before acting on it.
-`--set-state <name>` calls a `__GAME_TEST_HOOKS__` state first, for a game whose
-menu stands between load and the room (`active-play` usually starts a solo run,
-so it isn't the default).
+For lag, start with the latency pass (SKILL.md → Local dev loop): two
+`vg playtest` sessions and the SDK's own counts in `window.__VG_NET__`.
 
 For everything else, write a harness: two headless browsers in one room, driven
 by Playwright. The traps, in the order they bite:

@@ -511,15 +511,20 @@ export const tools = {
     ),
   ...recipeTools,
   ...hostedTools,
-  check: asTool(appRouter.playtest.check, {
+  playtest_canvas: asTool(appRouter.playtest.canvas, {
     annotations: external,
-    name: "check",
-    title: "Check a built game",
+    name: "playtest_canvas",
+    title: "Check that a built game draws",
   }),
   playtest_run: asTool(appRouter.playtest.run, {
     annotations: external,
     name: "playtest_run",
     title: "Let a model playtest a built game",
+  }),
+  playtest_scripted: asTool(appRouter.playtest.scripted, {
+    annotations: external,
+    name: "playtest_scripted",
+    title: "Play a built game with scripted input",
   }),
   games_browse: asTool(appRouter.games.browse, {
     _meta: {

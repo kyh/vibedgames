@@ -23,7 +23,6 @@ export const mainCommand = defineCommand({
     job: lazy(async () => await import("./commands/generate.ts"), "jobCommand"),
     animation: lazy(async () => await import("./commands/animation.ts"), "animationCommand"),
     asset: lazy(async () => await import("./commands/asset.ts"), "assetCommand"),
-    check: lazy(async () => await import("./commands/check.ts"), "checkCommand"),
     completions: lazy(async () => await import("./commands/completions.ts"), "completionsCommand"),
     config: lazy(async () => await import("./commands/config.ts"), "configCommand"),
     credits: lazy(async () => await import("./commands/credits.ts"), "creditsCommand"),
@@ -42,7 +41,15 @@ export const mainCommand = defineCommand({
       return defineCommand({
         meta: playtestCommand.meta,
         subCommands: {
+          canvas: lazy(
+            async () => await import("./commands/playtest-tests.ts"),
+            "playtestCanvasCommand",
+          ),
           run: lazy(async () => await import("./commands/playtest-run.ts"), "playtestRunCommand"),
+          scripted: lazy(
+            async () => await import("./commands/playtest-tests.ts"),
+            "playtestScriptedCommand",
+          ),
         },
       });
     },
