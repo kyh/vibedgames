@@ -97,7 +97,8 @@ Fix what you find in the document itself.
    bigger prize further off, and not with a rule to explain or a route to work out. Dull
    play may scrape by, as long as bold play pays and feels better. A core that needs more
    than two sentences to explain has traded one flaw for a worse one.
-   Re-aiming at every new target is playing the game, not a shortcut.
+   Only play that ignores the board or the threat is a shortcut. Re-aiming at every new
+   target, or a rule of thumb that reads the board, is a player getting good.
 2. **Rejection gates** (`game-design-review`), those that paper can fail: no real decision
    in the first 30 seconds, a main mechanic the player can ignore, challenge that is
    only more things, rewards that change nothing, a space that shapes no decision.

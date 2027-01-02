@@ -41,7 +41,7 @@ const PARTS = {
   core: "the main thing you do is satisfying each time, asks for a real decision, and gets better as you get better at it",
   depth:
     "the fifth run surprises you, with new situations and choices. A game that has shown everything in two minutes gets 4 at most",
-  fair: "better play wins more often, and every loss is the player's own. If a routine that ignores most of the screen doesn't lose, or a replayed win wins again, it is 4 at most",
+  fair: "better play wins more often, and every loss is the player's own. If a routine that ignores what is on the screen doesn't lose, or a replayed win wins again, it is 4 at most",
   feel: "every input answers at once, and the main action still feels good after a hundred times. If a hit that matters has no answer you can see and hear, or the main action does the same however well you do it, it is 5 at most",
   look: "stills beside the references. If the blind lineup picked out this game's pictures as amateur, it is 5 at most",
   motion:

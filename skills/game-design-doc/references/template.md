@@ -241,10 +241,6 @@ Each one ends in something a person can play. One heading for each:
 - **Skills:** the ones to open for this milestone, in the order they are needed.
 - **Proof:** what the builder runs, and the result that counts as a pass. Then, on its
   own line, what only people can show. The builder reports that part as open and goes on.
-  M1 has three passes that weigh the same: dull play doesn't win as well as good play; a
-  fresh agent who has read nothing plays it, or watches it played, and can say within 30
-  seconds what the goal is and what the main action does; and that agent would go again
-  because the action itself feels good. Without people at hand, that agent is the newcomer.
 - **If it fails:** what is changed or cut. For M1: what would end the project.
 ```
 
@@ -254,6 +250,15 @@ A good default order:
    depends on, with no menus and no art. `game-playbook`, the engine skill, `game-feel`,
    `playtest`. If it has to be judged on a phone, say how it gets there: the local
    network, or a test address, which is public and needs the person's yes.
+   Its Proof has three passes that weigh the same:
+   - dull play that ignores the board or the threat doesn't win as well as good play;
+   - a fresh agent who has read nothing plays it, or watches it played, and says within
+     30 seconds what the goal is and what the main action does;
+   - that agent would go again, because the action itself feels good.
+
+   Keep the proof as small as the prototype: a couple of scripted players, one filmed
+   run, no tests for code that is thrown away, and never longer than the building took.
+
 2. **One finished slice**: one level or one minute with its real look, sound and
    screens, from title to retry, laid out to teach as The first minute says. It proves the style and the cost of making assets.
    `art-style` and the direction skill first, then the asset skills, `audio`,
