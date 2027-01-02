@@ -158,7 +158,9 @@ failure: they look, move and sound different without reading anything, and doing
 it better does more. Watch what was hit as well as what hit it. Where the references library has a capture of the
 same kind of moment (`vg references search "…" --kind capture`), judge against its
 frames at the same milliseconds. Something that animates but has no weight (no anticipation,
-no impact frame, no recovery) is a FAIL.
+no impact frame, no recovery, hands that move before the hips, steps with no
+weight shift, a body that stops all at once, even spacing) is a FAIL; name which
+(`game-feel` → `references/body-weight.md`).
 
 ### Taste critic
 

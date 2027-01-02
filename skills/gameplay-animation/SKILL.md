@@ -108,6 +108,12 @@ Store handles for the moving joints and their rest transforms. Convert
 pointer coordinates into the head's local space before clamping pupil travel.
 Mirror the art separately from labels. Keep joint count small for crowds.
 
+Move the joints in order, or the character looks like a puppet: torso, then
+shoulder, then elbow, then hand, 20–60 ms apart, with the torso leaning over the
+standing foot before the other one lifts. They stop in the same order. The five
+causes of a light-looking move and their numbers: `game-feel` →
+`references/body-weight.md`.
+
 Pose at both rotation limits, mirrored and during a blink. Check contacts,
 hidden seams, silhouette and click bounds. Animate the
 rig with the rules above and destroy the root when its actor leaves.

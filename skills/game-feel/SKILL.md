@@ -1,6 +1,6 @@
 ---
 name: game-feel
-description: "Tune how a game feels — input forgiveness (coyote time, input buffering), movement curves, hitstop, screen shake, squash and stretch, camera, stick curves and aim assist, audio feel — with concrete numbers. Use for a jump, dash or hit, or to find what an existing game that feels off is missing."
+description: "Tune how a game feels — input forgiveness (coyote time, input buffering), movement curves, hitstop, screen shake, squash and stretch, body weight (anticipation, kinetic chain, weight shift, overlapping action, spacing), camera, stick curves and aim assist, audio feel — with concrete numbers. Use for a jump, dash or hit, when a character moves light, floaty, stiff or like a puppet, or to find what an existing game that feels off is missing."
 ---
 
 # Tune game feel
@@ -30,6 +30,10 @@ isn't fixed-step.
 Building a jump, dash, wall move, grid mover, falling-block, fighting or melee
 control? Read [references/movement-recipes.md](references/movement-recipes.md)
 first: jump physics derived from height and time, and each genre's input rules.
+
+Animating a body, or fixing one that looks light, floaty or like a puppet? Read
+[references/body-weight.md](references/body-weight.md): the five causes, their
+numbers, and code that writes a swing and measures one.
 
 **Compare with a real moment, not a memory of one.**
 `vg references search "boss slam" --kind capture` finds recordings of games, and
@@ -181,7 +185,8 @@ Working method:
   have no web API: don't promise them.
 - **Weight / heft** is all of these at once: slower acceleration,
   anticipation, longer hitstop, a lower sound, a camera kick, a longer
-  recovery. Tune them together, never mass alone.
+  recovery. Tune them together, never mass alone. In the body itself it is the
+  order of movement: `references/body-weight.md`.
 - **Telegraphing**: an attack the player should dodge winds up ≥300–500 ms
   (reaction ≈250 ms) with pose, sound and colour (`level-design`,
   `3d-action`).
