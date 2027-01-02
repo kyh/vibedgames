@@ -2,6 +2,9 @@ import { PartySocket } from "partysocket";
 
 import { trackClient } from "./net-stats.ts";
 import { applyPatch, cloneJson, clonePatch, diffState, readPatch } from "./patch.ts";
+import { Relay } from "./relay.ts";
+import { readPacket, RelayFeed } from "./relay-feed.ts";
+import { RelaySender } from "./relay-sender.ts";
 import { RemoteClock, relearnAllClocks } from "./remote-clock.ts";
 import { avoidRoom, clearSeat, randomId, readBrowserId, readSeat, saveSeat } from "./seat.ts";
 import { defaultHost, isOfflineRequested, ROOM_PARTY } from "./server.ts";
@@ -17,6 +20,7 @@ import type {
   PatchOp,
   Player,
   PlayerMap,
+  RelayedMessage,
   Removal,
   RoomInfo,
   RoomRules,
@@ -38,7 +42,13 @@ import {
   TIME_PROBE_INTERVAL_MS,
 } from "./types.ts";
 import type { MultiplayerSchemas, SchemaViolation } from "./validation.ts";
-import { MAX_MESSAGE_BYTES, parseJson } from "./validation.ts";
+import {
+  findStructuralIssue,
+  isJsonString,
+  MAX_MESSAGE_BYTES,
+  parseJson,
+  withinLimits,
+} from "./validation.ts";
 
 const SERVER_MESSAGE_TYPES = {
   claim: true,
@@ -51,6 +61,9 @@ const SERVER_MESSAGE_TYPES = {
   player_left: true,
   player_state: true,
   player_visibility: true,
+  relay_answer: true,
+  relay_close: true,
+  relay_open: true,
   removed: true,
   room_full: true,
   room_info: true,
@@ -60,15 +73,23 @@ const SERVER_MESSAGE_TYPES = {
   time: true,
 } satisfies Record<ServerMessage["type"], true>;
 
+const BARE_MESSAGES = {
+  ping: true,
+  relay_close: true,
+} satisfies Record<Exclude<ServerMessage, { data: unknown }>["type"], true>;
+
 const isServerMessage = (value: unknown): value is ServerMessage =>
   value instanceof Object &&
   "type" in value &&
   String(value.type) === value.type &&
   Object.hasOwn(SERVER_MESSAGE_TYPES, value.type) &&
-  (value.type === "ping" || "data" in value);
+  (Object.hasOwn(BARE_MESSAGES, value.type) || "data" in value);
 
 const normalizeIds = (ids: string | string[] | undefined) =>
   ids === undefined ? undefined : [ids].flat();
+
+const MAX_RELAY_RETRIES = 3;
+const RELAY_RETRY_MS = 5000;
 
 type OutboxItem =
   | { kind: "shared" }
@@ -307,6 +328,13 @@ export class MultiplayerClient {
   private snapshot: MultiplayerSnapshot | null = null;
   private readonly untrack: () => void;
   private _onEvent: MultiplayerOptions["onEvent"];
+  private relay: Relay | null = null;
+  private relayOffered = false;
+  private relayTries = 0;
+  private relayTimer: ReturnType<typeof setTimeout> | null = null;
+  private relayFlush = false;
+  private readonly outgoing = new RelaySender();
+  private readonly feeds = new Map<string, RelayFeed>();
   private _onClaim: MultiplayerOptions["onClaim"];
   private _onTick: MultiplayerOptions["onTick"];
   private _myState: JsonRecord = {};
@@ -419,7 +447,191 @@ export class MultiplayerClient {
     return socket;
   }
 
+  private openRelay() {
+    const me = this._playerId;
+    const company = Object.keys(this._players).some((id) => id !== me);
+
+    if (
+      this.relay !== null ||
+      this.relayTimer !== null ||
+      !this.relayOffered ||
+      !company ||
+      this.options.relay === false
+    ) {
+      return;
+    }
+
+    this.relay = Relay.start({
+      drop: (id) => {
+        this.send({ data: { id }, type: "relay_drop" });
+      },
+      failed: () => {
+        this.retryRelay();
+      },
+      offer: (sdp) => {
+        this.send({ data: { sdp }, type: "relay_offer" });
+      },
+      ready: () => {
+        this.send({ type: "relay_ready" });
+      },
+      receive: (packet, from) => {
+        this.hearRelay(packet, from);
+      },
+    });
+  }
+
+  private closeRelay() {
+    this.stopRelay();
+    this.feeds.clear();
+  }
+
+  private stopRelay() {
+    this.relay?.close();
+    this.relay = null;
+
+    if (this.relayTimer !== null) {
+      clearTimeout(this.relayTimer);
+      this.relayTimer = null;
+    }
+  }
+
+  private retryRelay() {
+    this.relay?.close();
+    this.relay = null;
+    this.relayTries += 1;
+
+    if (this.relayTimer === null && this.relayTries <= MAX_RELAY_RETRIES) {
+      this.relayTimer = setTimeout(() => {
+        this.relayTimer = null;
+        this.openRelay();
+      }, RELAY_RETRY_MS * this.relayTries);
+    }
+  }
+
+  private sendToPeers(raw: string, n: number, to?: string[]) {
+    this.socket?.send(raw);
+
+    if (this.relay === null || this._connectionStatus !== "connected") {
+      return;
+    }
+
+    this.outgoing.add(n, raw, to);
+
+    if (!this.relayFlush) {
+      this.relayFlush = true;
+      queueMicrotask(() => {
+        this.relayFlush = false;
+        this.flushRelay();
+      });
+    }
+  }
+
+  private flushRelay() {
+    for (const audience of ["all", "host"] as const) {
+      if (this.relay?.isOpen(audience) === true) {
+        const packet = this.outgoing.pack(audience, this._hostId);
+
+        if (packet !== null) {
+          void this.relay.send(audience, packet);
+        }
+      }
+    }
+
+    this.outgoing.settle();
+  }
+
+  private feedOf(id: string) {
+    const feed = this.feeds.get(id) ?? new RelayFeed();
+    this.feeds.set(id, feed);
+
+    return feed;
+  }
+
+  private hearRelay(packet: string, from: string) {
+    if (from in this._players && this._connectionStatus === "connected") {
+      this.feedOf(from).hold(readPacket(packet));
+
+      if (this.drainFeed(from)) {
+        this.notify();
+      }
+    }
+  }
+
+  private drainFeed(from: string) {
+    const me = this._playerId;
+    const feed = this.feeds.get(from);
+
+    return (
+      me !== null &&
+      feed !== undefined &&
+      feed.drain(me, (message) => this.applyRelayed(message, from))
+    );
+  }
+
+  private applyRelayed(message: RelayedMessage, from: string) {
+    switch (message.type) {
+      case "state_patch": {
+        const ops = readPatch(message.data);
+
+        if (from !== this._hostId || !Array.isArray(ops)) {
+          return false;
+        }
+
+        this.mergeSharedState(ops);
+
+        return true;
+      }
+
+      case "player_state_patch": {
+        if (
+          findStructuralIssue(message.data) !== null ||
+          !withinLimits(message.data, this.options.limits)
+        ) {
+          return false;
+        }
+
+        if (this.isHost || this._players[from]?.visible !== false) {
+          this.mergePlayerState(from, message.data);
+        }
+
+        return true;
+      }
+
+      default: {
+        const { event, payload } = message.data;
+
+        if (!isJsonString(event)) {
+          return false;
+        }
+
+        this._onEvent?.(event, payload ?? null, from);
+
+        return true;
+      }
+    }
+  }
+
+  private reach(from: string | null, n: number | undefined) {
+    if (from === null || from === this._playerId || n === undefined) {
+      return true;
+    }
+
+    const feed = this.relay === null ? this.feeds.get(from) : this.feedOf(from);
+
+    return feed?.reach(n) ?? true;
+  }
+
+  private dropEarlyWorld() {
+    const feed = this.feeds.get(this._hostId ?? "");
+
+    if (feed?.early.some((message) => message.type === "state_patch") === true) {
+      this._sharedState = toRecord(cloneJson(this.shadow));
+      feed.forgetEarly();
+    }
+  }
+
   private hangUp() {
+    this.closeRelay();
     const { socket } = this;
 
     if (!socket) {
@@ -993,7 +1205,21 @@ export class MultiplayerClient {
     }
 
     this.flushOutbox();
-    this.send({ data: emitData(event, payload, to, except), type: "emit" });
+    this.emit(emitData(event, payload, to, except));
+  }
+
+  private emit(data: EmitData) {
+    const n = this.outgoing.next();
+    const message: ClientMessage = { data, n, type: "emit" };
+    const hidden = data.except?.some((id) => id !== this._playerId) === true;
+
+    this.sendToPeers(JSON.stringify(message), n, data.to ?? (hidden ? [] : undefined));
+  }
+
+  private sendMyState(data: JsonRecord) {
+    const n = this.outgoing.next();
+    const message: ClientMessage = { data, n, type: "player_state_patch" };
+    this.sendToPeers(JSON.stringify(message), n);
   }
 
   /**
@@ -1227,10 +1453,10 @@ export class MultiplayerClient {
         this.sendSharedDiff();
       } else if (item.kind === "player") {
         if (!this.dropped) {
-          this.send({ data: item.patch, type: "player_state_patch" });
+          this.sendMyState(item.patch);
         }
       } else {
-        this.send({ data: item.data, type: "emit" });
+        this.emit(item.data);
       }
     }
   }
@@ -1251,7 +1477,8 @@ export class MultiplayerClient {
       return;
     }
 
-    const message: ClientMessage = { data: ops, type: "state_patch" };
+    const n = this.outgoing.next();
+    const message: ClientMessage = { data: ops, n, type: "state_patch" };
     const raw = JSON.stringify(message);
 
     const read =
@@ -1272,7 +1499,7 @@ export class MultiplayerClient {
       return;
     }
 
-    this.socket?.send(raw);
+    this.sendToPeers(raw, n);
     this.shadow = applyPatch(this.shadow, clonePatch(ops));
   }
 
@@ -1399,6 +1626,7 @@ export class MultiplayerClient {
   }
 
   private applySync(data: Extract<ServerMessage, { type: "sync" }>["data"]) {
+    this.closeRelay();
     const wasHere = this._playerId !== null;
     const wasHost = this._hostId !== null && this._hostId === this._playerId;
 
@@ -1454,8 +1682,11 @@ export class MultiplayerClient {
     this.maybeSeedInitialState(data.hostId);
     this.sendSharedDiff();
 
+    this.relayOffered = data.relay === true;
+    this.relayTries = 0;
     this.syncMyState(!wasHere && data.resumed === true);
     this.reportClaimChanges(claimsBefore);
+    this.openRelay();
   }
 
   private startProbes() {
@@ -1483,7 +1714,7 @@ export class MultiplayerClient {
         ...this._players,
         [id]: { ...this._players[id], id, state: this._myState },
       };
-      this.send({ data: this._myState, type: "player_state_patch" });
+      this.sendMyState(this._myState);
     }
 
     if (resumed) {
@@ -1617,37 +1848,35 @@ export class MultiplayerClient {
       }
 
       case "player_joined": {
-        this._players = { ...this._players, [message.data.id]: message.data };
+        this.applyJoined(message.data);
 
         return true;
       }
 
       case "player_left": {
-        const { [message.data.id]: _left, ...remaining } = this._players;
-        this._players = remaining;
+        this.applyLeft(message.data.id);
 
         return true;
       }
 
       case "host": {
-        this.adoptHost(message.data.id, message.data.term);
-        this.maybeSeedInitialState(message.data.id);
+        this.applyHost(message.data.id, message.data.term);
 
         return true;
       }
 
       case "state_patch": {
-        return this.applyStatePatch(message.data);
+        return this.applyStatePatch(message.data, message.n);
       }
 
       case "player_state": {
-        this.mergePlayerState(message.data.id, message.data.state);
+        this.applyPlayerState(message);
 
         return true;
       }
 
       case "player_connection": {
-        this.patchPlayer(message.data.id, { connected: message.data.connected });
+        this.applyConnection(message.data.id, message.data.connected);
 
         return true;
       }
@@ -1659,7 +1888,7 @@ export class MultiplayerClient {
       }
 
       case "event": {
-        this._onEvent?.(message.data.event, message.data.payload, message.data.from);
+        this.applyEvent(message);
 
         return true;
       }
@@ -1707,26 +1936,120 @@ export class MultiplayerClient {
       }
 
       default: {
-        return true;
+        return this.applyRelaySignal(message);
       }
     }
   }
 
-  private applyStatePatch(ops: PatchOp[]) {
-    if (!Array.isArray(ops)) {
-      return false;
+  private applyRelaySignal(
+    message: Extract<ServerMessage, { type: "relay_answer" | "relay_close" | "relay_open" }>,
+  ) {
+    if (message.type === "relay_open") {
+      this.relay?.open(message.data);
+    } else if (message.type === "relay_close") {
+      this.relayOffered = false;
+      this.stopRelay();
+    } else {
+      void this.relay?.answer(message.data.sdp);
     }
 
+    return false;
+  }
+
+  private applyJoined(player: Player) {
+    this._players = { ...this._players, [player.id]: player };
+    this.feeds.delete(player.id);
+    this.openRelay();
+  }
+
+  private applyLeft(id: string) {
+    const { [id]: _left, ...remaining } = this._players;
+    this._players = remaining;
+    this.relay?.forget(id);
+    this.feeds.delete(id);
+  }
+
+  private applyHost(id: string, term: string | null | undefined) {
+    if (id !== this._hostId) {
+      this.dropEarlyWorld();
+
+      if (this.isHost) {
+        this.relay?.stepDown();
+      }
+    }
+
+    this.adoptHost(id, term);
+    this.drainFeed(id);
+    this.maybeSeedInitialState(id);
+  }
+
+  private applyConnection(id: string, connected: boolean) {
+    this.patchPlayer(id, { connected });
+
+    if (connected) {
+      this.feeds.delete(id);
+    }
+  }
+
+  private applyEvent({ data, n }: Extract<ServerMessage, { type: "event" }>) {
+    if (this.reach(data.from, n)) {
+      this._onEvent?.(data.event, data.payload, data.from);
+    }
+
+    this.drainFeed(data.from);
+  }
+
+  private mergeSharedState(ops: PatchOp[]) {
     this.remoteStateSeen = true;
     const merged = applyPatch(this._sharedState, ops);
 
     if (this.passesSchema("sharedState", "incoming", merged)) {
       this._sharedState = merged;
     }
+  }
+
+  private applyStatePatch(ops: PatchOp[], n: number | undefined) {
+    if (!Array.isArray(ops)) {
+      return false;
+    }
+
+    const host = this._hostId;
+
+    if (this.reach(host, n)) {
+      this.mergeSharedState(ops);
+    }
 
     this.shadow = applyPatch(this.shadow, clonePatch(ops));
 
+    if (host !== null) {
+      if (n === undefined) {
+        this.replayEarly(host, "state_patch");
+      }
+
+      this.drainFeed(host);
+    }
+
     return true;
+  }
+
+  private applyPlayerState({ data, n }: Extract<ServerMessage, { type: "player_state" }>) {
+    if (this.reach(data.id, n) || data.whole === true) {
+      this.mergePlayerState(data.id, data.state);
+    }
+
+    if (data.whole === true) {
+      this.replayEarly(data.id, "player_state_patch");
+    }
+
+    this.drainFeed(data.id);
+  }
+
+  private replayEarly(from: string, type: RelayedMessage["type"]) {
+    for (const message of this.feeds.get(from)?.early ?? []) {
+      if (message.type === type) {
+        this.applyRelayed(message, from);
+      }
+    }
   }
 
   private leaveRemoved(removal: Removal) {

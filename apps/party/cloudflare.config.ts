@@ -8,6 +8,7 @@ const worker = defineWorker({
   entrypoint,
   exports: {
     VgLobby: exports.durableObject({ storage: "sqlite" }),
+    VgRelayMeter: exports.durableObject({ storage: "sqlite" }),
     // WARNING: the live VgServer namespace is key-value backed; never switch production to sqlite.
     VgServer: exports.durableObject({ storage: "legacy-kv" }),
   },
@@ -23,12 +24,16 @@ export default defineConfig(({ isPreview }) => ({
   worker: {
     ...worker,
     env: {
+      REALTIME_APP_ID: bindings.secret(),
+      REALTIME_APP_TOKEN: bindings.secret(),
       VgLobby: bindings.durableObject({ exportName: "VgLobby" as const, worker }),
+      VgRelayMeter: bindings.durableObject({ exportName: "VgRelayMeter" as const, worker }),
       VgServer: bindings.durableObject({ exportName: "VgServer" as const, worker }),
     },
     exports: isPreview
       ? {
           VgLobby: exports.durableObject({ storage: "sqlite" }),
+          VgRelayMeter: exports.durableObject({ storage: "sqlite" }),
           VgServer: exports.durableObject({ storage: "sqlite" }),
         }
       : worker.exports,

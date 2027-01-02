@@ -277,6 +277,11 @@ for (const proto of [globalThis.WebGLRenderingContext?.prototype, globalThis.Web
 }
 `;
 
+const SOCKET_ONLY = `
+delete globalThis.RTCPeerConnection;
+delete globalThis.webkitRTCPeerConnection;
+`;
+
 const readNet = async (page: Page) =>
   await page.evaluate(() => {
     const probe = globalThis.__VG_NET__;
@@ -300,6 +305,7 @@ const waitForPlayer = async (page: Page, deadline: number) => {
 
 const openClient = async (browser: Browser, url: string, options: Options) => {
   const context = await browser.newContext({ viewport: options.viewport });
+  await context.addInitScript({ content: SOCKET_ONLY });
   await context.addInitScript({ content: COUNT_FRAMES });
 
   if (options.noDraw) {

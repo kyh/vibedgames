@@ -446,6 +446,23 @@ outlive their owner (an eaten pellet stays eaten) and arrive in the join sync;
 `ttlMs` releases a short hold automatically. The host still applies the effect
 (score, respawn timer) when it hears the grant: the claim settles who, not what.
 
+## Lost packets: the relay
+
+On a lossy connection a WebSocket holds everything behind a lost packet until
+the resend lands. The client gets round this by itself: what players send each
+other also goes through Cloudflare on a channel that never waits, and the first
+copy to land is applied, once and in order. Write no code for it, and don't add
+WebRTC of your own.
+
+- Keep sending positions as state at 15-20 Hz, small. Messages over 12,000
+  characters take the WebSocket alone.
+- It doesn't speed up claims or tick rooms, which wait for the server's answer.
+- With `interest`, a modified client can read positions out of its range.
+- Each game has a monthly relay allowance; past it the WebSocket plays on,
+  mid-match. So a game must hold up without the relay: keep `Interpolator`, and
+  keep passing `vg check net`.
+- `relay: false` turns it off, to compare or to save upload.
+
 ## Lockstep and rollback: tick rooms
 
 A deterministic game (fighting, pong, RTS) can skip the host entirely: pass

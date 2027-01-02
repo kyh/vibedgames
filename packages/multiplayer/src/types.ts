@@ -64,6 +64,12 @@ export interface MultiplayerOptions {
    */
   keepSeat?: boolean;
   /**
+   * Everything players send each other also takes a second path, which a lost
+   * packet can't hold up. It opens by itself when the server offers it and needs
+   * nothing from the game. Set `false` to use the room's socket alone.
+   */
+  relay?: boolean;
+  /**
    * List the room in this lobby: `listRooms` shows it, and `quickMatch` sends
    * players to it while it has room. A room takes its lobby from its first
    * admitted client and keeps it until it empties, like its other rules, so
@@ -277,6 +283,28 @@ export const MAX_KICK_REASON_CHARS = 200;
 /** Bans a room holds at most; past it the oldest lapses. */
 export const MAX_BANS = 256;
 
+/** Who reads a relay channel: every player, or the host alone. */
+export type RelayAudience = "all" | "host";
+
+/** A relay channel to open: another player's, or one of this player's own (`from` null). */
+export interface RelayChannel {
+  from: string | null;
+  id: number;
+  audience: RelayAudience;
+}
+
+/** How a relay channel delivers; the server and both ends of it must agree. */
+export const RELAY_DELIVERY = { maxRetransmits: 0, ordered: false } as const;
+
+/** Largest message the relay carries (characters of JSON); a bigger one takes the socket alone. */
+export const MAX_RELAY_ITEM_CHARS = 12_000;
+
+/** What one player may send another through the relay each second, packed and unpacked together, before it is muted there. */
+export const MAX_RELAY_BYTES_PER_S = 768_000;
+
+/** Players past this many in a room trade relay channels with the host only. */
+export const MAX_RELAY_PEERS = 16;
+
 /** Why this client is out of its room (see `MultiplayerClient.kick`). */
 export interface Removal {
   /** The room won't admit this browser again until it empties. */
@@ -358,10 +386,21 @@ export interface SendEventOptions {
   coalesce?: boolean;
 }
 
-export type ClientMessage =
-  | { type: "state_patch"; data: PatchOp[] }
+/** What a player sends the others: the messages the relay carries too. */
+export type RelayedMessage =
+  | { type: "state_patch"; data: JsonValue[] }
   | { type: "player_state_patch"; data: JsonRecord }
-  | { type: "emit"; data: { event: string; payload: JsonValue; to?: string[]; except?: string[] } }
+  | { type: "emit"; data: JsonRecord };
+
+/** `n` numbers what this player sends the others, so a receiver can match the relay's copy. */
+export type ClientMessage =
+  | { type: "state_patch"; data: PatchOp[]; n?: number }
+  | { type: "player_state_patch"; data: JsonRecord; n?: number }
+  | {
+      type: "emit";
+      data: { event: string; payload: JsonValue; to?: string[]; except?: string[] };
+      n?: number;
+    }
   | { type: "heartbeat" }
   | { type: "pong" }
   | { type: "time"; data: { c: number } }
@@ -371,7 +410,10 @@ export type ClientMessage =
   | { type: "input"; data: { v: JsonValue; n?: number } }
   | { type: "room_info"; data: Partial<RoomInfo> }
   | { type: "kick"; data: { id: string; ban: boolean; reason?: string } }
-  | { type: "start_match" };
+  | { type: "start_match" }
+  | { type: "relay_offer"; data: { sdp: string } }
+  | { type: "relay_ready" }
+  | { type: "relay_drop"; data: { id: number } };
 
 /** How often the SDK sends a heartbeat (ms). */
 export const HEARTBEAT_INTERVAL_MS = 2000;
@@ -418,19 +460,24 @@ export type ServerMessage =
         info: RoomInfo;
         /** This connection took back a seat the room was holding. */
         resumed?: boolean;
+        /** The server can open the relay. */
+        relay?: boolean;
       };
     }
   | { type: "player_joined"; data: Player }
   | { type: "player_left"; data: { id: string } }
   | { type: "host"; data: { id: string; term?: string | null } }
-  | { type: "state_patch"; data: PatchOp[] }
-  | { type: "player_state"; data: { id: string; state: JsonRecord } }
+  | { type: "state_patch"; data: PatchOp[]; n?: number }
+  | { type: "player_state"; data: { id: string; state: JsonRecord; whole?: boolean }; n?: number }
   | { type: "player_connection"; data: { id: string; connected: boolean } }
   | { type: "player_visibility"; data: { id: string; visible: boolean } }
-  | { type: "event"; data: { event: string; payload: JsonValue; from: string } }
+  | { type: "event"; data: { event: string; payload: JsonValue; from: string }; n?: number }
   | { type: "room_full"; data: { room: string; capacity: number; locked?: boolean } }
   | { type: "room_info"; data: RoomInfo }
   | { type: "removed"; data: Removal }
+  | { type: "relay_answer"; data: { sdp: string } }
+  | { type: "relay_open"; data: RelayChannel[] }
+  | { type: "relay_close" }
   | { type: "ping" }
   | { type: "time"; data: { c: number; s: number } }
   | { type: "claim"; data: { key: string; owner: string | null; until?: number } }

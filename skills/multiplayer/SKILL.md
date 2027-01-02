@@ -10,8 +10,10 @@ Add real-time multiplayer to any browser game with `@vibedgames/multiplayer`.
 ## Install
 
 ```sh
-npm install @vibedgames/multiplayer
+npm install @vibedgames/multiplayer@latest
 ```
+
+Run it on an existing game too, then deploy again: 0.5.0 and later keep players moving through lost packets (the relay, below), with no code change.
 
 ## Two entry points
 
@@ -37,6 +39,8 @@ The SDK also ships the netcode pieces every real-time game needs. Use them rathe
 - `Interpolator` — **entity interpolation**: render remote players ~100 ms in the past from those stamps; its `RemoteClock` is the **jitter buffer**, learning each sender's relay delay. Every clock relearns itself when your own connection comes back; `client.hostClock` is the one clock for everything a host snapshot carries, and relearns itself when the host changes.
 - `Reconciler` — **server reconciliation** for **client-side prediction**: correct a guest's own predicted body against the host's copy, so it never **rubber-bands**.
 - `vg check net` — two clients through a lagged, lossy socket; it measures the **latency** and **jitter** of what each page actually drew for the other, from `__GAME_DIAGNOSTICS__.net`.
+
+The client handles **packet loss** itself. Positions, shared state and events also travel through a **relay** (WebRTC **data channels** through Cloudflare, unordered and never resent), so one lost packet no longer freezes everyone behind it. It is on by default on `party.vibedgames.com` and falls back to the WebSocket where it can't open. Add no WebRTC or **UDP** transport, peer-to-peer library or resend scheme of your own. It is no substitute for `Interpolator`: packets still land unevenly.
 
 And the party server runs the services no single client can do fairly:
 
@@ -205,7 +209,7 @@ setSpawn(SPAWNS[idx]);
 
 - [references/react.md](references/react.md) — React hooks: `useMultiplayerRoom`/`useMultiplayerState`/`usePlayerState`, targeted + coalesced events, room metadata. Open for a React game.
 - [references/engines.md](references/engines.md) — `MultiplayerClient` in a game loop, read-vs-subscribe rule, Phaser and Three.js examples. Open for any non-React game.
-- [references/architecture.md](references/architecture.md) — `net/` adapter layer, host-side seeding, offline ≠ solo, throttling (`FixedRate`), reconnection UX (offline fallback, stale host), pause in an online game, latency (`Interpolator` for remotes, `Reconciler` for your own predicted body, `bodyDrive`), claims, tick rooms (lockstep/rollback), interest, limits, the automated two-client check, schema discipline + validation. Open before writing `net/`, and whenever a room freezes, rubber-bands, lags, or resets.
+- [references/architecture.md](references/architecture.md) — `net/` adapter layer, host-side seeding, offline ≠ solo, throttling (`FixedRate`), reconnection UX (offline fallback, stale host), pause in an online game, latency (`Interpolator` for remotes, `Reconciler` for your own predicted body, `bodyDrive`), lost packets (the relay), claims, tick rooms (lockstep/rollback), interest, limits, the automated two-client check, schema discipline + validation. Open before writing `net/`, and whenever a room freezes, rubber-bands, lags, or resets.
 
 ## Local dev loop (two tabs, one room)
 
@@ -228,7 +232,9 @@ setSpawn(SPAWNS[idx]);
    }
    ```
 
-   Per page it reports how late the other player's body was drawn, how far off its path, and the share of moving frames drawn **uneven** (speed off by over half) or **frozen**, plus `Interpolator` starvation and how far behind server time remotes were drawn. Smooth is frozen ≤ 5% and uneven ≤ 20%, with the other body **missing** (alive, not drawn) in ≤ 2% of frames; a body that never moved is not judged, so drive it. Exit 0 is smooth; 1 is choppy, stalling or never connected; 3 means it couldn't judge (no `net` diagnostics and nothing drawn through `Interpolator`, or the machine ran a page under 20 fps; with no GPU, as in most containers, add `--no-draw` for a WebGL game: its draws become no-ops and everything else runs). It needs `playwright` in the game project, a `?room=` query param (rename with `--room-param`), play that starts without clicks, and keys from your `window.__GAME_PLAYTEST__` moves (else arrows + WASD). Expect about 300 ms of latency on a clean 80 ms route (two relay hops plus the buffer) and 400–450 ms at 2% loss, where the buffer grows to ride out resends instead of freezing. By hand, the same pass is DevTools → Network → a custom ~200 ms latency profile (it applies to WebSockets) in one of two tabs. Localhost's ~0 ms round trip hides jitter, rubber-banding and event/state races; this is where they show.
+   The check turns the relay off, so it judges the harder case: a player whose browser or network can't open it.
+
+   Per page it reports how late the other player's body was drawn, how far off its path, and the share of moving frames drawn **uneven** (speed off by over half) or **frozen**, plus `Interpolator` starvation and how far behind server time remotes were drawn. Smooth is frozen ≤ 5% and uneven ≤ 20%, with the other body **missing** (alive, not drawn) in ≤ 2% of frames; a body that never moved is not judged, so drive it. Exit 0 is smooth; 1 is choppy, stalling or never connected; 3 means it couldn't judge (no `net` diagnostics and nothing drawn through `Interpolator`, or the machine ran a page under 20 fps; with no GPU, as in most containers, add `--no-draw` for a WebGL game: its draws become no-ops and everything else runs). It needs `playwright` in the game project, a `?room=` query param (rename with `--room-param`), play that starts without clicks, and keys from your `window.__GAME_PLAYTEST__` moves (else arrows + WASD). Expect about 300 ms of latency on a clean 80 ms route (two relay hops plus the buffer) and 400–450 ms at 2% loss, where the buffer grows to ride out resends instead of freezing. By hand, the same pass is DevTools → Network → a custom ~200 ms latency profile in one of two tabs, with `relay: false` in the client's options for the test (the profile slows WebSockets, not the relay). Localhost's ~0 ms round trip hides jitter, rubber-banding and event/state races; this is where they show.
 
 5. **Automated two-client check:** a Playwright harness with two headless contexts in one room — run one suite at a time, unique room id per run, `client.destroy()` before closing a context, assert on both clients' state. The full trap list — GPU flags, grace/eviction timing, blips vs leaves, virtual time — is in [references/architecture.md](references/architecture.md) → Automated two-client check.
 
@@ -285,6 +291,7 @@ phone in the room. Until then, the feature is "works locally".
 - ❌ **Letting the host settle races.** A guest's pickup waits a round trip and the host wins every tie. Use `client.claim(key)`.
 - ❌ **Making a guest wait for the host to move its own character.** That is a full round trip of input lag. Predict locally and correct with `Reconciler` — against where the body _was_, never where it is now.
 - ❌ **`acc = 0` or `frame % n` send throttles.** They drift, alternate gap lengths, or scale with refresh rate. Use `FixedRate`.
+- ❌ **Bolting on WebRTC or a peer-to-peer library to beat lag.** The client already sends through a relay that skips lost packets; a second transport brings a second order of events, and peer-to-peer shows players each other's IP address.
 - ❌ **Arrays for collections that grow and shrink.** Shared state diffs to the leaf, so a world written every tick sends only what moved — but an array that changes length is re-sent whole. Key collections by id (`units: { u7: {...} }`). Player state is coarser still: `updateMyState` re-sends any object or array key in full on every call, so keep it to flat primitives.
 - ❌ **Welding multiplayer into Phaser scene `update()`.** Use the adapter pattern. Single-player should still work after `rm -rf net/`.
 - ❌ **No connection-state UI.** A disconnected game looks identical to a frozen one. Render the status.
