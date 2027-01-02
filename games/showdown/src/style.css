@@ -385,48 +385,6 @@ body.touch #super .core {
     bottom: calc(220px + var(--sa-b));
   }
 }
-.stick {
-  opacity: 0.4;
-  will-change: transform;
-  width: 0;
-  height: 0;
-  transition: opacity 0.15s;
-  position: absolute;
-  top: 0;
-  left: 0;
-}
-.stick.used {
-  opacity: 0;
-}
-.stick.on {
-  opacity: 0.95;
-}
-.stick:before {
-  content: "";
-  background: #173e3559;
-  border: 4px solid #fffc;
-  border-radius: 50%;
-  width: 124px;
-  height: 124px;
-  position: absolute;
-  top: -62px;
-  left: -62px;
-}
-.stick i {
-  background: var(--paper);
-  border: 4px solid var(--ink);
-  border-radius: 50%;
-  width: 58px;
-  height: 58px;
-  display: block;
-  position: absolute;
-  top: -29px;
-  left: -29px;
-  box-shadow: 0 4px #00000059;
-}
-#stick-aim i {
-  background: var(--ember);
-}
 #super.ready {
   box-shadow:
     0 3px #0006,

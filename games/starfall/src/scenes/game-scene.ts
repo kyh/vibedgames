@@ -303,11 +303,14 @@ export class GameScene extends Scene {
       onFirstTouch: () => {
         this.enterTouchMode();
       },
-      stick: {
-        deadZone: JOYSTICK_DEAD_ZONE,
-        knobRadius: JOYSTICK_KNOB_RADIUS,
-        radius: JOYSTICK_RADIUS,
-      },
+      sticks: [
+        {
+          id: "move",
+          deadZone: JOYSTICK_DEAD_ZONE,
+          knobRadius: JOYSTICK_KNOB_RADIUS,
+          radius: JOYSTICK_RADIUS,
+        },
+      ],
     });
 
     if (IS_COARSE_POINTER) {

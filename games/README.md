@@ -43,8 +43,9 @@ Every game is a standalone Vite app (`@repo/<name>`) with no platform code. The
   solo/bot play when the party server is unreachable (the client's
   `fallbackMs`, a local room of one); that fallback is part of the game, not an
   error path.
-- **`@vibedgames/gamepad`** — touch overlay + physical controllers. Every game
-  ships a `src/controls.ts` manifest so the web app can render its controls.
+- **`@vibedgames/gamepad`** — touch overlay + physical controllers. Every touch
+  stick comes from it, so a fix to how sticks feel reaches every game: give the
+  package an option rather than writing a stick in a game. Every game ships a `src/controls.ts` manifest so the web app can render its controls.
 - **`@vibedgames/animation-lab`** — the `?viewer=1` page in the games that use
   it: plays, checks and captures the game's own clips, driven by `vg animation`.
 - **`@repo/embed`** — everything around the game that is the same in all of

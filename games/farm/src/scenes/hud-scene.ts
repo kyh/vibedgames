@@ -285,7 +285,7 @@ export class HudScene extends Scene {
     this.g.gamepad?.destroy();
     this.g.gamepad = attachVirtualGamepad(this, {
       render: { blendMode: BlendModes.NORMAL, depth: 90 },
-      stick: { hint: stickHint },
+      sticks: [{ id: "move", hint: stickHint }],
       visible: "coarse",
     });
     this.events.once(Scenes.Events.SHUTDOWN, () => this.g.gamepad?.destroy());

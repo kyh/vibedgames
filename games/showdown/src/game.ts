@@ -283,9 +283,14 @@ export class Game {
     this.lighting = new Lighting(this.scene, this.pipeline);
     this.lighting.applyQuality(this.pipeline.quality);
     this.audio = new GameAudio();
-    this.input = new Input(this.pipeline.renderer.domElement, mustGet("super"), mustGet("evade"));
+    this.input = new Input(
+      this.pipeline.renderer.domElement,
+      mustGet("super"),
+      mustGet("evade"),
+      mustGet("sticks"),
+    );
     this.input.onTouchMode = (on) => {
-      this.hud.setTouchMode(on);
+      document.body.classList.toggle("touch", on);
     };
 
     this.camZoom = numberParam(this.params, "zoom") || 1;

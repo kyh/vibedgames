@@ -4,7 +4,7 @@ import type { AttackDef } from "./config.ts";
 import type { Brawler } from "./entities/brawler.ts";
 import type { Game } from "./game.ts";
 import type { GuideSlot } from "./aim-guide.ts";
-import { STICK_DEAD_ZONE } from "./input.ts";
+import type { Drag } from "./input.ts";
 import { dist } from "./utils.ts";
 import { terrainAimDistance } from "./world/terrain.ts";
 
@@ -14,12 +14,6 @@ export interface Aim {
   dz: number;
   x: number;
   z: number;
-}
-
-interface StickLike {
-  mag: number;
-  x: number;
-  y: number;
 }
 
 const RAYCASTER = new THREE.Raycaster();
@@ -58,7 +52,7 @@ const evade = (game: Game, player: Brawler) => {
   }
 };
 
-const stickAim = (player: Brawler, stick: StickLike, attack: AttackDef) => {
+const stickAim = (player: Brawler, stick: Drag, attack: AttackDef) => {
   const len = Math.hypot(stick.x, stick.y) || 1;
   const dx = stick.x / len;
   const dz = stick.y / len;
@@ -159,19 +153,13 @@ const fireQueuedShots = (game: Game, player: Brawler) => {
 };
 
 const previewTouchAim = (game: Game, player: Brawler) => {
-  const { sticks } = game.input;
   player.lookAngle = null;
-  let slot: GuideSlot | null = null;
+  const superDrag = player.superReady ? game.input.aiming("super") : null;
+  const drag = superDrag ?? game.input.aiming("attack");
 
-  if (sticks.super.id !== null && sticks.super.mag > STICK_DEAD_ZONE && player.superReady) {
-    slot = "super";
-  } else if (sticks.aim.id !== null && sticks.aim.mag > STICK_DEAD_ZONE) {
-    slot = "attack";
-  }
-
-  if (slot && !player.airborne) {
-    const stick = slot === "super" ? sticks.super : sticks.aim;
-    const aim = stickAim(player, stick, player.def[slot]);
+  if (drag && !player.airborne) {
+    const slot: GuideSlot = superDrag ? "super" : "attack";
+    const aim = stickAim(player, drag, player.def[slot]);
     player.lookAngle = Math.atan2(aim.dx, aim.dz);
     game.aimPoint.set(player.x + aim.dx * 5, 0.5, player.z + aim.dz * 5);
     game.guide.show(

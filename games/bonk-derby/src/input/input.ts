@@ -71,7 +71,9 @@ export class Input {
         },
       ],
       render: false,
-      stick: { deadZone: 6, radius: 56, region: (point, v) => point.x < v.width * 0.55 },
+      sticks: [
+        { id: "move", deadZone: 6, radius: 56, region: (point, v) => point.x < v.width * 0.55 },
+      ],
       visible: "coarse",
     });
   }
@@ -110,7 +112,7 @@ export class Input {
       return null;
     }
 
-    const out: PadLayout = { attack, boost, special, stick: pad.getStickLayout() };
+    const out: PadLayout = { attack, boost, special, stick: pad.getStickLayout()[0] ?? null };
 
     return out;
   }
