@@ -1889,16 +1889,17 @@ wide = lambda z: np.ptp(at[np.abs(at[:, 2] - z) < .008][:, 0])
 assert abs(at[:, 2].max() - 1.75) < .003, ("its height", at[:, 2].max())
 assert wide(1.69) > .29, ("it closes like a mushroom", wide(1.69))
 assert wide(1.6) < .3, ("it swells like a balloon", wide(1.6))
-# Cuts read off the pictures between the two are followed, and the top stays flat.
-o = flare("drawn", neck, level(1.7, -.14, .14, -.14, .14), 1.75, white, on=[level(1.6, -.16, .16, -.16, .16)], around=240)
+# Folds leave the band's edge whole and end past the shoulder, so the top is smooth in the middle.
+neck, rim = level(1.5, -.1, .1, -.1, .1), level(1.68, -.16, .16, -.16, .16)
+o = flare("gathered", neck, rim, 1.75, white, around=240, wave=pleats(12, .2))
 at = np.array([v.co for v in o.data.vertices])
-assert abs(wide(1.6) - .32) < .01 and abs(wide(1.7) - .28) < .015, ("its drawn sides", wide(1.6), wide(1.7))
-try:
-    flare("upside", neck, rim, 1.75, white, on=[level(1.62, -.16, .16, -.16, .16), level(1.55, -.1, .1, -.1, .1)])
-except ValueError:
-    pass
-else:
-    raise AssertionError("cuts out of order")
+rings = at.reshape(-1, 240, 3)
+far = np.hypot(rings[..., 0], rings[..., 1])
+uneven = lambda z: (np.ptp(far, axis=1) / far.mean(1))[np.abs(rings[..., 2].mean(1) - z).argmin()]
+assert uneven(1.5) < .01, ("the band's edge is torn", uneven(1.5))
+assert uneven(1.64) > .1, ("it has no folds", uneven(1.64))
+top = at[(np.hypot(at[:, 0], at[:, 1]) > .03) & (np.hypot(at[:, 0], at[:, 1]) < .06) & (at[:, 2] > 1.7)]
+assert np.ptp(top[:, 2]) < .006, ("folds meet in the middle", np.ptp(top[:, 2]))
 # A mirrored limb swaps left and right.
 assert np.allclose(slant((.1, 1), (-.1, 1.2), (-.1, 1), (.1, 1)), slant((-.1, 1.2), (.1, 1), (-.1, 1), (.1, 1)))
 assert np.allclose(level(1, .2, .1, -.1, .1), level(1, .1, .2, -.1, .1))

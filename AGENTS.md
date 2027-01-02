@@ -255,8 +255,8 @@ apps/
   openai-plugin/ # ChatGPT/Codex plugin manifest (plugin.json, mcp.json, assets/); `scripts/zip.ts` packs it with skills/
 games/         # Bundled example games, one @repo/<name> package each (not platform code):
                # battle-arena, bonk-derby, crazy-waymo, farm, flappy-dragons, flockfort, kapow,
-               # lunerfall, moba, pacman, paper-rush, pong, riftveil, showdown, skyreavers, starfall,
-               # strikeforce, tetris, turbo-tackle
+               # lunerfall, moba, pacman, paper-rush, pong, riftveil, showdown,
+               # skyreavers, starfall, stonewake, strikeforce, tetris, turbo-tackle
 packages/
   contract/    # oRPC contract: zod inputs, outputs, OpenAPI meta (@repo/contract)
   service/     # oRPC implementation of the contract, better-auth, credits ledger (@repo/service)

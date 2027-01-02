@@ -22,6 +22,7 @@ AAA quality ([philosophy](../AGENTS.md#philosophy)).
 | [Pong](./pong)                     | Three.js            | 1v1            | `pnpm dev:pong`           | `pong.vibedgames.com`           |
 | [Riftveil](./riftveil)             | Three.js            | 8p spell arena | `pnpm dev:riftveil`       | `riftveil.vibedgames.com`       |
 | [Starfall](./starfall)             | Phaser 4            | 32p arena      | `pnpm dev:starfall`       | `starfall.vibedgames.com`       |
+| [Stonewake](./stonewake)           | Three.js            | 8p spell arena | `pnpm dev:stonewake`      | `stonewake.vibedgames.com`      |
 | [Strikeforce](./strikeforce)       | Three.js            | DM + PvE       | `pnpm dev:strikeforce`    | `strikeforce.vibedgames.com`    |
 | [Showdown](./showdown)             | Three.js            | 8p royale      | `pnpm dev:showdown`       | `showdown.vibedgames.com`       |
 | [Skyreavers](./skyreavers)         | Three.js            | 4p co-op raid  | `pnpm dev:skyreavers`     | `skyreavers.vibedgames.com`     |
