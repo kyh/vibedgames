@@ -727,13 +727,14 @@ export class HudScene extends Scene {
     }
 
     gfx.clear();
-    const st = pad.getStick();
+    const stick = pad.pad.getStickLayout();
 
-    if (st.active) {
-      gfx.fillStyle(0x0a_1c_2c, 0.25).fillCircle(st.anchorX, st.anchorY, 64);
-      gfx.lineStyle(3, 0xff_e8_b0, 0.45).strokeCircle(st.anchorX, st.anchorY, 64);
-      const k = Math.min(1, 64 / Math.max(1, st.distance));
-      gfx.fillStyle(0xff_e8_b0, 0.7).fillCircle(st.anchorX + st.dx * k, st.anchorY + st.dy * k, 26);
+    if (stick) {
+      const { x, y, radius, knobX, knobY, knobRadius } = stick;
+      const fade = stick.active ? 1 : 0.5;
+      gfx.fillStyle(0x0a_1c_2c, 0.25 * fade).fillCircle(x, y, radius);
+      gfx.lineStyle(3, 0xff_e8_b0, 0.45 * fade).strokeCircle(x, y, radius);
+      gfx.fillStyle(0xff_e8_b0, 0.7 * fade).fillCircle(knobX, knobY, knobRadius);
     }
 
     const ids = ["fire", "dash", ...KEYS.map((k) => `ab-${k}`)];

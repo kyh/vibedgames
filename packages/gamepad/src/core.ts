@@ -1,9 +1,11 @@
+import { NO_DIRECTION, steadyDirections } from "./direction.ts";
+import type { SteadyDirections } from "./direction.ts";
 import type {
   AimState,
   ButtonLayout,
   ButtonOptions,
-  Dir8,
   Inset,
+  StickLayout,
   StickOptions,
   StickState,
   VirtualGamepadOptions,
@@ -12,10 +14,12 @@ import type {
 
 const ZERO_INSET: Inset = { bottom: 0, left: 0, right: 0, top: 0 };
 
-type ResolvedStick = Required<Pick<StickOptions, "radius" | "deadZone" | "knobRadius">> &
-  Pick<StickOptions, "region">;
+type ResolvedStick = Required<Omit<StickOptions, "region" | "hint">> &
+  Pick<StickOptions, "region" | "hint">;
 
-const DEFAULT_STICK: ResolvedStick = { deadZone: 8, knobRadius: 26, radius: 64 };
+const DEFAULT_STICK: ResolvedStick = { deadZone: 8, knobRadius: 26, locked: false, radius: 64 };
+const HINT_MARGIN = 0.6;
+const PAST_EDGE = 1e-6;
 const DEFAULT_BUTTON_RADIUS = 44;
 const DEFAULT_AIM = { deadZone: 14, radius: 72 };
 
@@ -48,6 +52,7 @@ const IDLE_STICK: StickState = {
   angle: 0,
   curX: 0,
   curY: 0,
+  ...NO_DIRECTION,
   distance: 0,
   dx: 0,
   dy: 0,
@@ -72,6 +77,15 @@ interface AimTouch {
   curY: number;
 }
 
+interface StickTouch {
+  pointerId: number;
+  anchorX: number;
+  anchorY: number;
+  curX: number;
+  curY: number;
+  held: SteadyDirections;
+}
+
 type Binding = { kind: "stick" } | { kind: "button"; id: string };
 
 /**
@@ -94,13 +108,8 @@ export class VirtualGamepad {
   private readonly onButtonUp?: (id: string) => void;
 
   private viewport: Viewport = { height: 0, inset: ZERO_INSET, width: 0 };
-  private stick: {
-    pointerId: number;
-    anchorX: number;
-    anchorY: number;
-    curX: number;
-    curY: number;
-  } | null = null;
+  private stick: StickTouch | null = null;
+  private stickUsed = false;
   private readonly pressed = new Map<string, Set<number>>();
   private readonly binding = new Map<number, Binding>();
   private downAccum = new Set<string>();
@@ -161,7 +170,14 @@ export class VirtualGamepad {
       !this.stick &&
       (this.stickOpts.region?.({ x, y }, this.viewport) ?? true)
     ) {
-      this.stick = { anchorX: x, anchorY: y, curX: x, curY: y, pointerId: id };
+      this.stick = {
+        anchorX: x,
+        anchorY: y,
+        curX: x,
+        curY: y,
+        held: NO_DIRECTION,
+        pointerId: id,
+      };
       this.binding.set(id, { kind: "stick" });
 
       return;
@@ -176,8 +192,7 @@ export class VirtualGamepad {
 
   pointerMove(id: number, x: number, y: number) {
     if (this.stick && this.stick.pointerId === id) {
-      this.stick.curX = x;
-      this.stick.curY = y;
+      this.dragStick(this.stick, x, y);
 
       return;
     }
@@ -363,6 +378,7 @@ export class VirtualGamepad {
       angle: Math.atan2(dy, dx),
       curX: s.curX,
       curY: s.curY,
+      ...s.held,
       distance,
       dx,
       dy,
@@ -371,11 +387,38 @@ export class VirtualGamepad {
     };
   }
 
-  /** Resolved stick tuning, or null if the stick is disabled. */
-  getStickGeometry() {
+  /** Where to draw the stick: under the thumb while held, or as a hint until
+   *  the player first drags it. Null when there is nothing to draw. */
+  getStickLayout() {
     const o = this.stickOpts;
+    const s = this.stick;
 
-    return o ? { deadZone: o.deadZone, knobRadius: o.knobRadius, radius: o.radius } : null;
+    if (!o) {
+      return null;
+    }
+
+    const at = s ? { x: s.anchorX, y: s.anchorY } : this.hintSpot(o);
+
+    if (!at) {
+      return null;
+    }
+
+    const dx = s ? s.curX - s.anchorX : 0;
+    const dy = s ? s.curY - s.anchorY : 0;
+    const reach = Math.min(1, o.radius / Math.max(1, Math.hypot(dx, dy)));
+
+    const layout: StickLayout = {
+      active: s !== null,
+      deadZone: o.deadZone,
+      knobRadius: o.knobRadius,
+      knobX: at.x + dx * reach,
+      knobY: at.y + dy * reach,
+      radius: o.radius,
+      x: at.x,
+      y: at.y,
+    };
+
+    return layout;
   }
 
   /** Resolved button geometry + state, for renderers. */
@@ -408,6 +451,46 @@ export class VirtualGamepad {
     });
   }
 
+  private hintSpot(o: ResolvedStick) {
+    if (this.stickUsed || o.hint === false) {
+      return null;
+    }
+
+    if (o.hint) {
+      return o.hint(this.viewport);
+    }
+
+    const { height, inset } = this.viewport;
+    const edge = o.radius * (1 + HINT_MARGIN);
+
+    return { x: inset.left + edge, y: height - inset.bottom - edge };
+  }
+
+  private dragStick(s: StickTouch, x: number, y: number) {
+    const o = this.stickOpts;
+
+    if (!o) {
+      return;
+    }
+
+    s.curX = x;
+    s.curY = y;
+    const distance = Math.hypot(x - s.anchorX, y - s.anchorY);
+
+    if (!o.locked && distance > o.radius) {
+      const pull = 1 - (o.radius + PAST_EDGE) / distance;
+      s.anchorX += (x - s.anchorX) * pull;
+      s.anchorY += (y - s.anchorY) * pull;
+    }
+
+    if (distance > o.deadZone) {
+      this.stickUsed = true;
+      s.held = steadyDirections(Math.atan2(y - s.anchorY, x - s.anchorX), s.held);
+    } else {
+      s.held = NO_DIRECTION;
+    }
+  }
+
   private bindButton(buttonId: string, pointerId: number, at?: { x: number; y: number }) {
     const set = this.pressed.get(buttonId);
 
@@ -430,48 +513,3 @@ export class VirtualGamepad {
     }
   }
 }
-
-/** Snap a stick reading to a 4-way direction, or null in the dead zone. */
-export const stickDirection4 = (stick: StickState) => {
-  if (!stick.active || stick.inDeadZone) {
-    return null;
-  }
-
-  const deg = ((((stick.angle * 180) / Math.PI) % 360) + 360) % 360;
-
-  if (deg >= 45 && deg < 135) {
-    return "down";
-  }
-
-  if (deg >= 135 && deg < 225) {
-    return "left";
-  }
-
-  if (deg >= 225 && deg < 315) {
-    return "up";
-  }
-
-  return "right";
-};
-
-/** Snap a stick reading to an 8-way direction, or null in the dead zone. */
-export const stickDirection8 = (stick: StickState) => {
-  if (!stick.active || stick.inDeadZone) {
-    return null;
-  }
-
-  const deg = ((((stick.angle * 180) / Math.PI) % 360) + 360) % 360;
-
-  const sectors: readonly Dir8[] = [
-    "right",
-    "down-right",
-    "down",
-    "down-left",
-    "left",
-    "up-left",
-    "up",
-    "up-right",
-  ];
-
-  return sectors[Math.round(deg / 45) % 8] ?? "right";
-};

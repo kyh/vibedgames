@@ -25,9 +25,9 @@ export type PhaserGamepadOptions = VirtualGamepadOptions & {
   /** Extra simultaneous pointers to register. Defaults to one per button plus
    *  two for the stick + a spare, so simultaneous holds are never dropped. */
   extraPointers?: number;
-  /** When the overlay renders: "touch" after the first touch (default),
-   *  "coarse" pre-shown on touch-capable devices so fixed buttons are
-   *  discoverable, or "always". */
+  /** When the overlay renders: "coarse" pre-shown on phones and tablets so the
+   *  stick and buttons are discoverable (default), "touch" after the first
+   *  touch, or "always". */
   visible?: VisibilityPolicy;
   /** Built-in Graphics renderer config, or `false` to render it yourself from
    *  the exposed `pad`. */
@@ -128,21 +128,22 @@ const syncLabels = (
 };
 
 const drawGamepad = (g: Phaser.GameObjects.Graphics, pad: VirtualGamepad, tint: number) => {
-  const geom = pad.getStickGeometry();
-  const stick = pad.getStick();
+  const stick = pad.getStickLayout();
 
-  if (geom && stick.active) {
-    const { radius, deadZone, knobRadius } = geom;
-    const ax = stick.anchorX;
-    const ay = stick.anchorY;
-    const clamped = Math.min(stick.distance, radius);
-    const kx = stick.distance > 0.001 ? ax + (stick.dx / stick.distance) * clamped : ax;
-    const ky = stick.distance > 0.001 ? ay + (stick.dy / stick.distance) * clamped : ay;
-    g.fillStyle(0xff_ff_ff, 0.05).fillCircle(ax, ay, radius);
-    g.lineStyle(2, 0xff_ff_ff, 0.2).strokeCircle(ax, ay, radius);
-    g.fillStyle(0xff_ff_ff, 0.12).fillCircle(ax, ay, deadZone);
-    g.fillStyle(tint, 0.22).fillCircle(kx, ky, knobRadius);
-    g.lineStyle(2, tint, 0.85).strokeCircle(kx, ky, knobRadius);
+  if (stick) {
+    const { x, y, radius, deadZone, knobX, knobY, knobRadius } = stick;
+    const fade = stick.active ? 1 : 0.75;
+    g.fillStyle(0xff_ff_ff, 0.05 * fade).fillCircle(x, y, radius);
+    g.lineStyle(5, 0x00_00_00, 0.28 * fade).strokeCircle(x, y, radius);
+    g.lineStyle(2, 0xff_ff_ff, 0.4 * fade).strokeCircle(x, y, radius);
+
+    if (stick.active) {
+      g.fillStyle(0xff_ff_ff, 0.12).fillCircle(x, y, deadZone);
+    }
+
+    g.fillStyle(tint, 0.22 * fade).fillCircle(knobX, knobY, knobRadius);
+    g.lineStyle(5, 0x00_00_00, 0.28 * fade).strokeCircle(knobX, knobY, knobRadius);
+    g.lineStyle(2, tint, 0.85 * fade).strokeCircle(knobX, knobY, knobRadius);
   }
 
   for (const b of pad.getButtonLayout()) {
@@ -196,7 +197,7 @@ export const attachVirtualGamepad: (
 ) => PhaserGamepad = (scene, options = {}) => {
   const pad = new VirtualGamepad(options);
   let isTouch = false;
-  const policy = options.visible ?? "touch";
+  const policy = options.visible ?? "coarse";
   const renderOpts = options.render === false ? null : (options.render ?? {});
   let tint = renderOpts?.tint ?? 0xff_ff_ff;
   let visible = true;
@@ -325,7 +326,9 @@ export const attachVirtualGamepad: (
   };
 };
 
-export { VirtualGamepad, stickDirection4, stickDirection8 } from "./core.ts";
+export { VirtualGamepad } from "./core.ts";
+
+export { stickDirection4, stickDirection8 } from "./direction.ts";
 
 export { PhysicalGamepad, isPadConnected } from "./physical.ts";
 
@@ -345,7 +348,7 @@ export type {
   Dir4,
   Dir8,
   Inset,
-  StickGeometry,
+  StickLayout,
   StickOptions,
   StickState,
   Vec2,

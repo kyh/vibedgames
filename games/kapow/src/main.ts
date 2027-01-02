@@ -151,7 +151,6 @@ const begin = () => {
   playClick();
   hud.showTitle(false);
   hud.showGame(true);
-  input.setTouchVisible(true);
   game.start();
   notifyGameStarted();
 };

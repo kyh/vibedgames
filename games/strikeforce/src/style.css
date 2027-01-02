@@ -881,8 +881,12 @@ body {
   top: 0;
   width: 0;
   height: 0;
-  opacity: 0;
+  transform: translate3d(calc(184px + var(--sal)), calc(100dvh - 100px - var(--sab)), 0);
+  opacity: 0.7;
   transition: opacity 0.12s;
+}
+.t-stick.used {
+  opacity: 0;
 }
 .t-stick.on {
   opacity: 1;

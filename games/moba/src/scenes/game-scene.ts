@@ -1232,7 +1232,16 @@ export class GameScene extends Scene {
         resumeAudio();
       },
       render: false,
-      stick: { deadZone: 10, knobRadius: 26, radius: 64, region: (p) => !this.inTouchCluster(p) },
+      stick: {
+        deadZone: 10,
+        hint: ({ width, height, inset }) => ({
+          x: inset.left + (height > width ? 110 : 212),
+          y: height - inset.bottom - (height > width ? 270 : 138),
+        }),
+        knobRadius: 26,
+        radius: 64,
+        region: (p) => !this.inTouchCluster(p),
+      },
     });
   }
 

@@ -299,6 +299,7 @@ export class Input {
       render: { tint: "#ffbf20" },
       stick: {
         deadZone: 6,
+        hint: (v) => ({ x: v.width * 0.36, y: v.height * 0.55 }),
         radius: 64,
         region: (p, v) => p.x < v.width * 0.5 && p.y > v.height * 0.25,
       },

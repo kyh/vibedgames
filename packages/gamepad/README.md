@@ -34,6 +34,19 @@ if (stick.active && !stick.inDeadZone) {
 if (this.gamepad.isButtonDown("fire")) this.shoot();
 ```
 
+### How the stick behaves
+
+It works like the one in Brawl Stars:
+
+- It appears where the thumb lands. Past its edge the base slides along with the
+  thumb, so turning back is always a short move. `stick: { locked: true }` keeps
+  the base where the thumb landed.
+- It is invisible unless a thumb is on it, so it never covers the game. Until the
+  player first drags it, a faint hint sits in the bottom-left corner. Move the
+  hint off your HUD with `stick: { hint: (viewport) => ({ x, y }) }`, or turn it
+  off with `hint: false`.
+- Aim buttons stay put while the player aims.
+
 The mouse is ignored on purpose, so a desktop build keeps whatever controls it
 already had — the gamepad is purely the touch overlay. `isTouch` flips true the
 first time a finger lands.
@@ -49,7 +62,6 @@ left to the page.
 import { attachDomGamepad } from "@vibedgames/gamepad/dom";
 
 const gamepad = attachDomGamepad({
-  visible: "coarse", // pre-show buttons on touch devices (default: after first touch)
   buttons: [
     {
       id: "jump",
@@ -97,9 +109,9 @@ attachVirtualGamepad(this, {
 ```
 
 Buttons with a `label` render it (text in the DOM adapter, a `Text` object in
-Phaser). Pass `visible: "coarse"` to either adapter to pre-show fixed buttons
-on touch-capable devices instead of waiting for the first touch — an invisible
-button is undiscoverable.
+Phaser). Both adapters show them on phones and tablets before the first touch,
+because an invisible button is undiscoverable: call `setVisible(false)` while a
+menu is up, or pass `visible: "touch"` to wait for a touch.
 
 ### Aim buttons (twin-stick, drag-to-aim abilities)
 
@@ -144,13 +156,16 @@ const dir = stickDirection4(this.gamepad.getStick()); // "up" | "down" | "left" 
 if (dir) this.step(dir);
 ```
 
+The direction is steady: a thumb trembling on a diagonal keeps the one it had.
+`stickDirection8` does the same for eight directions.
+
 ### Rendering
 
 The Phaser adapter draws the joystick + fixed buttons into a screen-fixed
 `Graphics` object. Tune it with `render: { depth, tint, blendMode, label }`, recolor at
 runtime with `setTint(0xff00aa)`, hide it behind a start screen with
 `setVisible(false)` (input keeps working), or pass `render: false` and draw it
-yourself from `gamepad.pad` (see `getStickGeometry`, `getStick`, `getButtonLayout`).
+yourself from `gamepad.pad` with `getStickLayout()` and `getButtonLayout()`.
 
 ## Framework-agnostic core
 

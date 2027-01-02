@@ -685,6 +685,7 @@ export class GameScene extends Scene {
     this.tickRespawn(now);
     this.seedOpeningRocks();
     this.gamepad.setTint(this.myTint());
+    this.gamepad.setVisible(this.link.started);
     this.gamepad.update();
     this.steerShip(dt);
     this.shops.tick(now);

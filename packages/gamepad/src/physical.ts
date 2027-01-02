@@ -1,3 +1,4 @@
+import { NO_DIRECTION, steadyDirections } from "./direction.ts";
 import type { StickState } from "./types.ts";
 
 /** Standard-mapping button names (https://w3c.github.io/gamepad/#remapping).
@@ -91,6 +92,7 @@ const IDLE_STICK: StickState = {
   angle: 0,
   curX: 0,
   curY: 0,
+  ...NO_DIRECTION,
   distance: 0,
   dx: 0,
   dy: 0,
@@ -130,6 +132,7 @@ export class PhysicalGamepad {
 
   private wasConnected = false;
   private axes: readonly number[] = [];
+  private held = { left: NO_DIRECTION, right: NO_DIRECTION };
   private down = new Set<PadButton>();
   private prevDown = new Set<PadButton>();
   private readonly values = new Map<PadButton, number>();
@@ -172,6 +175,7 @@ export class PhysicalGamepad {
     this.down.clear();
     this.values.clear();
     this.axes = pad ? [...pad.axes] : [];
+    this.held = { left: this.steady("left"), right: this.steady("right") };
 
     if (!pad) {
       return;
@@ -231,9 +235,7 @@ export class PhysicalGamepad {
       return { ...IDLE_STICK };
     }
 
-    const base = side === "left" ? 0 : 2;
-    const dx = this.axes[base] ?? 0;
-    const dy = this.axes[base + 1] ?? 0;
+    const { dx, dy } = this.deflection(side);
     const distance = Math.hypot(dx, dy);
     const span = Math.max(1e-6, 1 - this.stickDeadZone);
 
@@ -244,6 +246,7 @@ export class PhysicalGamepad {
       angle: Math.atan2(dy, dx),
       curX: dx,
       curY: dy,
+      ...this.held[side],
       distance,
       dx,
       dy,
@@ -258,7 +261,22 @@ export class PhysicalGamepad {
     this.prevDown.clear();
     this.values.clear();
     this.axes = [];
+    this.held = { left: NO_DIRECTION, right: NO_DIRECTION };
     this.wasConnected = false;
+  }
+
+  private deflection(side: "left" | "right") {
+    const base = side === "left" ? 0 : 2;
+
+    return { dx: this.axes[base] ?? 0, dy: this.axes[base + 1] ?? 0 };
+  }
+
+  private steady(side: "left" | "right") {
+    const { dx, dy } = this.deflection(side);
+
+    return Math.hypot(dx, dy) > this.stickDeadZone
+      ? steadyDirections(Math.atan2(dy, dx), this.held[side])
+      : NO_DIRECTION;
   }
 
   private resolve(id: string) {
