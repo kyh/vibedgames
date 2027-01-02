@@ -189,6 +189,7 @@ style itself, use `art-style`.
    | Read     | Squint: is the hero the first thing you find, and the threat the second?                                           |
    | Value    | Is there a real dark, a middle and a light, or does everything sit in one band?                                    |
    | Light    | Can you point at where it comes from? Do lit and shaded sides differ in colour, not only brightness?               |
+   | Colour   | Is most of the frame one hue? Then walls hide walls, and anything in that hue with them. Keep it for accents.      |
    | Contact  | Does everything that stands on the ground darken it?                                                               |
    | Surfaces | Could you name each material with the colours removed? Is any large area one flat colour the style didn't ask for? |
    | Depth    | Do near, middle and far separate?                                                                                  |
