@@ -86,7 +86,7 @@ const dodge = ({ act, hush }: Moment) => {
 };
 
 const plain =
-  (name: "escape" | "return" | "shatter") =>
+  (name: "escape" | "fizzle" | "return" | "shatter") =>
   ({ play }: Moment) => {
     play(name, moments[name], { level: 0.8 });
   };
@@ -192,6 +192,13 @@ const handlers = new Map<string, (moment: Moment) => void>([
     },
   ],
   ["escape", plain("escape")],
+  [
+    "fizzle",
+    (moment) => {
+      moment.hush("cast");
+      plain("fizzle")(moment);
+    },
+  ],
   ["return", plain("return")],
   ["shatter", plain("shatter")],
 ]);

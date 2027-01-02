@@ -380,7 +380,8 @@ export const showWatching = (name: string, canSkip: boolean, hero = -1) => {
   showFace(watchFace, hero);
 };
 
-const fallSeconds = 1.5;
+/** How long a beaten player sees their own end before they watch someone else. */
+export const fallSeconds = 1.5;
 const causes = new Map([...names, ["burn", "Burn"], ["lava", "Lava"]]);
 
 /** What a beaten player sees: first their end, then the one they watch. */

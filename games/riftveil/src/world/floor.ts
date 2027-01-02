@@ -151,7 +151,7 @@ const surface = `
 
   float fold=mod(angle+6.2831853,1.5707963);
   vec2 court=r*vec2(sin(fold),cos(fold));
-  vec2 toCourt=court-17.*vec2(.70710678);
+  vec2 toCourt=court-12.5*vec2(.70710678);
   float dCourt=length(toCourt);
   if(dCourt<2.15){
     float n=q==0?12.:q==1?8.:q==2?6.:5.;
@@ -160,7 +160,7 @@ const surface = `
     seam=0.;lip=0.;
   }
   float foldAxis=mod(angle+.78539816+6.2831853,1.5707963)-.78539816;
-  vec2 toPost=r*vec2(sin(foldAxis),cos(foldAxis))-vec2(0.,17.);
+  vec2 toPost=r*vec2(sin(foldAxis),cos(foldAxis))-vec2(0.,12.5);
   float dPost=length(toPost);
   if(dPost<1.2){
     vec2 s=seal(toPost,1.2,4.,aa);

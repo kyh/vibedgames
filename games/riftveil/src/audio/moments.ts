@@ -114,6 +114,10 @@ export const moments = {
     { clip: "ring", rate: 1.3, gain: 0.5, length: 0.5 },
     { clip: "gust", rate: 1.3, gain: 0.5, length: 0.4 },
   ],
+  fizzle: [
+    { clip: "snap", rate: 0.7, gain: 0.45, length: 0.3 },
+    { clip: "gust", rate: 0.7, gain: 0.35, length: 0.3 },
+  ],
   return: [
     { clip: "ring", rate: 1.7, gain: 0.8 },
     { clip: "snap", rate: 0.9, gain: 0.5 },

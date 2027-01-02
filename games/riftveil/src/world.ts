@@ -10,7 +10,7 @@ import { heavens } from "./world/heavens.ts";
 import { foundering, lava } from "./world/lava.ts";
 import { mirror } from "./world/mirror.ts";
 import { quarry } from "./world/quarry.ts";
-import { ruins } from "./world/ruins.ts";
+import { raise, ruins } from "./world/ruins.ts";
 import { stoneMaterial } from "./world/stone.ts";
 
 export interface Setting {
@@ -61,9 +61,7 @@ export const createWorld = async ({ renderer, scene, camera, low, reduced }: Set
   const rock = stoneMaterial(light, grain);
   const laid = ruins();
   laid.setAttribute("shade", new T.BufferAttribute(shade, 2, true));
-  const stones = new T.Mesh(laid, rock);
-  stones.castShadow = true;
-  stones.receiveShadow = true;
+  const stones = raise(laid, rock, low);
   const floor = floorMesh(light, grain);
   const lake = lava(light, grain);
   const sinking = foundering(light, grain);
@@ -119,6 +117,40 @@ export const createWorld = async ({ renderer, scene, camera, low, reduced }: Set
   const rise = new T.Vector3().crossVectors(toSun.value, side);
   const texel = (2 * half) / texels;
 
+  const faded = cover.map(() => 0);
+  const sight = new T.Line3();
+  const near = new T.Vector3();
+  const middle = new T.Vector3();
+
+  const blocks = ({ x, z, radius }: (typeof cover)[number], hp: number) => {
+    if (hp === 0) {
+      return false;
+    }
+
+    sight.closestPointToPoint(middle.set(x, 0, z), true, near);
+    const beside = middle.distanceTo(sight.start) < radius + 1;
+    const before = camera.getWorldDirection(ahead).dot(middle.sub(sight.start)) > -0.3;
+
+    return near.distanceTo(middle.add(sight.start)) < radius + 0.25 || (beside && before);
+  };
+
+  const fadeCover = (focus: Moment["focus"], coverHp: readonly number[], dt: number) => {
+    sight.start.copy(camera.position).setY(0);
+    sight.end.set(focus.x, 0, focus.z);
+
+    for (const [i, c] of cover.entries()) {
+      faded[i] = T.MathUtils.damp(faded[i] ?? 0, Number(blocks(c, coverHp[i] ?? 0)), 16, dt);
+    }
+
+    const worst = [...faded.entries()].toSorted((a, b) => b[1] - a[1]);
+
+    for (const [k, slot] of light.gone.value.entries()) {
+      const [i, amount] = worst[k] ?? [0, 0];
+      const { x, z, radius } = cover[i] ?? { x: 0, z: 0, radius: 0 };
+      slot.set(x, z, radius * 1.55, amount > 0.02 ? amount : 0);
+    }
+  };
+
   const aimSun = (focus: Moment["focus"]) => {
     camera.getWorldDirection(ahead).setY(0).normalize();
     centre.set(focus.x, 0, focus.z).addScaledVector(ahead, half * 0.45);
@@ -164,6 +196,7 @@ export const createWorld = async ({ renderer, scene, camera, low, reduced }: Set
       floor.uniforms.heart.value = heart;
       floor.uniforms.shards.value.fromArray(shards);
       aimSun(focus);
+      fadeCover(focus, coverHp, dt);
     },
     break(index: number, way: T.Vector3) {
       if (cover[index]?.crystal === true) {

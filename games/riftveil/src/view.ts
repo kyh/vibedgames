@@ -5,10 +5,12 @@ import { altitude, cover } from "./arena.ts";
 import { dust, flash, impact, rubble, sparks, warmBlocks } from "./fx/index.ts";
 import { createFinish } from "./fx/finish.ts";
 import { paved } from "./fx/floors.ts";
+import { createOmens } from "./fx/omen.ts";
 import { createStage } from "./fx/stage.ts";
 import type { BoltView, Cast, SpellFx, ZoneView } from "./fx/types.ts";
 import { heroes, spellsFor } from "./heroes.ts";
 import type { Spell } from "./heroes.ts";
+import { fallSeconds } from "./hud.ts";
 import { figures, measurePanels, nameplate } from "./labels.ts";
 import { follower } from "./lens.ts";
 import { frameBudget } from "./pacing.ts";
@@ -83,6 +85,7 @@ const fx = createStage({
 const { stage } = fx;
 const units = palette.map((color, seat) => createUnit(stage, seat, color));
 const plates = palette.map((color, seat) => nameplate(hud, seat, color, camera));
+const omens = createOmens(stage);
 const numbers = figures(hud, camera);
 const mark = reticle(scene, world.ground);
 const rig = follower(camera, reduced);
@@ -149,6 +152,9 @@ let last = 0;
 let night = 0;
 let slow = 0;
 let celebrated = false;
+let mourning = 0;
+let standing = false;
+let followed = -1;
 
 const launchBolt = (q: Shot) => {
   const { body } = at(units, q.i);
@@ -159,7 +165,7 @@ const launchBolt = (q: Shot) => {
     view: looks.get(q.kind)?.bolt?.(stage, body),
     owner: q.i,
     age: 0,
-    offset: young && spread.length() < 2.4 ? spread : spread.setScalar(0),
+    offset: young && spread.length() < 3.4 ? spread : spread.setScalar(0),
     at: new T.Vector3(q.x, boltHeight, q.z),
     way: new T.Vector3(q.vx, 0, q.vz).normalize(),
   };
@@ -182,11 +188,11 @@ const showBolts = (shots: readonly Shot[], dt: number) => {
     }
 
     flight ??= launchBolt(q);
-    flight.age += dt;
     const settle = Math.max(0, 1 - flight.age / 0.16) ** 2;
     flight.at.set(q.x, boltHeight, q.z).addScaledVector(flight.offset, settle);
     flight.way.set(q.vx, 0, q.vz).normalize();
     flight.view?.update(flight.at, flight.way, flight.age, dt);
+    flight.age += dt;
   }
 
   for (const [id, flight] of flights) {
@@ -252,17 +258,27 @@ const wound = (e: CombatEvent, s: Game, me: number) => {
   const pause = e.heavy === true ? 0.1 : Math.max(0, force - 0.3) * 0.16;
 
   if (pause > 0.01 && !reduced()) {
-    at(units, e.i).freeze(pause);
+    at(units, e.i).freeze(pause, e.i !== me);
 
     if (owner !== undefined && owner >= 0 && owner !== e.i && force > 0.4) {
-      at(units, owner).freeze(pause * 0.7);
+      at(units, owner).freeze(pause * 0.7, false);
     }
   }
 };
 
-const fall = (e: CombatEvent, s: Game) => {
-  const killer = e.owner === undefined || e.owner < 0 ? undefined : at(s.p, e.owner).kit;
-  at(units, e.i).die(e, at(s.p, e.i), killer);
+const killHold = 0.15;
+
+const fall = (e: CombatEvent, s: Game, me: number) => {
+  const { i, owner = -1 } = e;
+  at(units, i).die(e, at(s.p, i), owner < 0 ? undefined : at(s.p, owner).kit);
+
+  if (e.spell !== "lava" && !reduced()) {
+    at(units, i).freeze(killHold, i !== me);
+
+    if (owner >= 0 && owner !== i) {
+      at(units, owner).freeze(killHold * 0.7, false);
+    }
+  }
 
   if (s.phase !== "fight" && !reduced()) {
     slow = 0.9;
@@ -431,8 +447,8 @@ const shown = new Map<string, (e: CombatEvent, scene: Scene) => void>([
   ],
   [
     "ko",
-    (e, { s }) => {
-      fall(e, s);
+    (e, { me, s }) => {
+      fall(e, s, me);
     },
   ],
   ["block", chip],
@@ -468,12 +484,15 @@ export const reset = () => {
     unit.clear();
   }
 
+  omens.clear();
   fx.clear();
   rig.cut();
   budget.clear();
   last = 0;
   night = 0;
   slow = 0;
+  mourning = 0;
+  standing = false;
   celebrated = false;
 };
 
@@ -575,8 +594,10 @@ export const draw = (
 ) => {
   const player = at(s.p, me);
   const alive = player.h > 0;
-  const follow = alive || s.phase !== "fight" ? me : Math.max(0, player.target);
-  const a = at(s.p, follow);
+  mourning = standing && !alive ? fallSeconds : Math.max(0, mourning - step);
+  standing = alive;
+  const own = alive || mourning > 0 || s.phase !== "fight" || player.target < 0;
+  const follow = own ? me : player.target;
   const live = alive && (s.phase === "fight" || s.phase === "ready");
   const spell = live ? aiming.spell : undefined;
   slow = Math.max(0, slow - step);
@@ -588,12 +609,21 @@ export const draw = (
     at(units, i).wear(p.kit);
   }
 
-  replay(s, a, me, sound);
+  replay(s, at(s.p, follow), me, sound);
   showFighters(s, follow, dt);
+  const { x, z } = at(units, follow).spot;
+  const a = { ...at(s.p, follow), x, z };
+
+  if (followed !== follow) {
+    followed = follow;
+    rig.cut();
+  }
+
   showBolts(s.shots, dt);
   showZones(s.zones, dt);
   mark(player, aiming.aim, spell, step);
-  rig.place(a, alive ? aiming.look : undefined, spell?.area === "point", s.coverHp, step);
+  rig.place(a, own ? aiming.look : undefined, spell?.area === "point", step);
+  omens.update(s.zones, stage.local, dt);
   fx.update(dt);
   night *= Math.exp(-dt * 1.9);
   world.dim(night);

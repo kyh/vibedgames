@@ -98,7 +98,8 @@ const makeDisc = (stage: Stage) => {
       const { age, power, size } = own;
       age.value += dt * (stage.reduced ? 0.3 : 1);
       power.value = T.MathUtils.damp(power.value, ending ? 0 : 1, ending ? 17 - 3 * burst : 26, dt);
-      size.value = wanted * (ending ? burst - (burst - 1) * power.value : 0.35 + 0.65 * power.value);
+      size.value =
+        wanted * (ending ? burst - (burst - 1) * power.value : 0.35 + 0.65 * power.value);
       light.intensity = bright * power.value;
       stage.shine(light);
 

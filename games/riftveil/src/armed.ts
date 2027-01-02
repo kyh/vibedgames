@@ -1,7 +1,7 @@
 import { isSpellSlot } from "./heroes.ts";
 import type { Input, Point } from "./state.ts";
 
-const patience = 0.4;
+const patience = 1.1;
 const relay = 0.1;
 
 /**

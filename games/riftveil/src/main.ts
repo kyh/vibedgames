@@ -1,4 +1,4 @@
-import { arenaRadius, cover } from "./arena.ts";
+import { arenaRadius, cover, jumpTime } from "./arena.ts";
 import { createArming } from "./armed.ts";
 import { ai } from "./bots.ts";
 import { callsign } from "./callsign.ts";
@@ -294,6 +294,7 @@ const begin = () => {
   view.reset();
   previous = undefined;
   acc = 0;
+  shownAt = Infinity;
   windVolume(0.1, 0.5);
   notifyGameStarted();
 };
@@ -310,7 +311,17 @@ const load = async () => {
   const loaded = await assets;
 
   if (!loaded) {
-    options.innerHTML = "3D graphics unavailable. Enable WebGL and reload.";
+    const able = document.createElement("canvas").getContext("webgl2") !== null;
+
+    options.innerHTML = able
+      ? `<small>The arena could not be downloaded.</small>${button("reload", "Try again", "primary")}`
+      : "3D graphics unavailable. Enable WebGL and reload.";
+
+    if (able) {
+      click("#reload", () => {
+        location.reload();
+      });
+    }
 
     return false;
   }
@@ -430,7 +441,7 @@ const connect = async (id: string) => {
   guest.clear();
   net = new MultiplayerClient({
     offline: isPlaytestRequested(),
-    room: `riftveil-heroes-v8-${id}`,
+    room: `riftveil-heroes-v9-${id}`,
     maxPlayers: 8,
     fallbackMs: 7500,
     onEvent: (type, data, from) => {
@@ -702,7 +713,7 @@ let taps: Record<string, boolean> = {};
 let touch: Record<string, boolean> = {};
 const codes = ["KeyF", "ShiftLeft", "Digit1", "Digit2", "Digit3", "Digit4"];
 
-const jumpCooldown = 1.25;
+const jumpCooldown = jumpTime + 0.05;
 
 let slots: ReturnType<typeof createSlot>[] = [];
 
@@ -722,7 +733,12 @@ const equip = (loadout: number) => {
         takeUp(i);
       } else if (i > 0 || !trigger()) {
         touch[i] = true;
-        taps[i] = true;
+
+        if (i === 1) {
+          evade();
+        } else {
+          taps[i] = true;
+        }
       }
     });
     node.addEventListener("lostpointercapture", () => {
@@ -739,6 +755,17 @@ const refuseSlot = (slot: number, reason: string) => {
   at(slots, slot).refuse();
   showRefusal(spellsFor(at(state.p, me).kit)[slot] ?? jumping, reason);
   cue("deny");
+};
+
+const evade = () => {
+  const { cd, h, recovery, escapeCd } = at(state.p, me);
+  const ready = at(cd, 1) <= 0.25 || (recovery > 0 && escapeCd === 0);
+
+  if (h > 0 && state.phase === "fight" && !ready) {
+    refuseSlot(1, "Recharging");
+  }
+
+  taps[1] = true;
 };
 
 const takeUp = (slot: number) => {
@@ -802,7 +829,27 @@ const pickUpgrade = (index: number) => {
   document.querySelector<HTMLElement>(`#pick${index}`)?.click();
 };
 
+const skippable = () =>
+  playing && !online && !paused && state.phase === "fight" && at(state.p, me).h <= 0;
+
+const leave = (_: Game["p"][number], i: number) => inputFor(i, {}, prev);
+
+const skipRound = () => {
+  while (state.phase === "fight") {
+    step(state, state.p.map(leave));
+  }
+
+  previous = undefined;
+  acc = 0;
+};
+
 const shortcut = (e: KeyboardEvent, slot: number) => {
+  if (e.code === "Space" && skippable()) {
+    skipRound();
+
+    return true;
+  }
+
   if (e.code === "Tab" && pausable() && !paused) {
     e.preventDefault();
     toggleStandings();
@@ -840,11 +887,11 @@ window.addEventListener("keydown", (e) => {
     taps[codes.length] = true;
   }
 
-  if (e.code === "ShiftRight") {
-    taps[1] = true;
+  if (e.code === "ShiftRight" || slot === 1) {
+    evade();
+  } else if (slot === 0) {
+    taps[0] = true;
   }
-
-  taps[slot] = true;
 
   if (e.code === "Escape" && !playing) {
     leaveMenu();
@@ -926,6 +973,8 @@ const readController = (dt: number) => {
 
     if (isSpellSlot(i) && i < codes.length) {
       takeUp(i);
+    } else if (i === 1) {
+      evade();
     } else if (i > 0) {
       taps[i] = true;
     } else {
@@ -1011,12 +1060,14 @@ const controls: (dt: number) => Input = (dt) => {
   };
 
   const { queued } = arming;
+  const waits = queued !== undefined && player.castSlot !== queued && at(player.cd, queued) <= 0.25;
+  const next = arming.apply(input, waits, state.phase === "fight" ? dt : 0);
 
-  return arming.apply(
-    input,
-    queued !== undefined && player.castSlot !== queued && at(player.cd, queued) <= 0.25,
-    dt,
-  );
+  if (waits && queued !== undefined && arming.queued === undefined && player.h > 0) {
+    refuseSlot(queued, "Could not cast");
+  }
+
+  return next;
 };
 
 const ranks = Array.from({ length: 8 }, () => {
@@ -1053,12 +1104,15 @@ const scoreboard = (s: Game, colors: string[]) => {
   }
 };
 
+const hosting = () => !online || net?.isHost === true;
+
 const results = (s: Game) => {
   const winner = callsign(s.p, s.win ?? 0);
   const win = s.win === me;
 
   if (s.phase === "end") {
-    const rematch = !online || net?.isHost === true;
+    const rematch = hosting();
+    offered = rematch;
 
     panelText(
       win ? "Victory" : `${winner} wins`,
@@ -1103,11 +1157,11 @@ const results = (s: Game) => {
   }
 };
 
-const changed = () =>
-  phase !== state.phase ||
-  (online && phase === "end" && Boolean(document.querySelector("#again")) !== net?.isHost);
+const changed = () => phase !== state.phase;
 
 let shownAt = Infinity;
+
+let offered: boolean | undefined;
 
 let closing = false;
 
@@ -1149,7 +1203,11 @@ const updatePanel = (s: Game) => {
 
   ({ phase } = s);
   pick = -1;
-  arming.clear();
+  offered = undefined;
+
+  if (phase !== "fight") {
+    arming.clear();
+  }
 
   if (phase === "pick" || phase === "end") {
     resumeGame();
@@ -1261,7 +1319,9 @@ const ui = () => {
     updatePanel(s);
   }
 
-  if (performance.now() > shownAt) {
+  const moved = phase === "end" && offered !== undefined && offered !== hosting();
+
+  if (moved || performance.now() > shownAt) {
     shownAt = Infinity;
     results(s);
   }
@@ -1398,7 +1458,7 @@ const tick = (t: number) => {
     return;
   }
 
-  const dt = Math.min(0.25, (t - prev) / 1000);
+  const dt = Math.min(net?.isHost === true ? 1.1 : 0.25, (t - prev) / 1000);
   prev = t;
 
   if (!playing && !net) {

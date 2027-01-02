@@ -222,7 +222,12 @@ const make = (stage: Stage) => {
     const turn = (r * r) / (r + COIL) / COIL;
     const on = Math.min(s, length) + Math.min(leap, LEAPS) * 0.9 + Math.cos(turn) * reach;
     const off = Math.sin(s * 1.25) * 0.58 * k + Math.sin(turn) * reach;
-    const y = HIGH + 0.34 * Math.cos(s * 1.25 + 0.5) * k + RISES * smoothstep(leap, 0, CLIMB) + Math.cos(turn) * reach * 0.55;
+
+    const y =
+      HIGH +
+      0.34 * Math.cos(s * 1.25 + 0.5) * k +
+      RISES * smoothstep(leap, 0, CLIMB) +
+      Math.cos(turn) * reach * 0.55;
 
     return out
       .set(-way.z * off, y, way.x * off)

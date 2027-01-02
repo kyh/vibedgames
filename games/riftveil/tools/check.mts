@@ -158,9 +158,13 @@ const tournament = async (browser: Browser, host: Page) => {
 
   const slots = await Promise.all(
     pages.map(async (page, index) => {
-      await page.waitForFunction(() => window.__GAME_DIAGNOSTICS__.playing);
-      const kit = await page.evaluate(() => window.__GAME_DIAGNOSTICS__.player?.kit);
-      assert.equal(kit, index % 6);
+      const seated = await page.waitForFunction(() => {
+        const { player } = window.__GAME_DIAGNOSTICS__;
+
+        return player && { kit: player.kit };
+      });
+
+      assert.deepEqual(await seated.jsonValue(), { kit: index % 6 });
 
       const { me } = await snapshot(page);
 

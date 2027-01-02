@@ -531,8 +531,7 @@ const whip = (stage: Stage, sun: T.Vector3) => {
     const turn = Math.random() * 6.28;
     const far = between(0.7, 1.2);
     side.set(Math.cos(turn), 0, Math.sin(turn));
-    from
-      .copy(sun).addScaledVector(side, 0.35);
+    from.copy(sun).addScaledVector(side, 0.35);
     over.copy(from).addScaledVector(side, far * 0.5);
     over.y += far * 0.9;
     past.copy(from).addScaledVector(side, far);

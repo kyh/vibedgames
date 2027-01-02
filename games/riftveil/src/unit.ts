@@ -32,7 +32,7 @@ const build = (stage: Stage, seat: number, hero: number, color: number) => {
   });
 
   for (const skin of skins) {
-    details.push(projectSilhouette(skin));
+    details.push(projectSilhouette(skin, stage.low));
   }
 
   const { root } = avatar;
@@ -71,14 +71,39 @@ interface Fall {
 }
 
 const way = new T.Vector3();
+const at = new T.Vector3();
 
-/** One seat: its model, what lingers on it, and its body after it falls. */
+/**
+ * One seat: its model, what lingers on it, and its body after it falls.
+ *
+ * `spot` is where the model is: a hold or a fall sets it apart from where the rules have the fighter.
+ * `freeze` holds the pose for a blow, and with `rooted` the place too. It catches up afterwards.
+ */
 export const createUnit = (stage: Stage, seat: number, color: number) => {
   const built = new Map<number, ReturnType<typeof build>>();
   const shadow = footShadow(stage.scene, stage.ground);
   let current: ReturnType<typeof build> | undefined;
   let fall: Fall | undefined;
   let freeze = 0;
+  let still = 0;
+  const spot = new T.Vector3();
+  const lag = new T.Vector3();
+
+  const settle = (x: number, y: number, z: number, dt: number) => {
+    if (still > 0) {
+      lag.copy(spot).sub(at.set(x, y, z));
+    } else {
+      lag.multiplyScalar(Math.exp(-26 * dt));
+    }
+
+    if (lag.lengthSq() > 12) {
+      lag.setScalar(0);
+    }
+
+    still = Math.max(0, still - dt);
+
+    return spot.set(x, y, z).add(lag);
+  };
 
   const wear = (hero: number) => {
     if (current?.hero === hero) {
@@ -120,9 +145,11 @@ export const createUnit = (stage: Stage, seat: number, color: number) => {
 
       return current.body;
     },
+    spot,
     wear,
-    freeze(seconds: number) {
+    freeze(seconds: number, rooted: boolean) {
       freeze = Math.max(freeze, seconds);
+      still = Math.max(still, rooted ? seconds : 0);
     },
     cast(kind: string, windup: number) {
       current?.avatar.cast(kind, windup);
@@ -181,19 +208,22 @@ export const createUnit = (stage: Stage, seat: number, color: number) => {
         one.movement.clear();
       }
 
+      const beat = freeze > 0 ? 0 : dt;
+      freeze = Math.max(0, freeze - dt);
+
       if (fall) {
-        drop(fall, dt, s);
+        drop(fall, beat, s);
       }
 
-      const shown = fall ? fall.a : a;
-      const held = freeze > 0;
-      freeze = Math.max(0, freeze - dt);
+      const truth = fall ? fall.a : a;
       const outside = a.h > 0 && a.leap === 0 && Math.hypot(a.x, a.z) > s.r + 0.1;
       const sunk = (outside ? -0.28 : 0) - (fall?.drowned === true ? Math.min(2.4, fall.age) : 0);
+      const place = settle(truth.x, altitude(truth) + sunk, truth.z, dt);
+      const shown = { ...truth, x: place.x, z: place.z };
       one.facing.set(shown.fx, 0, shown.fz);
       body.alive = a.h > 0;
       avatar.root.visible = a.h > 0 || fall !== undefined;
-      avatar.draw(shown, held ? 0 : dt, s.t, altitude(shown) + sunk);
+      avatar.draw(shown, beat, s.t, place.y);
       avatar.root.updateMatrixWorld();
 
       for (const select of one.details) {
@@ -208,6 +238,8 @@ export const createUnit = (stage: Stage, seat: number, color: number) => {
     clear() {
       fall = undefined;
       freeze = 0;
+      still = 0;
+      lag.setScalar(0);
 
       if (current) {
         revive(stage, current.body);

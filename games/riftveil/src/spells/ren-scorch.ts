@@ -90,7 +90,10 @@ export const scorch = (stage: Stage, options: ScorchOptions) => {
       bend = bend * -0.5 + between(-0.5, 0.5);
       const toX = fromX + Math.cos(way + bend) * (reach / steps);
       const toZ = fromZ + Math.sin(way + bend) * (reach / steps);
-      const birth = stage.now + delay + (Math.hypot(toX - options.x, toZ - options.z) / long) * 0.12;
+
+      const birth =
+        stage.now + delay + (Math.hypot(toX - options.x, toZ - options.z) / long) * 0.12;
+
       const one = swarm.claim(birth + life);
       swarm.put(one, 0, fromX, fromZ, toX, toZ);
       swarm.put(one, 1, birth, life, wide * (1 - gone), wide * (1 - (i + 1) / steps) + 0.006);

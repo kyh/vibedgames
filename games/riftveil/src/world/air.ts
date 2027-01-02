@@ -21,6 +21,7 @@ export const air = () => ({
   clock: { value: 0 },
   ground: { value: arenaRadius },
   focus: { value: new T.Vector3() },
+  gone: { value: [new T.Vector4(), new T.Vector4()] },
 });
 
 export type Air = ReturnType<typeof air>;
@@ -55,8 +56,12 @@ export const hazeDensity = 0.0085;
  * `clearView` is how much there is to see of what stands between the camera and the fighter it follows,
  * 0 to 1. It belongs in the alpha of a material with `alphaToCoverage`: the samples of a pixel share it
  * out, so the edge is soft and shows no dots. Without samples the edge is hard.
+ *
+ * `gone` is the cover in the way, as place, radius and how far it has faded: a hole in a pillar would
+ * still hide what the player aims at, so the whole pillar goes, down to its foot.
  */
 export const window = `
+uniform vec4 gone[2];
 float clearView(vec3 world){
   vec3 line=focus-cameraPosition,off=world-cameraPosition;
   float t=clamp(dot(off,line)/max(dot(line,line),1e-4),0.,1.);
@@ -64,6 +69,11 @@ float clearView(vec3 world){
   float hole=(1.-smoothstep(0.,.1+.22*t,gap))*(1.-smoothstep(.84,.95,t));
   hole=max(hole,1.-smoothstep(.25,.6,length(off)));
   float keep=1.-hole;
+  float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  for(int i=0;i<2;i++){
+    float inside=step(length(world.xz-gone[i].xy),gone[i].z)*smoothstep(.2,.45,world.y);
+    if(gone[i].w*inside>grain*.98)discard;
+  }
   if(keep<.12)discard;
   return keep;
 }

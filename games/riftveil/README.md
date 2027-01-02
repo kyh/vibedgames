@@ -9,7 +9,7 @@ Run `pnpm dev:riftveil` at the repository root or `pnpm --filter @repo/riftveil 
 - **Practice vs AI** pits you against seven bots.
 - **Create online match** opens the lobby. Copy the invite link (`?room=<code>`), share it, and choose **Start match** when ready. Both players need access to the same game URL. A localhost link only works on that computer.
 - **Portable HTML** runs from a single file with all art and sound embedded. Every participant needs the file. The host selects **Create online match**, copies the code and shares it. Guests select **Join with code** and paste it. The multiplayer relay requires internet. If local HTML is disabled in a managed browser, use the served build.
-- After you fall you can watch a survivor. Choose one upgrade between rounds. A draw replays the round. After a match the current host can start a rematch.
+- After you fall you watch a survivor. In practice, Space skips to the next round. Choose one upgrade between rounds. A draw replays the round. After a match the current host can start a rematch.
 
 ## Choose a fighter
 

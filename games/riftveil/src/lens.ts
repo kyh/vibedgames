@@ -1,65 +1,58 @@
 import * as T from "three";
-import { altitude, cover } from "./arena.ts";
+import { altitude } from "./arena.ts";
 import type { sight } from "./aim.ts";
-import type { Fighter, Point } from "./state.ts";
+import type { Fighter } from "./state.ts";
 
-const { damp } = T.MathUtils;
+const { damp, smoothstep } = T.MathUtils;
 
-const margin = 0.22;
+const glideSeconds = 0.13;
 
-/** How much of the way from `a` to `b` is free of stone, 0 to 1. */
-export const freeWay = (a: Point, b: Point, health: readonly number[]) => {
-  const dx = b.x - a.x;
-  const dz = b.z - a.z;
-  const long = dx * dx + dz * dz;
-  let free = 1;
-
-  for (const [i, c] of cover.entries()) {
-    const ox = a.x - c.x;
-    const oz = a.z - c.z;
-    const r = c.radius + margin;
-    const along = ox * dx + oz * dz;
-    const inside = ox * ox + oz * oz - r * r;
-    const root = along * along - long * inside;
-
-    if (health[i] !== 0 && along < 0 && root > 0) {
-      free = Math.min(free, Math.max(0, (-along - Math.sqrt(root)) / long));
-    }
-  }
-
-  return free;
-};
-
-/** The camera behind the fighter it follows. */
+/**
+ * The camera behind the fighter it follows. Stone in between opens up (`clearView`), so the camera
+ * never has to move for it. A fighter that appears somewhere else draws the camera after it.
+ */
 export const follower = (camera: T.PerspectiveCamera, reduced: () => boolean) => {
   let range = 10;
   let raise = 0;
   let rush = 0;
   let lift = 0;
-  let room = 1;
-  const eye = new T.Vector3();
+  let heading = 0;
+  let glide = 0;
+  const stood = new T.Vector2();
+  const behind = new T.Vector2();
   let fresh = true;
 
   return {
     cut() {
       fresh = true;
     },
-    place(
-      a: Fighter,
-      look: typeof sight | undefined,
-      aiming: boolean,
-      coverHp: readonly number[],
-      dt: number,
-    ) {
-      const yaw = look ? look.yaw : Math.atan2(a.fx, -a.fz);
+    place(a: Fighter, look: typeof sight | undefined, aiming: boolean, dt: number) {
+      const facing = Math.atan2(a.fx, -a.fz) - heading;
+      const turn = Math.atan2(Math.sin(facing), Math.cos(facing));
+      const yaw = look ? look.yaw : heading + turn * (fresh ? 1 : 1 - Math.exp(-4 * dt));
+      heading = yaw;
       const focus = look?.focus === true;
       const snap = fresh ? Infinity : 1;
       const still = reduced();
+
+      if (fresh) {
+        glide = 0;
+      } else if (Math.hypot(a.x - stood.x, a.z - stood.y) > 1 + 45 * dt) {
+        behind.set(stood.x - a.x, stood.y - a.z);
+        glide = glideSeconds;
+      }
+
       fresh = false;
+      stood.set(a.x, a.z);
+      glide = Math.max(0, glide - dt);
+      const left = smoothstep(glide, 0, glideSeconds);
+      const x = a.x + behind.x * left;
+      const z = a.z + behind.y * left;
       range = damp(range, look ? look.range : 10, 16 * snap, dt);
       raise = damp(raise, Number(aiming), 11 * snap, dt);
       rush = damp(rush, a.dash > 0 || a.leap > 0 ? 1 : 0, a.dash > 0 ? 22 : 7, dt);
-      lift = damp(lift, altitude(a), 15 * snap, dt);
+      const height = altitude(a);
+      lift = damp(lift, height, (height < lift ? 24 : 15) * snap, dt);
       const X = Math.sin(yaw);
       const Z = -Math.cos(yaw);
       const fov = (focus ? 47 : 60) + (still ? 0 : rush * 5);
@@ -80,13 +73,12 @@ export const follower = (camera: T.PerspectiveCamera, reduced: () => boolean) =>
         raise * 0.9;
 
       const offset = Math.min(1.05, camera.aspect * 0.68) + lift * 0.11 + near * 0.11;
-      eye.set(a.x - X * back - Z * offset, 0, a.z - Z * back + X * offset);
-      const free = Math.max(0.56, freeWay(a, eye, coverHp));
-      room = damp(room, free, (free < room ? 12 : 3.5) * snap, dt);
-      const height = 2.1 + 0.95 * room + lift * (0.71 - far * 0.014) + near * 0.43 + raise * 2;
-
-      camera.position.set(a.x + (eye.x - a.x) * room, height, a.z + (eye.z - a.z) * room);
-      camera.lookAt(a.x + X * range, 1.12 - raise * 0.7, a.z + Z * range);
+      camera.position.set(
+        x - X * back - Z * offset,
+        3.05 + lift * (0.71 - far * 0.014) + near * 0.43 + raise * 2,
+        z - Z * back + X * offset,
+      );
+      camera.lookAt(x + X * range, 1.12 - raise * 0.7, z + Z * range);
       camera.updateMatrixWorld();
     },
   };

@@ -274,7 +274,10 @@ const gust: SpellFx = {
 
     for (const [i, share] of [0.16, 0.46, 0.76].entries()) {
       enso(stage, {
-        at: spot.copy(from).addScaledVector(toward, length * share).setY(0.95),
+        at: spot
+          .copy(from)
+          .addScaledVector(toward, length * share)
+          .setY(0.95),
         axis: toward,
         color: i === 1 ? paper : ink,
         delay: share * 0.17,

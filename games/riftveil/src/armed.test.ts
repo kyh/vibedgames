@@ -64,7 +64,7 @@ test("a click waits for a busy fighter, though not for long", () => {
     ticks += 1;
   }
 
-  assert.ok(ticks >= 22 && ticks <= 26);
+  assert.ok(ticks >= 64 && ticks <= 68);
   assert.equal(arming.apply(idle, true, dt), idle);
 });
 

@@ -78,7 +78,14 @@ const mote = (
   const place = swarm.claim(stage.now + one.life);
   tone.set(one.color);
   swarm.put(place, 0, one.at.x, one.at.y, one.at.z, stage.now);
-  swarm.put(place, 1, one.drift.x, one.drift.y, one.drift.z, one.into === true ? -one.life : one.life);
+  swarm.put(
+    place,
+    1,
+    one.drift.x,
+    one.drift.y,
+    one.drift.z,
+    one.into === true ? -one.life : one.life,
+  );
   swarm.put(place, 2, tone.r, tone.g, tone.b, one.size);
 };
 
@@ -247,7 +254,10 @@ export const spatter = (
   for (let i = 0; i < count; i += 1) {
     const fan = between(-1, 1);
     const reach = between(0.5, 2.2) * (1 - 0.45 * Math.abs(fan));
-    drift.copy(way).multiplyScalar(reach).addScaledVector(aside, fan * between(0.5, 1.3));
+    drift
+      .copy(way)
+      .multiplyScalar(reach)
+      .addScaledVector(aside, fan * between(0.5, 1.3));
     drift.y = between(-0.35, 1.1) * (1 - 0.4 * Math.abs(fan));
 
     mote(stage, {
