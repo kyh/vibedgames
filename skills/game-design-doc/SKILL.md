@@ -97,10 +97,12 @@ Fix what you find in the document itself.
    bigger prize further off, and not with a rule to explain or a route to work out. Dull
    play may scrape by, as long as bold play pays and feels better. A core that needs more
    than two sentences to explain has traded one flaw for a worse one.
-   Then play it a third time with the good player's choices and the laziest form of the
-   action: hold the key and wait, never time anything. If that comes close to the best
+   Then play it a third time with the good player's choices, but lazy in the one part that
+   is meant to be the skill. In a game about swinging, hold the key and wait. In a game
+   about getting into place, drive straight at the target. If that comes close to the best
    score, the action isn't needed, however good the choices are. Put something in reach
-   only of the action done well, such as a prize that holding still never gets to.
+   only of the action done well, such as a prize that holding still never gets to. Repeating
+   a button press is no fault when getting into place is the skill and lazy driving loses.
    Only play that ignores the board or the threat is a shortcut. Re-aiming at every new
    target, or a rule of thumb that reads the board, is a player getting good.
 2. **Rejection gates** (`game-design-review`), those that paper can fail: no real decision
