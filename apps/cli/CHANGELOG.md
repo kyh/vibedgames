@@ -1,12 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- `vg playtest scripted` no longer fails a working game on a slow machine, such as Vibedgames' servers: it holds each step until the page has drawn enough frames, and compares the game's frames with the page's
+
 ## 0.18.0 — 2027-01-02
 
 - **Breaking:** `vg check` is gone: `vg check canvas` is `vg playtest canvas` and `vg check scripted-playtest` is `vg playtest scripted`
 - removed: `vg check net`, a test for our own games; the multiplayer skill reads `window.__VG_NET__` from two `vg playtest` sessions instead
 - `vg blender project-texture` paints faces sharper, in one piece and with the eyes where the picture has them, and keeps seams, trim and dark cloth true
-- `vg blender rig` keeps legs under skirts and sleeves and aprons whole
-- `vg blender measure` lists where a model differs from its pictures, and `--fit` bends the model to match them; `vg blender parts` makes hair from strands
+- `vg blender rig` keeps legs under skirts and sleeves and aprons whole, and a body that falls on its back lies flat
+- `vg blender measure` lists where a model differs from its pictures, and `--fit` bends the model to match them; `vg blender parts` makes hair from strands, whole ears and folds where the pictures draw them
 - `vg games list --json` has each game's `cover_url`
 
 ## 0.17.0 — 2027-01-01

@@ -12,6 +12,7 @@ import {
   disownHeld,
   evaluate,
   fail,
+  holdForFrames,
   isJsonBoolean,
   keyFields,
   keyParts,
@@ -48,10 +49,19 @@ const DEFAULT_SCRIPT: JsonValue = [
 
 const THRESHOLDS = {
   displacement: 5,
-  framesAdvanced: 100,
   motionEpsilon: 0.2,
   stuckRun: 2,
 };
+
+const FRAMES = { most: 100, least: 10 };
+
+/**
+ * How many frames the game must advance to count as running, given the frames the page itself got
+ * in the same time. A machine with no GPU may draw 4 a second, so there a running game is one that
+ * keeps up with the page, not one that reaches the full count.
+ */
+export const framesNeeded = (pageFrames: number) =>
+  Math.min(FRAMES.most, Math.max(FRAMES.least, Math.floor(pageFrames / 2)));
 
 interface Options {
   expectProgress: boolean;
@@ -236,9 +246,14 @@ const beginStep = (step: Step) => {
 };
 
 const endStep = (step: Step, index: number) => {
-  const parts = [...keyParts("keyup", step.keys), ...pointerParts(step.pointer, "up"), TRACK_END];
+  const parts = [
+    holdForFrames(step.ms),
+    ...keyParts("keyup", step.keys),
+    ...pointerParts(step.pointer, "up"),
+    TRACK_END,
+  ];
 
-  const summary = evaluate(`(() => { ${parts.join("\n")} })()`);
+  const summary = evaluate(`(async () => { ${parts.join("\n")} })()`);
   disownHeld();
 
   return readSummary(summary, `step ${index}'s tracker`);
@@ -247,11 +262,13 @@ const endStep = (step: Step, index: number) => {
 const runScript = (opts: { reactionDelay: number; script: Step[] }, before: Sample) => {
   let prev: Sample = before;
   let distance = 0;
+  let pageFrames = 0;
   let maxStepDisplacement = 0;
   let stuckSteps = 0;
   let stuckRun = 0;
   let longestStuckRun = 0;
   let stepOfFirstScore: number | null = null;
+  let stoppedAtStep: number | null = null;
 
   for (const [index, step] of opts.script.entries()) {
     beginStep(step);
@@ -267,6 +284,10 @@ const runScript = (opts: { reactionDelay: number; script: Step[] }, before: Samp
     }
 
     distance += moved.path;
+    pageFrames += moved.pageFrames;
+
+    const ran = moved.frame > moved.frameBefore || moved.pageFrames < FRAMES.least;
+    stoppedAtStep = ran ? null : (stoppedAtStep ?? index);
     maxStepDisplacement = Math.max(maxStepDisplacement, moved.peak);
     const progressed = moved.score > moved.scoreBefore;
 
@@ -290,7 +311,16 @@ const runScript = (opts: { reactionDelay: number; script: Step[] }, before: Samp
     prev = moved;
   }
 
-  return { distance, longestStuckRun, maxStepDisplacement, prev, stepOfFirstScore, stuckSteps };
+  return {
+    distance,
+    longestStuckRun,
+    maxStepDisplacement,
+    pageFrames,
+    prev,
+    stepOfFirstScore,
+    stoppedAtStep,
+    stuckSteps,
+  };
 };
 
 export const run = (argv: readonly string[]) => {
@@ -302,8 +332,16 @@ export const run = (argv: readonly string[]) => {
     target: opts.game === null ? [opts.url ?? ""] : ["--game", opts.game],
   });
 
-  const { distance, longestStuckRun, maxStepDisplacement, prev, stepOfFirstScore, stuckSteps } =
-    runScript(opts, before);
+  const {
+    distance,
+    longestStuckRun,
+    maxStepDisplacement,
+    pageFrames,
+    prev,
+    stepOfFirstScore,
+    stoppedAtStep,
+    stuckSteps,
+  } = runScript(opts, before);
 
   const { consoleErrors, pageErrors } = collectErrors();
   const gpu = readGpuInfo();
@@ -317,6 +355,7 @@ export const run = (argv: readonly string[]) => {
     longestStuckRun,
     maxStepDisplacement: Number(maxStepDisplacement.toFixed(2)),
     pageErrors,
+    pageFrames,
     reactionDelay: opts.reactionDelay,
     scoreAfter: prev.score,
     scoreBefore: before.score,
@@ -324,6 +363,7 @@ export const run = (argv: readonly string[]) => {
     seedApplied,
     stepOfFirstScore,
     steps: opts.script.length,
+    stoppedAtStep,
     stuckSteps,
     target: opts.game === null ? opts.url : `game:${opts.game}`,
   };
@@ -331,8 +371,10 @@ export const run = (argv: readonly string[]) => {
   const failures: string[] = [];
   const warnings: string[] = [];
 
-  if (report.framesAdvanced <= THRESHOLDS.framesAdvanced) {
-    failures.push(`game loop stalled (framesAdvanced ${report.framesAdvanced})`);
+  if (report.framesAdvanced <= framesNeeded(pageFrames)) {
+    failures.push(
+      `game loop stalled (framesAdvanced ${report.framesAdvanced} while the page drew ${pageFrames})`,
+    );
   }
 
   if (report.maxStepDisplacement <= THRESHOLDS.displacement) {
@@ -344,6 +386,12 @@ export const run = (argv: readonly string[]) => {
   if (report.longestStuckRun > THRESHOLDS.stuckRun) {
     failures.push(
       `player wedged for ${report.longestStuckRun} consecutive movement steps (longestStuckRun)`,
+    );
+  }
+
+  if (report.stoppedAtStep !== null && !report.complete) {
+    warnings.push(
+      `the game's frame count stopped at step ${report.stoppedAtStep} and never moved again: either the run ended there or the loop crashed`,
     );
   }
 
