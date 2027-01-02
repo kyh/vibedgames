@@ -106,7 +106,7 @@ The bundled script (zero dependencies — just Node and `vg`) drives a scripted 
 
 Two defaults are deliberate, and both exist so a passing game passes: objective progression is a `warning` until you pass `--expect-progress`, and a game that steers with the mouse needs `pointer` steps rather than the WASD default. See [scripted-playtest.md](references/scripted-playtest.md).
 
-It passes when `framesAdvanced > 100`, `maxStepDisplacement > 5` and `longestStuckRun` ≤ 2 (what each means: [scripted-playtest.md](references/scripted-playtest.md) § Metrics and What They Mean).
+It passes when `framesAdvanced > 100` (on a slow machine, half the frames the page drew), `maxStepDisplacement > 5` and `longestStuckRun` ≤ 2 (what each means: [scripted-playtest.md](references/scripted-playtest.md) § Metrics and What They Mean).
 
 Adapt `--script` to the game's core verb: a runner holds forward and switches lanes, an arena game sweeps the space, a tower defense places towers through test hooks. Game-specific hooks (`forceWave()`) are encouraged where raw keys can't express the verb.
 
