@@ -77,33 +77,24 @@ describe("playtest recipes", () => {
     );
   });
 
-  test("canvas takes the build as its target; scripted takes --url; site picks the folder", async () => {
+  test("site picks the folder to serve", async () => {
     const { archive, dir, tools } = setup("nested");
-    const canvas = path.join(dir, "canvas");
-    const scripted = path.join(dir, "scripted");
+    const out = path.join(dir, "nested");
 
-    await runRecipe("playtest-canvas", {
+    await runRecipe("playtest-run", {
       files: { archive_url: archive },
-      out: canvas,
+      out,
       params: { args: ["--json"], site: "dist" },
       tools,
     });
 
-    await runRecipe("playtest-scripted", {
-      files: { archive_url: archive },
-      out: scripted,
-      params: { args: [], site: "dist" },
-      tools,
-    });
-
-    assert.equal(read(canvas, "out__args.txt"), "playtest canvas <served> --json");
-    assert.equal(read(scripted, "out__args.txt"), "playtest scripted --url <served>");
+    assert.equal(read(out, "out__args.txt"), "playtest run --url <served> --json");
   });
 
   test("a failed check is a result; a run that could not happen is an error", async () => {
     const { archive, tools } = setup();
 
-    const failed = await runRecipe("playtest-canvas", {
+    const failed = await runRecipe("playtest-run", {
       files: { archive_url: archive },
       params: { args: ["--exit=1"] },
       tools,
@@ -112,13 +103,13 @@ describe("playtest recipes", () => {
     assert.equal(z.object({ passed: z.boolean() }).parse(failed.result).passed, false);
 
     await assert.rejects(
-      runRecipe("playtest-canvas", {
+      runRecipe("playtest-run", {
         files: { archive_url: archive },
         params: { args: ["--exit=2"] },
         tools,
       }),
       (error: Error) =>
-        error.name === "RecipeError" && error.message.startsWith("vg playtest canvas failed:\n"),
+        error.name === "RecipeError" && error.message.startsWith("vg playtest run failed:\n"),
     );
   });
 

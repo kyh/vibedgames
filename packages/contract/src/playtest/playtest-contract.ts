@@ -7,22 +7,7 @@ import { recipeJob } from "../asset/asset-contract.ts";
 import { RECIPES } from "../asset/recipe-schema.ts";
 import { decideInput } from "./playtest-schema.ts";
 
-type HostedPlaytest = "playtest-canvas" | "playtest-run" | "playtest-scripted";
-
-const hosted = (name: HostedPlaytest, backs: string) =>
-  protectedBase.meta(requiresScope("playtest")).meta(
-    documented({
-      description: `${RECIPES[name].description} Runs in a Vibedgames container and bills its compute time to credits (from $0.01); follow a returned job_id with job status. Backs \`${backs} --where cloud\`; with a shell, \`${backs}\` runs it on the user's machine.`,
-      errors: [400, 412, 429, 502],
-      summary: RECIPES[name].title,
-    }),
-  );
-
 export const playtestContract = {
-  canvas: hosted("playtest-canvas", "vg playtest canvas")
-    .input(RECIPES["playtest-canvas"].input)
-    .output(recipeJob),
-
   decide: protectedBase
     .meta(requiresScope("playtest"))
     .meta(
@@ -55,11 +40,15 @@ export const playtestContract = {
       }),
     ),
 
-  run: hosted("playtest-run", "vg playtest run")
+  run: protectedBase
+    .meta(requiresScope("playtest"))
+    .meta(
+      documented({
+        description: `${RECIPES["playtest-run"].description} Runs in a Vibedgames container and bills its compute time to credits (from $0.01); follow a returned job_id with job status. Backs \`vg playtest run --where cloud\`; with a shell, \`vg playtest run\` runs it on the user's machine.`,
+        errors: [400, 412, 429, 502],
+        summary: RECIPES["playtest-run"].title,
+      }),
+    )
     .input(RECIPES["playtest-run"].input)
-    .output(recipeJob),
-
-  scripted: hosted("playtest-scripted", "vg playtest scripted")
-    .input(RECIPES["playtest-scripted"].input)
     .output(recipeJob),
 };

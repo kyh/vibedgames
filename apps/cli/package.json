@@ -48,7 +48,6 @@
     "ignore": "^7.0.18",
     "msw": "3.0.13",
     "phaser": "^4.3.0",
-    "playwright-core": "^1.66.1",
     "pngjs": "^7.0.0",
     "pyodide": "314.0.8",
     "react": "catalog:",

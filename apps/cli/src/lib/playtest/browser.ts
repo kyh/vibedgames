@@ -1,9 +1,15 @@
 import { parseJson } from "@repo/contract/json";
 import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 
 import type { JsonValue } from "../types.ts";
 import { isJsonObject, isJsonString } from "../types.ts";
+import { BrokenGameError } from "./broken-game-error.ts";
 import { HarnessError } from "./errors.ts";
+import { isBlank } from "./picture.ts";
 
 const READ_FN = `const __botRead = () => {
   const d = window.__GAME_DIAGNOSTICS__, p = (d && d.player) || {};
@@ -34,6 +40,9 @@ export interface Sample {
   score: number;
   complete: boolean;
 }
+
+const BLANK_LOOKS = 4;
+const BLANK_LOOK_GAP_MS = 1500;
 
 interface GpuInfo {
   renderer: string | null;
@@ -135,6 +144,7 @@ export class GameBrowser {
     }
 
     if (this.run(["wait", "--fn", CONTRACT_READY]).status !== 0) {
+      this.assertNoPageErrors();
       throw new HarnessError(whenAbsent);
     }
   }
@@ -170,7 +180,7 @@ export class GameBrowser {
     this.boot(
       url,
       headed,
-      "the game never published window.__GAME_DIAGNOSTICS__ / window.__GAME_TEST_HOOKS__. Either it crashed on boot, or it doesn't implement the diagnostics contract (see the playtest skill's references/autonomous-playtest.md).",
+      "the game never published window.__GAME_DIAGNOSTICS__ / window.__GAME_TEST_HOOKS__. It loaded without an uncaught error, so it doesn't implement the diagnostics contract (see the playtest skill's references/diagnostics-contract.md), or publishes it only under ?test=1.",
     );
     const seedApplied = this.applySeed(seed, headed);
 
@@ -207,6 +217,79 @@ export class GameBrowser {
     );
 
     return { before, manifest, seedApplied } satisfies Launched;
+  }
+
+  private assertNoPageErrors() {
+    const [first, ...others] = this.pageErrors();
+
+    if (first !== undefined) {
+      const text = isJsonObject(first) && isJsonString(first.text) ? first.text : first;
+      const shown = isJsonString(text) ? text : JSON.stringify(text);
+      const more = others.length > 0 ? ` (and ${others.length} more)` : "";
+      throw new BrokenGameError(`the game threw an uncaught error: ${shown}${more}`);
+    }
+  }
+
+  private picture(file: string) {
+    const canvas = this.run(["screenshot", "canvas", file]);
+
+    if (canvas.status !== 0) {
+      const page = this.run(["screenshot", file]);
+
+      if (page.status !== 0) {
+        throw new HarnessError(
+          `couldn't take a picture of the game: ${page.stderr.trim() || page.stdout.trim()}`,
+        );
+      }
+    }
+
+    return readFileSync(file);
+  }
+
+  /**
+   * Fail a game that is too broken to play: an uncaught error, or a screen that stays blank. It
+   * looks more than once, because a game can fade in from black. Returns a warning when the picture
+   * can't be trusted: a headless browser often captures a WebGPU canvas as black. `out` keeps the
+   * picture.
+   */
+  async assertAlive(out: string | null) {
+    this.assertNoPageErrors();
+    const scratch = mkdtempSync(path.join(tmpdir(), "vg-playtest-"));
+    const file = path.resolve(out ?? path.join(scratch, "start.png"));
+
+    const staysBlank: (looksLeft: number) => Promise<boolean> = async (looksLeft) => {
+      if (!isBlank(this.picture(file))) {
+        return false;
+      }
+
+      if (looksLeft <= 1) {
+        return true;
+      }
+
+      await delay(BLANK_LOOK_GAP_MS);
+
+      return await staysBlank(looksLeft - 1);
+    };
+
+    try {
+      mkdirSync(path.dirname(file), { recursive: true });
+
+      if (!(await staysBlank(BLANK_LOOKS))) {
+        return null;
+      }
+    } finally {
+      rmSync(scratch, { force: true, recursive: true });
+    }
+
+    const webgpu = this.evaluate(
+      "(() => { try { return !!document.querySelector('canvas')?.getContext('webgpu'); } catch { return false; } })()",
+    );
+
+    if (webgpu === true) {
+      return "the picture of the game is blank, but it draws with WebGPU, which a headless browser often can't capture; look at it with --headed";
+    }
+
+    throw new BrokenGameError("the screen is blank: the game loop runs but draws nothing");
   }
 
   /** Evaluate the injected agent's source in the page. */

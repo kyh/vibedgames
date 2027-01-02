@@ -1,12 +1,9 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import path from "node:path";
 
 import { createClient } from "../lib/api.ts";
 import { die, landResult, relativeHere, shipPaths, uploadArchive } from "../lib/cloud-run.ts";
 import { followJob } from "../lib/recipe-job.ts";
-
-/** A `vg playtest` command that Vibedgames can host against a built game. */
-export type GameRun = "canvas" | "run" | "scripted";
 
 const TARGET_FLAG = /^--(?:url|game)(?:=|$)/u;
 
@@ -24,28 +21,12 @@ const siteOf = (build: string | undefined) => {
   return relativeHere(folder);
 };
 
-const canvasTarget = (run: GameRun, argv: readonly string[]) => {
-  const [first, ...rest] = argv;
-
-  if (run !== "canvas" || first === undefined || first.startsWith("-")) {
-    return { args: argv, build: undefined };
-  }
-
-  if (URL.canParse(first) || !existsSync(first)) {
-    return die(
-      `${first} is not reachable from Vibedgames' servers; name the build folder instead.`,
-    );
-  }
-
-  return { args: rest, build: statSync(first).isDirectory() ? first : path.dirname(first) };
-};
-
 /**
- * Runs `vg playtest <run>` on Vibedgames' servers against the built game: packs the
+ * Runs `vg playtest run` on Vibedgames' servers against the built game: packs the
  * build and any file the arguments name, serves the build inside the job, prints the report, writes
  * what the run wrote back here, and exits with the run's exit code.
  */
-export const runGameInCloud = async (run: GameRun, argv: readonly string[], build?: string) => {
+export const runGameInCloud = async (argv: readonly string[], build?: string) => {
   const target = argv.find((arg) => TARGET_FLAG.test(arg));
 
   if (target !== undefined) {
@@ -54,9 +35,8 @@ export const runGameInCloud = async (run: GameRun, argv: readonly string[], buil
     );
   }
 
-  const named = canvasTarget(run, argv);
-  const site = siteOf(build ?? named.build);
-  const { args, inputs } = shipPaths(named.args);
+  const site = siteOf(build);
+  const { args, inputs } = shipPaths(argv);
   const client = createClient();
 
   const archive =
@@ -64,14 +44,14 @@ export const runGameInCloud = async (run: GameRun, argv: readonly string[], buil
 
   const input = { archive_url: archive, args, site, wait_seconds: 20 };
 
-  const started = await client.playtest[run](input);
+  const started = await client.playtest.run(input);
 
   const job = await followJob(client, started);
 
   if (job.status === "failed") {
-    die(job.error ?? `vg playtest ${run} failed on Vibedgames.`);
+    die(job.error ?? "vg playtest run failed on Vibedgames.");
   }
 
-  const result = await landResult(job, `vg playtest ${run}`);
+  const result = await landResult(job, "vg playtest run");
   process.exit(result.code ?? 1);
 };
