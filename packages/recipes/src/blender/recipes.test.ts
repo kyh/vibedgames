@@ -83,6 +83,18 @@ assert wrong < len(balls.data.polygons) / 50, wrong
   );
 };
 
+const hatted = (top: number, narrow: number, name: string) => `
+from parts import *
+clear()
+box("coat", (-.3, .3), (-.2, .2), (0, 1.3), paint("coat", "#3a5f8a"))
+box("head@Head", (-.15, .15), (-.15, .15), (1.28, 1.6), paint("skin", "#c07850"))
+hat = box("hat@Head", (-.18, .18), (-.18, .18), (1.58, ${top}), paint("hat", "#30343a"))
+for v in hat.data.vertices:
+    if v.co.z > 1.7:
+        v.co.x *= ${narrow}
+bpy.ops.export_scene.gltf(filepath=${py(`${name}.glb`)}, export_format="GLB")
+`;
+
 const projectTexture = async (picture: string, back = picture) =>
   await runRecipe("project-texture", {
     params: {},
@@ -1848,6 +1860,120 @@ rows = np.array([v.co for v in o.data.vertices]).reshape(-1, 240, 3)
 ahead = np.diff(rows[:-7], axis=0)
 back = (ahead[1:] * ahead[:-1]).sum(-1) < 0
 assert back.mean() < 0.001, ("rows cross in a crease", back.mean())
+`,
+    );
+  });
+
+  test("a flare opens to its rim and stays flat on top, at the height asked for", async () => {
+    await execute(
+      "flared",
+      `
+import numpy as np
+from parts import *
+clear()
+white = paint("white", "#ffffff")
+neck, rim = level(1.5, -.1, .1, -.1, .1), slant((-.16, 1.66), (.16, 1.66), (-.15, 1.68), (.17, 1.64))
+o = flare("hat", neck, rim, 1.75, white, around=240, wave=pleats(12, .12))
+at = np.array([v.co for v in o.data.vertices])
+assert abs(at[:, 2].max() - 1.75) < .002, ("its height", at[:, 2].max())
+assert abs(np.ptp(at[:, 0]) - .32) < .02, ("its width", np.ptp(at[:, 0]))
+half = at[np.abs(at[:, 2] - 1.58) < .01]
+assert .24 < np.ptp(half[:, 0]) < .31, ("it doesn't open on the way up", np.ptp(half[:, 0]))
+middle = at[(np.hypot(at[:, 0], at[:, 1]) < .09) & (at[:, 2] > 1.6)]
+assert middle[:, 2].min() > 1.71, ("its top isn't flat", middle[:, 2].min())
+`,
+    );
+  });
+
+  test("a hat keeps its shape in a fit, and a short one doesn't pull the face down", async () => {
+    await Promise.all([
+      execute("hat-drawn", hatted(1.9, 0.8, "hat-drawn")),
+      execute("hat-short", hatted(1.86, 1, "hat-short")),
+    ]);
+
+    const seen = async (url: string, name: string) => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 1024, transparent: false, view: "front" },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const [front, light] = await Promise.all([
+      seen(at("hat-drawn.glb"), "hat-front"),
+      runRecipe("decimate", {
+        params: { size: 1024, triangles: 500 },
+        files: { model_url: at("hat-short.glb") },
+        out: at("hat-light"),
+      }),
+    ]);
+
+    const shared = `
+import bpy
+import numpy as np
+def picture(path):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    column = px[:, w // 2 - 20 : w // 2 + 20, :3].mean(1)
+    skin = np.nonzero((column[:, 0] - column[:, 2] > 0.15))[0]
+    return image, px, skin.min(), skin.max() + 1
+`;
+
+    await execute(
+      "mouth-drawn",
+      `${shared}
+image, px, low, high = picture(${JSON.stringify(front)})
+at, w = low + round(.4 * (high - low)), px.shape[1]
+px[at - 3 : at + 3, w // 2 - 30 : w // 2 + 30] = (.1, .05, .2, 1)
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const [bent, painted] = await Promise.all([
+      runRecipe("measure", {
+        params: { height_meters: 1.9, fit: true },
+        files: { front_url: front, model_url: at("hat-short.glb") },
+        out: at("hat-bent"),
+      }),
+      runRecipe("project-texture", {
+        params: { by_part: true },
+        files: { front_url: front, model_url: model.path },
+        out: at("hat-painted"),
+      }),
+    ]);
+
+    const [fitted, glb] = [bent, painted].map(({ outputs }) =>
+      outputs.find((item) => item.name === "model.glb"),
+    );
+
+    assert.ok(fitted && glb);
+    const shown = await seen(glb.path, "hat-after");
+
+    await execute(
+      "hat-compared",
+      `${shared}
+_, px, low, high = picture(${JSON.stringify(shown)})
+w = px.shape[1]
+face = px[low + 4 : high - 4, w // 2 - 20 : w // 2 + 20, :3].mean((1, 2))
+mouth = (np.argmin(face) + 4) / (high - low)
+assert abs(mouth - .4) < .03, ("the face slipped", mouth)
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(fitted.path)})
+[hat] = [o for o in bpy.context.scene.objects if o.name.startswith("hat@")]
+at = np.array([hat.matrix_world @ v.co for v in hat.data.vertices])
+middle = (at[:, 2].min() + at[:, 2].max()) / 2
+top, foot = (np.ptp(at[side, 0]) for side in (at[:, 2] > middle, at[:, 2] < middle))
+assert abs(top / foot - 1) < .01, ("the hat was bent to the outline", top, foot)
 `,
     );
   });

@@ -60,6 +60,8 @@ FOLDS = (0.0008, 0.0014)  # from which depth on folds are modelled, as a share o
 STAIN = 0.15  # how far from the cloth around it paint is more than shading (natural log)
 ONE_SHEET = 0.08  # how much the surface turns within a few millimetres when nothing is stacked
 CREASE = 0.15  # how dark a modelled crease is painted
+CLEARLY = 0.006  # how much better the outlines must agree for a picture to be laid anew
+FACE_OFF = 20  # how far a face may lie above or below the drawn one, in picture pixels
 
 
 def palette(own):
@@ -493,6 +495,28 @@ if found and "front" in names:
     rounds.append(("front", True))
 
 
+def taller(pic, mask, view):
+    """How much taller the model has to lie on the front picture for its face to lie on the drawn
+    one. The two are laid together by their soles and tops, and a hat a little short would pull the
+    face down with it: 5 mm is enough to give it two pairs of brows."""
+    up, across = view.y[on_face], view.x[on_face]
+    low, high, left, right = (int(edge) for n in (up, across) for edge in (n.min(), n.max() + 1))
+    # With some of the collar below it and the hair or hat above, since a plain skull has no marks.
+    low, high = max(0, low - FACE_OFF), min(len(pic), high + FACE_OFF)
+    at, off = np.ix_(range(low, high), range(left, right)), {}
+    for by in range(-FACE_OFF, FACE_OFF + 1):
+        rows = np.clip(np.arange(low, high) - by, 0, len(pic) - 1)
+        here = np.ix_(rows, range(left, right))
+        unlike = np.minimum(np.abs(view.paint[here] - pic[at]).sum(-1), 1)
+        both, one = view.have[here] & mask[at], view.have[here] | mask[at]
+        off[by] = np.where(both, unlike, one).mean()
+    by, soles = min(off, key=off.get), view.y.min()
+    return 1 + by / ((low + high) / 2 - soles) if abs(by) > 1 else 1
+
+
+grown_by = None  # as `taller` finds it
+
+
 def laid(name, closer=False):
     """A picture, and the model as it lies on it: its view, and how many pixels that is off."""
     pic, mask, whole, step = subject(
@@ -506,6 +530,18 @@ def laid(name, closer=False):
     if not len(rows) or not len(cols):
         fail(f"no subject found in the {name} picture; use a plain or transparent background")
     view = View(sheets, place, name, 0, mask.shape, rows, cols)
+    global grown_by
+    if grown_by is None:
+        grown_by = taller(pic, mask, view) if name == "front" and on_face.any() else 1
+    if grown_by != 1:
+        ends = rows[0], rows[0] + (rows[-1] - rows[0]) * grown_by
+        anew = View(sheets, place, name, 0, mask.shape, ends, cols)
+        # The outline has to ask for it too: a face can be unlike the drawn one in other ways.
+        was, now = ((seen & mask).sum() / (seen | mask).sum() for seen in (view.have, anew.have))
+        if name != "front" or now > was + CLEARLY:
+            view = anew
+        else:
+            grown_by = 1
 
     def fits(by, seen=view.have):
         slid = moved(seen, by)
@@ -541,7 +577,7 @@ def set_in(pic, view, aside):
     far = [((drawn - parts[p]) ** 2).sum(-1) for p in range(len(parts))]
     for p in hair:
         brow = box & ~eye & (part == p)
-        if brow.any() and (far[p] < far[skin])[brow].mean() > 0.5:
+        if brow.any() and (far[p] < far[skin])[brow].mean() > 0.35:
             box &= ~brow
     behind = (view.depth[up, across] - view.near) / view.tall
     near = spread(box, 2, np.logical_or)[up, across] & (behind < TINY)
@@ -784,7 +820,11 @@ for p in range(len(parts)):
             detail[on_face[spots]] *= 0.25 + 0.75 * np.clip(ahead, 0, 1)[:, None]
         done[spots] += detail * keep[:, None]
         weight[spots] += keep
-    sure = np.clip(weight[mine] / 0.02, 0, 1)[:, None]
+    # What only a slanted look shows is off in its light, and would end in a hard edge: the nearer
+    # to that end, the less of it. A face keeps its blush, and a check its lines.
+    soft = np.clip((weight[mine] - 0.03) / 0.12, 0, 1)
+    sure = np.where(on_face[mine] | (p in checked), np.clip(weight[mine] / 0.02, 0, 1), soft)
+    sure = sure[:, None]
     # Most of a tiny thing's pixels hold some of its neighbours: an eye's white would take the tint
     # of the lid and the iris. What the pictures show of the rest of its part is the better guess,
     # or the model's own colour where the part has nothing larger.
