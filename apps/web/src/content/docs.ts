@@ -34,7 +34,7 @@ export const docsDoc: Doc = {
       blocks: [
         {
           kind: "p",
-          text: "Every command takes `--json` for machine-readable output and `--field <path>` to print a single value out of it, and exits with deterministic codes. `vg <command> --help` is authoritative. Commands that process files (`vg asset`, `vg playtest run`, `vg check`) take `--where auto|local|cloud`: `auto` runs on this machine when the tools it needs are installed and in a Vibedgames container otherwise, so nothing beyond `vg` ever has to be installed.",
+          text: "Every command takes `--json` for machine-readable output and `--field <path>` to print a single value out of it, and exits with deterministic codes. `vg <command> --help` is authoritative. Commands that process files (`vg asset`, `vg playtest run|canvas|scripted`) take `--where auto|local|cloud`: `auto` runs on this machine when the tools it needs are installed and in a Vibedgames container otherwise, so nothing beyond `vg` ever has to be installed.",
         },
         groupedTable("Commands", ["Command", "What it does"], commandGroups),
         {
@@ -99,7 +99,7 @@ export const docsDoc: Doc = {
         mcpToolsTable,
         {
           kind: "p",
-          text: "For a hosted test, pack the build as a gzipped tar with `index.html` at the root. Call `generate_upload` with `fileName` and `contentType`, then PUT the archive to `uploadUrl` with the returned `headers`. Pass `fileUrl` as `archive_url` to `playtest_run` or `check`. Use `check` with `canvas` to check rendering without test hooks. Both `scripted-playtest` and `playtest_run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` when opened with `?test=1`. Follow a returned `job_id` with `job_status`.",
+          text: "For a hosted test, pack the build as a gzipped tar with `index.html` at the root. Call `generate_upload` with `fileName` and `contentType`, then PUT the archive to `uploadUrl` with the returned `headers`. Pass `fileUrl` as `archive_url` to `playtest_run`, `playtest_canvas` or `playtest_scripted`. Use `playtest_canvas` to check rendering without test hooks. Both `playtest_scripted` and `playtest_run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__` when opened with `?test=1`. Follow a returned `job_id` with `job_status`.",
         },
         {
           kind: "p",

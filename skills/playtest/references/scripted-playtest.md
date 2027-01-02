@@ -44,7 +44,7 @@ Rule: JSON-serializable primitives only, never raw engine objects — `vg playte
 
 ## Shipping the Hooks
 
-`vg playtest run` and `vg check scripted-playtest` drive the built `dist` and deployed URLs, on this machine and on Vibedgames' servers (a cloud run adds `?test=1` to the URL itself), so the hooks ship with the game. One rule covers it:
+`vg playtest run` and `vg playtest scripted` drive the built `dist` and deployed URLs, on this machine and on Vibedgames' servers (a cloud run adds `?test=1` to the URL itself), so the hooks ship with the game. One rule covers it:
 
 - `__GAME_TEST_HOOKS__`, and any other code that changes the game for a test, is published only behind `import.meta.env.DEV || ?test=1` (`isPlaytestRequested()` from `@vibedgames/playtest`). `__GAME_DIAGNOSTICS__` is read-only and may ship ungated.
 - A test session is a throwaway: it never writes saves, progress or unlocks, never joins online play, and resets on reload.
@@ -55,9 +55,9 @@ Rule: JSON-serializable primitives only, never raw engine objects — `vg playte
 Run from the project root:
 
 ```sh
-vg check scripted-playtest --url 'http://localhost:5173/?test=1'
-vg check scripted-playtest --url 'https://my-game.vibedgames.com/?test=1' --seed 42      # a deployed game
-vg check scripted-playtest --url 'http://localhost:5173/?test=1' --script ./sweep.json
+vg playtest scripted --url 'http://localhost:5173/?test=1'
+vg playtest scripted --url 'https://my-game.vibedgames.com/?test=1' --seed 42      # a deployed game
+vg playtest scripted --url 'http://localhost:5173/?test=1' --script ./sweep.json
 ```
 
 | Flag                    | Meaning                                                                          |
@@ -120,8 +120,8 @@ A script is a fixed sweep. For a playtester that chooses its inputs from the gam
 For games with fail states, run the bot twice and compare:
 
 ```sh
-vg check scripted-playtest --url 'http://localhost:5173/?test=1' --reaction-delay 0
-vg check scripted-playtest --url 'http://localhost:5173/?test=1' --reaction-delay 300
+vg playtest scripted --url 'http://localhost:5173/?test=1' --reaction-delay 0
+vg playtest scripted --url 'http://localhost:5173/?test=1' --reaction-delay 300
 ```
 
 - Delayed bot does as well as the fast one → difficulty pressure is decorative.
@@ -151,7 +151,7 @@ vg playtest errors
 
 ## Driving Keys by Hand
 
-`vg playtest keydown <code>` / `keyup <code>` hold and release one key, with `code` and `keyCode` filled in (`KeyD` arrives as `code: "KeyD"`, `keyCode: 68`). `press` is a discrete tap, so it can't hold. `vg check scripted-playtest` and `vg playtest run` dispatch keys inside the page instead, so every key of a chord lands in the same frame; the one tradeoff is `isTrusted: false`, which matters only for games that check it.
+`vg playtest keydown <code>` / `keyup <code>` hold and release one key, with `code` and `keyCode` filled in (`KeyD` arrives as `code: "KeyD"`, `keyCode: 68`). `press` is a discrete tap, so it can't hold. `vg playtest scripted` and `vg playtest run` dispatch keys inside the page instead, so every key of a chord lands in the same frame; the one tradeoff is `isTrusted: false`, which matters only for games that check it.
 
 Always release what you hold — a dangling keydown stays stuck in the game and poisons the next run against the same daemon.
 

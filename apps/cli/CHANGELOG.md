@@ -1,8 +1,12 @@
 # Changelog
 
-## 0.17.1 — 2027-01-02
+## 0.18.0 — 2027-01-02
 
-- `vg check net` turns WebRTC off in the pages it opens, so the multiplayer relay can't slip past the lag and loss it puts on the socket
+- **Breaking:** `vg check` is gone: `vg check canvas` is `vg playtest canvas` and `vg check scripted-playtest` is `vg playtest scripted`
+- removed: `vg check net`, a test for our own games; the multiplayer skill reads `window.__VG_NET__` from two `vg playtest` sessions instead
+- `vg blender project-texture` paints faces sharper, in one piece and with the eyes where the picture has them, and keeps seams, trim and dark cloth true
+- `vg blender rig` keeps legs under skirts and sleeves and aprons whole
+- `vg blender measure` lists where a model differs from its pictures, and `--fit` bends the model to match them; `vg blender parts` makes hair from strands
 - `vg games list --json` has each game's `cover_url`
 
 ## 0.17.0 — 2027-01-01

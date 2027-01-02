@@ -204,7 +204,7 @@ export class Match implements NetHooks {
     return out;
   }
 
-  /** `vg check net`: own body and every other human's body as drawn this frame. */
+  /** `pnpm net:check`: own body and every other human's body as drawn this frame. */
   netDiagnostics() {
     const { client, game, players } = this;
     const id = client?.playerId;

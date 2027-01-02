@@ -16,6 +16,7 @@
     "cover:add": "node apps/cli/scripts/add-cover.ts",
     "reference:add": "node apps/cli/scripts/add-reference.ts",
     "reference:publish": "node apps/cli/scripts/publish-reference.ts",
+    "net:check": "node apps/cli/scripts/net-check.ts",
     "invite:create": "pnpm -F @repo/service invite:create",
     "sign-in-code": "pnpm --silent -F @repo/service sign-in-code",
     "smoke": "node scripts/smoke.ts",

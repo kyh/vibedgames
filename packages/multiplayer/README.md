@@ -173,10 +173,8 @@ came too late, so it extrapolated or held) is _starved_, and one held still past
 median and 95th percentile of how far behind server time remotes were drawn:
 the latency a player sees on everyone else. `netStats()` returns the page's
 totals. Tooling reads the same numbers, and each live client's room, host flag
-and round trip, from `window.__VG_NET__`: `vg check net` plays two clients
-under injected latency and resend stalls and judges a game by them, and by
-where each page drew the other player (`__GAME_DIAGNOSTICS__.net`, typed in
-`@vibedgames/playtest`).
+and round trip, from `window.__VG_NET__`: read it on two pages in one
+room to judge a game's netcode.
 
 ## Model: host-authoritative, last-write-wins
 

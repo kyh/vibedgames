@@ -805,9 +805,6 @@ export const toolInput = z
 /** Where a hosted playtest's page sends its decisions: a name the browser job routes to the decide API. */
 export const CLOUD_DECIDE_URL = "http://decide.vibedgames.internal/api/playtest/decide";
 
-/** The `vg check` checks that run hosted; `net` needs the multiplayer server, which a sealed container cannot reach. */
-export const HOSTED_CHECKS = ["canvas", "scripted-playtest"] as const;
-
 const gameArchive = mediaUrl(
   "A .tar or .tgz of the built game (`tar -czf game.tgz -C dist .` puts index.html at its root) and any file the arguments name, unpacked at the root of the run folder. `--where cloud` packs it",
 );
@@ -829,22 +826,21 @@ const gameArgs = (example: string) =>
       `The command's arguments as the CLI takes them, without \`--url\` or \`--game\`: the served build is the target (e.g. \`${example}\`). Files are named by their path in the run folder, and every file it writes there comes back as an output`,
     );
 
-export const playtestRunInput = z.object({
-  archive_url: gameArchive,
-  args: gameArgs('["--ticks", "60", "--goal", "reach the exit", "--json"]'),
-  site: gameSite,
-  wait_seconds: waitSeconds,
-});
+const builtGameInput = (exampleArgs: string) =>
+  z.object({
+    archive_url: gameArchive,
+    args: gameArgs(exampleArgs),
+    site: gameSite,
+    wait_seconds: waitSeconds,
+  });
 
-export const checkInput = z.object({
-  archive_url: gameArchive,
-  args: gameArgs('["--out", "shot.png", "--json"]'),
-  check: z
-    .enum(HOSTED_CHECKS)
-    .describe("The `vg check` to run; its flags are in `vg check <check> --help`"),
-  site: gameSite,
-  wait_seconds: waitSeconds,
-});
+export const playtestRunInput = builtGameInput(
+  '["--ticks", "60", "--goal", "reach the exit", "--json"]',
+);
+
+export const playtestCanvasInput = builtGameInput('["--out", "shot.png", "--json"]');
+
+export const playtestScriptedInput = builtGameInput('["--seed", "42", "--expect-progress"]');
 
 export const statusInput = z.object({
   job_id: z.string().min(1).max(512).describe("The job id an asset recipe returned"),
@@ -1078,16 +1074,6 @@ export const RECIPES = {
     input: addAnimationsInput,
     tools: ["blender"],
   },
-  check: {
-    description:
-      "Runs a `vg check` on a built game in headless Chromium on Vibedgames' servers: `canvas` fails on a blank canvas or an uncaught page error and screenshots it; `scripted-playtest` drives a fixed input sweep and reports whether the game moved and progressed. For a caller with no shell or no browser. `result.code` is the check's exit code (0 passed, 1 failed) and `result.stdout` its report.",
-    title: "Check a built game",
-    capSeconds: 180,
-    image: "browser",
-    input: checkInput,
-    router: "playtest",
-    tools: ["vg", "browser", "agent-browser"],
-  },
   "audio-master": {
     description:
       "Trims silence, fades the ends, normalises to a loudness target in two passes (integrated LUFS and true peak) and encodes Opus, MP3, AAC or WAV. Returns the input and output loudness. Run it on every take `generate sound`, `generate music` or `generate speech` returns before it ships, so one family plays at one level.",
@@ -1160,6 +1146,16 @@ export const RECIPES = {
     input: framesToVideoInput,
     tools: ["ffmpeg"],
   },
+  "playtest-canvas": {
+    description:
+      "Opens a built game in headless Chromium on Vibedgames' servers, screenshots it and fails on a blank canvas or an uncaught page error. The game needs no test hooks. For a caller with no shell or no browser. `result.code` is the test's exit code (0 passed, 1 failed) and `result.stdout` its report.",
+    title: "Check that a built game draws",
+    capSeconds: 180,
+    image: "browser",
+    input: playtestCanvasInput,
+    router: "playtest",
+    tools: ["vg", "browser"],
+  },
   "playtest-run": {
     description:
       "Lets the decision model play a built game in headless Chromium on Vibedgames' servers and report how it went: what it pressed, how far it moved, whether the score rose, what got stuck, page errors. The game needs the diagnostics contract (the playtest skill). For a caller with no shell or no browser. `result.code` is the run's exit code (0 passed, 1 failed) and `result.stdout` its report (`--json` makes it JSON).",
@@ -1167,6 +1163,16 @@ export const RECIPES = {
     capSeconds: 300,
     image: "browser",
     input: playtestRunInput,
+    router: "playtest",
+    tools: ["vg", "agent-browser"],
+  },
+  "playtest-scripted": {
+    description:
+      "Plays a built game with a fixed sweep of inputs in headless Chromium on Vibedgames' servers and reports whether it moved and progressed. The game needs the diagnostics contract (the playtest skill). For a caller with no shell or no browser. `result.code` is the test's exit code (0 passed, 1 failed) and `result.stdout` its report.",
+    title: "Play a built game with scripted input",
+    capSeconds: 180,
+    image: "browser",
+    input: playtestScriptedInput,
     router: "playtest",
     tools: ["vg", "agent-browser"],
   },
@@ -1255,7 +1261,7 @@ export const isRecipeName = (name: string): name is RecipeName => Object.hasOwn(
 
 export const RECIPE_NAMES = Object.keys(RECIPES).filter(isRecipeName);
 
-/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; the playtest ones run through `playtest` and `check`, the `tool` one through each hosted tool, `reference-clip` through `references`. */
+/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; the playtest ones run through `playtest`, the `tool` one through each hosted tool, `reference-clip` through `references`. */
 export type AssetRecipe = {
   [N in RecipeName]: (typeof RECIPES)[N] extends { router: string } ? never : N;
 }[RecipeName];

@@ -50,11 +50,11 @@ That is the fastest possible loop after `vg deploy`: ship it, then play it.
 
 ## Start here: the 60-second smoke check
 
-The smoke check below, `playtest_run` and `vg playtest run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__`. For gated hooks use `vg playtest open 'https://my-game.vibedgames.com/?test=1'` interactively. For `vg playtest run` and `vg check scripted-playtest`, supply the test URL with `--url`.
+The smoke check below, `playtest_run` and `vg playtest run` need `window.__GAME_DIAGNOSTICS__` and `window.__GAME_TEST_HOOKS__`. For gated hooks use `vg playtest open 'https://my-game.vibedgames.com/?test=1'` interactively. For `vg playtest run` and `vg playtest scripted`, supply the test URL with `--url`.
 
-For hosted testing, pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root. When available, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `check` or `playtest_run`. Follow the returned `job_id` with `job_status`.
+For hosted testing, pack the build with `tar -czf game.tgz -C dist .` so `index.html` is at the archive root. When available, call `generate_upload`, PUT the archive to `uploadUrl` with the returned headers and pass `fileUrl` as `archive_url` to `playtest_canvas`, `playtest_scripted` or `playtest_run`. Follow the returned `job_id` with `job_status`.
 
-For a canvas game without hooks, run `vg check canvas http://localhost:5173 --where local --out shot.png --json` against a running preview. Local checks require Playwright and its Chromium browser (`npm install -D playwright`, then `npx playwright install chromium`). For hosted checks, use `check` with `check: "canvas", args: ["--out", "shot.png", "--json"]` or `vg check canvas --where cloud --build dist --out shot.png --json`. Inspect the screenshot and exit code. This checks for blank rendering and uncaught errors. Test input and progress separately with the interactive browser commands above.
+For a canvas game without hooks, run `vg playtest canvas http://localhost:5173 --where local --out shot.png --json` against a running preview. It runs locally with Playwright and its Chromium browser (`npm install -D playwright`, then `npx playwright install chromium`). Hosted, use `playtest_canvas` with `args: ["--out", "shot.png", "--json"]` or `vg playtest canvas --where cloud --build dist --out shot.png --json`. Inspect the screenshot and exit code. This checks for blank rendering and uncaught errors. Test input and progress separately with the interactive browser commands above.
 
 ```sh
 vg playtest batch \
@@ -99,7 +99,7 @@ A smoke check proves the game loads; a scripted playtest proves it _plays_. It d
 
 ```sh
 # from the project root
-vg check scripted-playtest --url 'http://localhost:5173/?test=1' --seed 12345
+vg playtest scripted --url 'http://localhost:5173/?test=1' --seed 12345
 ```
 
 The bundled script (zero dependencies — just Node and `vg`) drives a scripted sweep of held keys and pointer moves, samples diagnostics **during** each step, and prints a JSON report. It measures four things: the loop survived (`framesAdvanced`), input reaches the player (`distanceTravelled`), the objective is reachable (`scoreAfter` / `stepOfFirstScore`), and the player never wedged (`longestStuckRun`) — plus zero console and page errors. Exit `0` means it plays, `1` means it doesn't and the report names which check failed, `2` means the harness itself broke.
@@ -122,9 +122,9 @@ vg playtest run --url 'https://my-game.vibedgames.com/?test=1' --json        # t
 vg playtest run --where cloud --build dist   # no browser here: Vibedgames plays the build on its servers
 ```
 
-`--where cloud` (also on `vg check canvas` and `vg check scripted-playtest`) packs the built folder and any file the arguments name, plays it in a Vibedgames container billed by the second, prints the same report and writes the files the run wrote back here; `vg check canvas` goes there by itself when the project has no Playwright.
+`--where cloud` (also on `vg playtest canvas` and `vg playtest scripted`) packs the built folder and any file the arguments name, plays it in a Vibedgames container billed by the second, prints the same report and writes the files the run wrote back here; `vg playtest canvas` goes there by itself when the project has no Playwright.
 
-`run` is the one `vg playtest` verb that is ours rather than agent-browser's, so `vg playtest run --help` documents it and `vg playtest --help` (the binary's help) does not list it.
+`run`, `canvas` and `scripted` are the `vg playtest` verbs that are ours rather than agent-browser's, so each has its own `--help` (`vg playtest run --help`) and `vg playtest --help` (the binary's help) does not list them.
 
 The loop runs inside the game's page. Several times a second it reads `__GAME_DIAGNOSTICS__`, asks a decision-only model (straight from the page to the Vibedgames API with a short-lived token — nothing to configure beyond a signed-in `vg`; see `vg-setup`) which movement to hold and which actions to take, dispatches them as real held input, and repeats. Code does perception and keystrokes; the model only decides, and the decision latency is the hold, so it plays at about a player's reaction time. For fast games, a move in `__GAME_PLAYTEST__` can carry a `reflex(game)` that runs every frame while it is the model's intent — the model picks _what_ to do a few times a second, the reflex does it at 60 fps. Same report shape and exit codes as the bot, plus `decisions` (what it chose, how sure it was, `reflexFrames`, and `progress` — the model's own 0–1 read of how close the player got to the goal, first to last), `decisionsPerSecond`, `model` (calls, tokens, latency) and a per-decision `timeline`.
 
@@ -218,7 +218,7 @@ A diff catches a change; it can't tell you the frame was wrong to begin with. Fo
 
 ## References
 
-- `vg check scripted-playtest` — the progression-measuring bot; run it, read the JSON report
+- `vg playtest scripted` — the progression-measuring bot; run it, read the JSON report
 - `vg asset compare-reference` — reference-vs-capture side-by-side plus blurred twin, for visual-parity review
 - `references/scripted-playtest.md` — diagnostics contract, metrics, difficulty/fairness runs
 - `modules/walk-level.md` — a bot for any 3D ground the player moves over freely, open fields and ice as much as rooms: it walks to every goal and a point every 4 m, and lists where they stop dead, snag, fall or can't go

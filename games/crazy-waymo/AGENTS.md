@@ -257,7 +257,7 @@ sample count is reported explicitly, never as proof of stable memory.
 Safari with one owned iPhone simulator; see `--help` for Appium setup. Run these
 serially. Neither simulator nor desktop throttling measures phone thermals.
 
-**Lag check.** Run `vg check net http://localhost:5193/?online`: on the dev
+**Lag check.** Run `pnpm net:check http://localhost:5193/?online`: on the dev
 server `?online&room=<id>` skips the title into a run in that room, every such
 client from the same street, so the check's two clients meet and drive at once.
 Without a GPU two software-rendered pages take about ten minutes to load and
