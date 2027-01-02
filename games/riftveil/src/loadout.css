@@ -161,12 +161,6 @@ aside:has(#loadout) {
   order: 1;
   margin-right: 1rem;
 }
-#count {
-  order: 2;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  color: var(--rust);
-}
 #heroes,
 #choices {
   display: grid;

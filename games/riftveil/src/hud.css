@@ -744,3 +744,56 @@
   height: 1.13em;
   fill: currentColor;
 }
+.figure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  font:
+    italic 700 30px Lora,
+    serif;
+  color: #fff3d2;
+  -webkit-text-stroke: 5px #2a1420;
+  paint-order: stroke fill;
+  pointer-events: none;
+  will-change: transform;
+}
+.figure.great {
+  font-size: 42px;
+  color: #ffc64a;
+}
+.figure.taken {
+  color: #ff8a70;
+  font-size: 26px;
+}
+.figure.healed {
+  color: #8dffb8;
+  font-size: 26px;
+}
+#hand {
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  translate: -50%;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: #fff6de;
+  text-shadow: var(--shadow);
+  white-space: nowrap;
+}
+#hand b {
+  font-size: 19px;
+}
+#hand span {
+  font-size: 14px;
+  opacity: 0.9;
+}
+#hand.far {
+  color: #ff8a78;
+}
+#spells button.armed {
+  outline: 3px solid var(--spell);
+  outline-offset: 2px;
+  translate: 0 -6px;
+}

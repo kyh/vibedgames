@@ -1,7 +1,8 @@
-import { at, upgradeSlots } from "./sim.ts";
-import type { Game, Fighter } from "./sim.ts";
+import { closingTime, roundTime, upgradeSlots } from "./sim.ts";
+import { at } from "./state.ts";
+import type { Game, Fighter } from "./state.ts";
 import { groundThreat } from "./threat.ts";
-import { markedSpell, spellsFor } from "./heroes.ts";
+import { heroes, spellsFor } from "./heroes.ts";
 
 const element = (selector: string) => {
   const node = document.querySelector<HTMLElement>(selector);
@@ -34,13 +35,13 @@ const marks = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"].map((label) => {
 });
 
 export const drawClock = (game: Game, yaw: number) => {
-  const tick = game.phase === "ready" ? 600 : Math.max(0, Math.ceil(game.time * 10));
+  const tick = game.phase === "ready" ? roundTime * 10 : Math.max(0, Math.ceil(game.time * 10));
 
   if (tick !== clockTick) {
     clockTick = tick;
     const left = Math.ceil(tick / 10);
-    setText(timer, left === 60 ? "1:00" : `0:${String(left).padStart(2, "0")}`);
-    const fraction = 1 - tick / 600;
+    setText(timer, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`);
+    const fraction = 1 - tick / (roundTime * 10);
     sun.setAttribute("transform", `translate(${fraction * 260} ${28 * (1 - 2 * fraction) ** 2})`);
   }
 
@@ -117,7 +118,7 @@ const damageFeedback = (s: Game, health: number, yaw: number) => {
     const { pushX = 0, pushZ = 0 } = event;
     const force = Math.hypot(pushX, pushZ);
     incoming.toggleAttribute("hidden", force < 0.01);
-    const bearing = Math.atan2(-pushX, pushZ) + (event.pull === true ? Math.PI : 0);
+    const bearing = Math.atan2(-pushX, pushZ);
     incoming.style.rotate = `${bearing - yaw}rad`;
     incoming.style.opacity = String(Math.min(1, (0.65 - age) * 3));
     wound.hidden = age >= 0.35;
@@ -185,17 +186,22 @@ const threatTime = element("#threat span");
 const response = element("#threat strong");
 const fuse = element("#threat i");
 
-const warn = (s: Game, me: number, player: Fighter) => {
-  const mark = groundThreat(s, me);
-  threat.toggleAttribute("hidden", !mark);
+const names = new Map<string, string>(
+  heroes.flatMap((hero) => hero.spells.map(({ kind, name }) => [kind, name])),
+);
 
-  if (!mark) {
+const warn = (s: Game, me: number, player: Fighter) => {
+  const danger = groundThreat(s, me);
+  threat.toggleAttribute("hidden", !danger);
+
+  if (!danger) {
     return;
   }
 
-  setText(threatName, markedSpell(mark).name);
-  setText(threatTime, `${(Math.ceil(mark.life * 10) / 10).toFixed(1)}s`);
-  fuse.style.transform = `scaleX(${mark.life / mark.duration})`;
+  const { zone, until } = danger;
+  setText(threatName, names.get(zone.kind) ?? "");
+  setText(threatTime, until > 0 ? `${(Math.ceil(until * 10) / 10).toFixed(1)}s` : "");
+  fuse.style.transform = `scaleX(${Math.min(1, until / zone.duration)})`;
 
   const dodge =
     player.dash === 0 && (player.cd[1] === 0 || (player.recovery > 0 && player.escapeCd === 0));
@@ -266,14 +272,14 @@ const prompt = (s: Game, a: Fighter, warning: boolean) => {
 
     return touch.matches
       ? "Drag left to move, right to aim"
-      : "WASD to move · Mouse to aim · F to fire";
+      : "WASD to move · Click to attack · 1 2 3 4 for spells";
   }
 
   if (s.phase !== "fight" || a.h <= 0) {
     return "";
   }
 
-  if (s.time < 45 && s.time > 43) {
+  if (s.time < closingTime && s.time > closingTime - 2) {
     return "The ring is closing";
   }
 
@@ -281,7 +287,7 @@ const prompt = (s: Game, a: Fighter, warning: boolean) => {
 };
 
 const openingHint = (s: Game, a: Fighter, warning: boolean) => {
-  if (s.time <= 51) {
+  if (s.time <= roundTime - 9) {
     return "";
   }
 
@@ -291,7 +297,7 @@ const openingHint = (s: Game, a: Fighter, warning: boolean) => {
     Math.abs(a.dx) + Math.abs(a.dz) > 0.1 ||
     a.cd.some((cd) => cd > 0);
 
-  if (s.shots.length > 0 || s.marks.length > 0 || a.recovery > 0) {
+  if (s.shots.length > 0 || s.zones.length > 0 || a.recovery > 0) {
     lastVolley = s.t;
   }
 
@@ -299,7 +305,7 @@ const openingHint = (s: Game, a: Fighter, warning: boolean) => {
     return "";
   }
 
-  if (s.time > 59.4) {
+  if (s.time > roundTime - 0.6) {
     return "Fight!";
   }
 
@@ -307,8 +313,8 @@ const openingHint = (s: Game, a: Fighter, warning: boolean) => {
     return "";
   }
 
-  if (s.time > 55) {
-    return touch.matches ? "Tap a spell to cast" : "Hold click or F to fire";
+  if (s.time > roundTime - 5) {
+    return touch.matches ? "Tap a spell, then Attack to cast" : "Press 1, then left click to cast";
   }
 
   return touch.matches ? "Tap Jump again in midair" : "Tap Space again in midair";

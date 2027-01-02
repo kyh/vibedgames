@@ -1,4 +1,4 @@
-import type { Fighter } from "./sim.ts";
+import type { Fighter } from "./state.ts";
 
 export const sight = { yaw: 0, range: 10, focus: false };
 

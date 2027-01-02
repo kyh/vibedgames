@@ -1,0 +1,738 @@
+import * as T from "three";
+import { bolt } from "./bolts.ts";
+import { crack } from "./cracks.ts";
+import { dust } from "./dust.ts";
+import { flames } from "./flames.ts";
+import { flare, flash } from "./flash.ts";
+import { rubble, shards } from "./rubble.ts";
+import type { Skin } from "./skin.ts";
+import { fates, skinOf } from "./skin.ts";
+import { embers, sparks } from "./sparks.ts";
+import { streak } from "./streaks.ts";
+import type { Body, Stage } from "./types.ts";
+
+export type Element = keyof typeof fates | "lava";
+
+const slain: Element[] = ["rift", "ember", "ice", "sun", "storm", "void"];
+
+/** What kills, by hero: Cael, Varr, Iria, Sola, Ren, Nyx. */
+export const elementOf = (hero: number) => slain[hero] ?? "rift";
+
+export interface DeathOptions {
+  body: Body;
+  element: Element;
+  /** Direction of the last blow, on the ground. */
+  way: T.Vector3;
+  /** Seconds the corpse still has to fall before its end begins. Default 0.65. */
+  wait?: number;
+}
+
+const seconds = { ember: 2, ice: 0.85, lava: 1.1, rift: 1.7, storm: 1.6, sun: 1.7, void: 1.5 };
+
+const tones = {
+  ember: "#ff6a22",
+  ice: "#7cc9f2",
+  lava: "#ff5a18",
+  rift: "#4fc6ff",
+  storm: "#6af0d0",
+  sun: "#ffc24a",
+  void: "#a252f0",
+};
+
+const spot = new T.Vector3();
+const other = new T.Vector3();
+const up = new T.Vector3(0, 1, 0);
+const head = new T.Vector3();
+const foot = new T.Vector3();
+
+interface Scene {
+  body: Body;
+  skin: Skin;
+  p: number;
+  dt: number;
+  way: T.Vector3;
+  wound: T.Vector3;
+  pull: T.Vector3;
+}
+
+const shed = (stage: Stage, { dt, skin }: Scene, rate: number, act: () => void) => {
+  const many = rate * dt * (stage.low ? 0.5 : 1);
+  const whole = Math.floor(many) + (Math.random() < many % 1 ? 1 : 0);
+
+  for (let i = 0; i < whole; i += 1) {
+    skin.point(spot);
+    act();
+  }
+};
+
+const burns = (stage: Stage, scene: Scene) => {
+  const { p, wound } = scene;
+  const front = p * 1.45 - 0.12;
+
+  shed(stage, scene, 260, () => {
+    const gap = spot.distanceTo(wound) / 1.75 - front;
+
+    if (gap < -0.16 || gap > 0.22) {
+      return;
+    }
+
+    if (Math.random() < 0.34) {
+      flames(stage, {
+        at: spot,
+        count: 1,
+        life: [0.3, 0.58],
+        size: [0.12, 0.28],
+        speed: 0.2,
+        tall: 1.55,
+      });
+    } else if (Math.random() < 0.5) {
+      rubble(stage, {
+        at: spot,
+        color: "#1b1715",
+        count: 1,
+        gravity: 1.1,
+        heat: 0.5,
+        life: [1.1, 2],
+        long: 0.16,
+        size: [0.012, 0.034],
+        speed: [0.3, 1.1],
+        spread: 0.9,
+      });
+    } else {
+      embers(stage, { at: spot, color: "#ff7a2a", count: 1, life: [0.7, 1.5], speed: [0.3, 1.2] });
+    }
+
+    if (Math.random() < 0.1) {
+      dust(stage, {
+        at: spot,
+        color: "#2a2422",
+        count: 1,
+        density: 0.34,
+        life: [0.8, 1.4],
+        rise: 0.9,
+        size: [0.2, 0.42],
+        speed: 0.3,
+      });
+    }
+  });
+};
+
+const ashes = (stage: Stage, { body }: Scene) => {
+  body.chest(spot).setY(0.06);
+  dust(stage, {
+    at: spot,
+    color: "#3a3330",
+    count: 6,
+    density: 0.4,
+    life: [0.8, 1.4],
+    radius: 0.5,
+    rise: 0.25,
+    size: [0.3, 0.5],
+    speed: 0.5,
+  });
+  embers(stage, {
+    at: spot,
+    color: "#ff7a2a",
+    count: 14,
+    life: [0.6, 1.4],
+    radius: 0.6,
+    speed: [0.3, 1.3],
+  });
+};
+
+const freezes = (stage: Stage, scene: Scene) => {
+  shed(stage, scene, 34 * (1 - scene.p), () => {
+    dust(stage, {
+      at: spot,
+      color: "#cfe5f5",
+      count: 1,
+      density: 0.2,
+      life: [0.5, 0.9],
+      rise: -0.3,
+      size: [0.14, 0.28],
+      speed: 0.2,
+    });
+  });
+};
+
+const shatters = (stage: Stage, { body, skin, way }: Scene) => {
+  const many = stage.low ? 44 : 120;
+  body.chest(other);
+
+  for (let i = 0; i < many; i += 1) {
+    skin.point(spot);
+    head.copy(spot).sub(other).multiplyScalar(0.9).addScaledVector(way, 0.5);
+    head.y = Math.abs(head.y) * 0.6 + 0.7;
+    const big = i % 3 === 0;
+
+    shards(stage, {
+      at: spot,
+      color: i % 3 === 0 ? "#b9def2" : "#5faede",
+      count: 1,
+      life: [1.1, 1.9],
+      long: big ? [1.1, 1.8] : [1.4, 3],
+      size: big ? [0.09, 0.17] : [0.03, 0.07],
+      speed: [1.2, 4.4],
+      spread: 0.5,
+      way: head,
+    });
+  }
+
+  flash(stage, { at: other, color: "#bfeaff", life: 0.16, size: 0.9 });
+  flare(stage, { at: other, color: "#9fdcff", intensity: 16, life: 0.25 });
+  dust(stage, {
+    at: other,
+    color: "#d4e8f6",
+    count: 4,
+    density: 0.2,
+    life: [0.4, 0.8],
+    radius: 0.7,
+    size: [0.25, 0.5],
+    speed: [0.6, 1.6],
+  });
+  other.setY(0);
+  crack(stage, { at: other, color: "#8fd0f0", life: 3, radius: 1.5, style: "frost" });
+  sparks(stage, {
+    at: spot,
+    color: "#dff4ff",
+    count: 20,
+    heat: 1.3,
+    life: [0.25, 0.6],
+    radius: 0.5,
+    size: [0.006, 0.014],
+    speed: [1, 4],
+    spread: 2,
+    stretch: 0,
+  });
+  stage.shake(other, 0.2);
+};
+
+const shines = (stage: Stage, scene: Scene) => {
+  const { body, p } = scene;
+  body.chest(other);
+
+  stage.shine({
+    color: new T.Color(tones.sun),
+    distance: 8,
+    intensity: 26 * Math.sin(Math.PI * Math.min(1, p * 1.15)),
+    position: other,
+  });
+
+  shed(stage, scene, p > 0.25 ? 260 : 30, () => {
+    embers(stage, {
+      at: spot,
+      color: "#ffd27a",
+      cold: "#ff9a2e",
+      count: 1,
+      gravity: -1.5,
+      heat: 1.7,
+      life: [0.7, 1.5],
+      size: [0.008, 0.026],
+      speed: [0.2, 0.8],
+    });
+
+    if (p > 0.3 && Math.random() < 0.09) {
+      other.copy(spot).setY(spot.y + 0.9 + Math.random() * 1.4);
+      streak(stage, {
+        color: "#ffd98c",
+        from: spot,
+        heat: 1.35,
+        life: 0.45,
+        solid: 0.5,
+        to: other,
+        width: 0.02,
+      });
+    }
+  });
+};
+
+const discharges = (stage: Stage, scene: Scene) => {
+  const { body, p } = scene;
+  const fierce = 1 - T.MathUtils.smoothstep(p, 0.55, 0.9);
+  body.chest(other);
+
+  stage.shine({
+    color: new T.Color(tones.storm),
+    distance: 7,
+    intensity: 20 * fierce * (stage.reduced ? 0.5 : 0.5 + 0.5 * Math.random()),
+    position: other,
+  });
+
+  shed(stage, scene, 30 * fierce, () => {
+    const turn = Math.random() * 6.28;
+    const far = 0.5 + Math.random() * 1.1;
+    other.set(spot.x + Math.cos(turn) * far, 0.02, spot.z + Math.sin(turn) * far);
+    bolt(stage, {
+      branches: 1,
+      color: tones.storm,
+      from: spot,
+      life: 0.12,
+      stray: 0.26,
+      to: other,
+      width: 0.08,
+    });
+    sparks(stage, {
+      at: other,
+      color: "#b8fff0",
+      count: 3,
+      life: [0.15, 0.35],
+      size: 0.009,
+      speed: [1, 3.5],
+      spread: 0.8,
+    });
+  });
+
+  if (p > 0.35) {
+    shed(stage, scene, 70, () => {
+      if (Math.random() < 0.5) {
+        embers(stage, {
+          at: spot,
+          color: "#8ff5dc",
+          count: 1,
+          gravity: -0.3,
+          life: [0.35, 0.8],
+          speed: [0.4, 1.6],
+        });
+      } else {
+        const ash = { color: "#15191a", gravity: 2.4, life: [0.7, 1.3] as const, long: 0.2 };
+        rubble(stage, { ...ash, at: spot, count: 1, size: [0.01, 0.028], speed: [0.3, 1.3] });
+      }
+
+      if (Math.random() < 0.1) {
+        dust(stage, {
+          at: spot,
+          color: "#20262a",
+          count: 1,
+          density: 0.32,
+          life: [0.6, 1.1],
+          rise: 0.7,
+          size: [0.2, 0.36],
+          speed: 0.3,
+        });
+      }
+    });
+  }
+};
+
+const swallows = (stage: Stage, scene: Scene) => {
+  const { p, pull } = scene;
+  const force = Math.sin(Math.PI * Math.min(1, p * 1.02));
+  stage.lens(pull, 0.55, 0.9 * force);
+
+  shed(stage, scene, p < 0.72 ? 46 : 0, () => {
+    other.copy(pull).sub(spot);
+    const far = other.length();
+    other.normalize();
+    dust(stage, {
+      at: spot,
+      color: "#1b1024",
+      count: 1,
+      density: 0.5,
+      drag: 0.6,
+      heat: 0.5,
+      inner: "#7a35c8",
+      life: [0.35, 0.6],
+      rise: 0,
+      size: [0.14, 0.34],
+      speed: far * 1.7,
+      spread: 0.2,
+      way: other,
+    });
+
+    if (Math.random() < 0.5) {
+      other.copy(spot).lerp(pull, 0.5);
+      other.x += (Math.random() - 0.5) * 0.9;
+      other.z += (Math.random() - 0.5) * 0.9;
+      streak(stage, {
+        color: Math.random() < 0.5 ? "#2a1240" : "#a866e8",
+        from: spot,
+        life: 0.34,
+        over: other,
+        solid: 0.75,
+        to: pull,
+        width: 0.03,
+      });
+    }
+  });
+};
+
+const closes = (stage: Stage, { pull }: Scene) => {
+  flash(stage, { at: pull, color: "#b070ff", life: 0.16, size: 0.7 });
+  flare(stage, { at: pull, color: "#9a4cf0", intensity: 14, life: 0.3 });
+  sparks(stage, {
+    at: pull,
+    color: "#c18cff",
+    count: 18,
+    gravity: 2,
+    life: [0.25, 0.6],
+    speed: [1.5, 5],
+    spread: 3,
+  });
+  dust(stage, {
+    at: pull,
+    color: "#1b1024",
+    count: 6,
+    density: 0.42,
+    life: [0.5, 1],
+    size: [0.25, 0.5],
+    speed: [0.6, 2],
+    spread: 3,
+  });
+  stage.shock(pull, 0.4);
+};
+
+const parted = (stage: Stage, scene: Scene) => {
+  const { p, skin, way } = scene;
+  const open = 1 - (1 - Math.min(1, p / 0.55)) ** 3;
+  const far = open * 0.24 + p * 0.34;
+  const { cutA, cutB, fate, slide } = skin.uniforms;
+  const a = cutA.value;
+  const b = cutB.value;
+  slide.value
+    .set(a.x, a.y, a.z)
+    .multiplyScalar(-far * 0.9)
+    .addScaledVector(up, far * 0.9);
+
+  for (const { mesh, uniforms } of skin.pieces()) {
+    mesh.visible = true;
+    uniforms.fate.value.set(fates.rift, p, uniforms.fate.value.z, 0);
+
+    if (uniforms.fate.value.z === 2) {
+      uniforms.slide.value
+        .set(b.x, b.y, b.z)
+        .multiplyScalar(far)
+        .addScaledVector(up, far * 1.35);
+    } else {
+      uniforms.slide.value
+        .copy(way)
+        .multiplyScalar(far * 0.5)
+        .addScaledVector(up, far * 0.4);
+    }
+  }
+
+  fate.value.z = 0;
+
+  if (p > 0.3) {
+    shed(stage, scene, 90, () => {
+      if (Math.random() < 0.25) {
+        shards(stage, {
+          at: spot,
+          color: "#3aa6e0",
+          count: 1,
+          gravity: -0.6,
+          heat: 0.35,
+          life: [0.4, 0.8],
+          long: [2, 5],
+          size: [0.008, 0.024],
+          speed: [0.2, 0.8],
+        });
+      } else {
+        embers(stage, { at: spot, color: "#7fdcff", count: 1, life: [0.4, 0.9], speed: [0.2, 1] });
+      }
+    });
+  }
+};
+
+const sever = (stage: Stage, { body, skin, way }: Scene) => {
+  body.head(head);
+  body.foot(foot).setY(0.1);
+  const { cutA, cutB } = skin.uniforms;
+  const chest = body.chest(new T.Vector3());
+  const long = new T.Vector3().subVectors(foot, head);
+
+  if (long.length() < 1.2) {
+    long.subVectors(chest, head);
+  }
+
+  long.normalize();
+  const side = new T.Vector3().crossVectors(long, up).normalize();
+  const first = long.clone().addScaledVector(side, 0.55).normalize();
+  const second = long.clone().addScaledVector(side, -0.4).normalize();
+  spot.copy(chest).addScaledVector(long, 0.02);
+  cutA.value.set(first.x, first.y, first.z, first.dot(spot));
+  other.copy(chest).addScaledVector(long, 0.45);
+  cutB.value.set(second.x, second.y, second.z, second.dot(other));
+
+  for (const at of [spot, other]) {
+    const reach = new T.Vector3().crossVectors(at === spot ? first : second, up).normalize();
+
+    const from = at
+      .clone()
+      .addScaledVector(reach, -0.95)
+      .setY(at.y + 0.55);
+
+    const to = at
+      .clone()
+      .addScaledVector(reach, 0.95)
+      .setY(Math.max(0.04, at.y - 0.25));
+
+    streak(stage, {
+      color: "#bff0ff",
+      from,
+      heat: 1.6,
+      life: 0.26,
+      share: 0.9,
+      solid: 0.95,
+      to,
+      width: 0.05,
+    });
+    flash(stage, { at, color: tones.rift, life: 0.16, size: 0.7, way: reach });
+    sparks(stage, {
+      at,
+      color: "#9fe8ff",
+      count: 12,
+      life: [0.2, 0.45],
+      speed: [2, 6],
+      spread: 0.8,
+      way,
+    });
+  }
+
+  flare(stage, { at: spot, color: tones.rift, intensity: 18, life: 0.35 });
+};
+
+const splash = (stage: Stage, { body }: Scene) => {
+  body.foot(spot).setY(0.02);
+  lavaSplash(stage, spot, 1);
+};
+
+/** Something falls into the lava: a crown of it, heavy drops, fire and black smoke. */
+export const lavaSplash = (stage: Stage, at: T.Vector3, size = 1) => {
+  flare(stage, {
+    at: other.copy(at).setY(1),
+    color: "#ff6a20",
+    distance: 11,
+    intensity: 46,
+    life: 0.7,
+  });
+
+  rubble(stage, {
+    at,
+    color: "#5a1606",
+    count: 30 * size,
+    gravity: 9,
+    heat: 3.2,
+    life: [0.9, 1.5],
+    radius: 0.4 * size,
+    size: [0.03, 0.12 * size],
+    speed: [2.5, 6.5],
+    spread: 0.55,
+  });
+  flames(stage, {
+    at,
+    count: 16 * size,
+    color: "#ff5a14",
+    drag: 2,
+    life: [0.4, 0.85],
+    radius: 0.45 * size,
+    size: [0.25, 0.55 * size],
+    speed: [2, 5],
+    spread: 0.6,
+    tall: 1.9,
+  });
+  sparks(stage, {
+    at,
+    color: "#ffa04a",
+    count: 46,
+    heat: 2.2,
+    life: [0.5, 1.2],
+    radius: 0.4,
+    size: [0.012, 0.03],
+    speed: [3, 9],
+    spread: 0.7,
+  });
+  dust(stage, {
+    at,
+    color: "#241a18",
+    count: 9,
+    delay: 0.12,
+    density: 0.55,
+    heat: 0.9,
+    inner: "#ff5a18",
+    life: [1, 1.9],
+    radius: 0.5,
+    rise: 1.5,
+    size: [0.5, 1],
+    speed: [0.8, 2.6],
+    spread: 0.6,
+  });
+  embers(stage, { at, color: "#ff8a36", count: 18, life: [0.9, 2], radius: 0.6, speed: [0.5, 2] });
+  stage.shake(at, 0.22);
+};
+
+const acts: Record<
+  Element,
+  {
+    begin?: (stage: Stage, scene: Scene) => void;
+    run: (stage: Stage, scene: Scene) => void;
+    end?: (stage: Stage, scene: Scene) => void;
+  }
+> = {
+  ember: {
+    begin: (stage, { wound }) => {
+      flare(stage, { at: wound, color: "#ff7a2a", intensity: 14, life: 1.5, rise: 0.25 });
+      crack(stage, {
+        at: wound,
+        color: "#ff6a22",
+        heat: 0.9,
+        life: 6,
+        radius: 1.35,
+        spread: 1.4,
+        style: "scorch",
+      });
+    },
+    end: ashes,
+    run: burns,
+  },
+  ice: {
+    begin: (stage, { wound }) => {
+      crack(stage, {
+        at: wound,
+        color: "#8fd0f0",
+        life: 4,
+        radius: 1.3,
+        spread: 0.6,
+        style: "frost",
+      });
+    },
+    end: shatters,
+    run: freezes,
+  },
+  lava: { begin: splash, run: burns },
+  rift: {
+    begin: sever,
+    end: (_, { skin }) => {
+      for (const { mesh } of skin.pieces()) {
+        mesh.visible = false;
+      }
+    },
+    run: parted,
+  },
+  storm: {
+    begin: (stage, { wound }) => {
+      crack(stage, {
+        at: wound,
+        color: "#62e8cc",
+        heat: 1.1,
+        life: 5,
+        radius: 1.5,
+        spread: 0.3,
+        style: "scorch",
+      });
+    },
+    run: discharges,
+  },
+  sun: { run: shines },
+  void: { end: closes, run: swallows },
+};
+
+const make = (stage: Stage) => {
+  let element: Element = "ember";
+  let age = 0;
+  let begun = false;
+  let over = true;
+  let scene: Scene | undefined;
+
+  return {
+    object: new T.Object3D(),
+    start: (options: DeathOptions) => {
+      const { body, way } = options;
+      ({ element } = options);
+      age = -(options.wait ?? (element === "lava" ? 0 : 0.55));
+      begun = false;
+      over = false;
+      const skin = skinOf(body.model, stage);
+
+      scene = {
+        body,
+        dt: 0,
+        p: 0,
+        pull: skin.uniforms.pull.value,
+        skin,
+        way: way.clone(),
+        wound: skin.uniforms.wound.value,
+      };
+    },
+    stop: () => {
+      over = true;
+    },
+    update: (dt: number) => {
+      age += dt;
+
+      if (over || !scene) {
+        return false;
+      }
+
+      if (age < 0) {
+        return true;
+      }
+
+      const { fate, doom } = scene.skin.uniforms;
+
+      if (!begun) {
+        begun = true;
+        doom.value.set(tones[element]);
+        scene.body.chest(scene.wound).addScaledVector(scene.way, -0.1);
+
+        if (element === "lava") {
+          scene.body.foot(scene.wound);
+        }
+
+        scene.body.chest(scene.pull).addScaledVector(scene.way, 0.7);
+        scene.pull.y += 1.15;
+        acts[element].begin?.(stage, scene);
+      }
+
+      scene.p = Math.min(1, age / seconds[element]);
+      scene.dt = dt;
+      const kind = element === "lava" ? fates.ember : fates[element];
+      fate.value.set(kind, scene.p, 0, scene.p >= 1 ? 1 : 0);
+      acts[element].run(stage, scene);
+
+      if (scene.p > 0.25) {
+        for (const mesh of scene.skin.cloth) {
+          mesh.visible = false;
+        }
+      }
+
+      if (scene.p < 1) {
+        return true;
+      }
+
+      acts[element].end?.(stage, scene);
+
+      return false;
+    },
+  };
+};
+
+const dying = new WeakMap<T.Object3D, ReturnType<typeof make>>();
+
+/**
+ * Takes a corpse away by the killer's element. Call it the moment the fighter falls: it waits until
+ * the body lies still. Afterwards the body stays unseen until `revive`.
+ */
+export const death = (stage: Stage, options: DeathOptions) => {
+  const one = stage.take("death", make);
+  one.start(options);
+  dying.set(options.body.model, one);
+};
+
+/** Gives a fighter its body back, whatever was happening to it. */
+export const revive = (stage: Stage, body: Body) => {
+  dying.get(body.model)?.stop();
+  dying.delete(body.model);
+  const skin = skinOf(body.model, stage);
+  skin.uniforms.fate.value.set(0, 0, 0, 0);
+  skin.uniforms.slide.value.set(0, 0, 0);
+  skin.uniforms.states.value.set(0, 0, 0, 0);
+  skin.uniforms.touched.value.w = 0;
+
+  for (const { mesh } of skin.cut) {
+    mesh.visible = false;
+  }
+
+  for (const mesh of skin.cloth) {
+    mesh.visible = true;
+  }
+};
