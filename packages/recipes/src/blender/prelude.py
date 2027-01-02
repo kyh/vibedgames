@@ -242,6 +242,11 @@ def cover(corners, shape):
     a, b, c = corners[:, 0], corners[:, 1], corners[:, 2]
     area = (b[:, 1] - c[:, 1]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 1] - c[:, 1])
     seen = (np.abs(area) > 1e-9) & (high >= low).all(1)
+    # A little past each edge, or pixels between two triangles stay empty. Never more than half a
+    # pixel: 2 % of a large triangle would paint what lies beside it in the texture.
+    sides = np.stack([b - c, c - a, a - b], 1)
+    half = 0.5 * np.linalg.norm(sides, axis=2) / np.maximum(np.abs(area), 1e-9)[:, None]
+    slack = np.minimum(0.02, half)
     # Triangles of about one width and height go together: a long, thin one needs few pixels.
     classes = np.ceil(np.log2(np.maximum(high - low + 1, 2))).astype(int)
     for across, along in np.unique(classes[seen], axis=0):
@@ -252,9 +257,12 @@ def cover(corners, shape):
             dx, dy = xx - c[t, :1], yy - c[t, 1:]
             u = ((b[t, 1:] - c[t, 1:]) * dx + (c[t, :1] - b[t, :1]) * dy) / area[t, None]
             v = ((c[t, 1:] - a[t, 1:]) * dx + (a[t, :1] - c[t, :1]) * dy) / area[t, None]
-            inside = (u > -0.02) & (v > -0.02) & (u + v < 1.02) & (xx < w) & (yy < h)
+            past = slack[t, :, None]
+            inside = (u > -past[:, 0]) & (v > -past[:, 1]) & (1 - u - v > -past[:, 2])
+            inside &= (xx < w) & (yy < h)
             u, v = u[inside], v[inside]
-            share = np.stack([u, v, 1 - u - v], 1).astype(np.float32)
+            share = np.maximum(np.stack([u, v, 1 - u - v], 1), 0)
+            share = (share / share.sum(1, keepdims=True)).astype(np.float32)
             yield t[np.nonzero(inside)[0]], yy[inside], xx[inside], share
 
 
