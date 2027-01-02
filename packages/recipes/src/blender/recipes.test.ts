@@ -2333,6 +2333,95 @@ assert shine > 0.17, ("the button is a flat disc", shine)
     );
   });
 
+  test("a stain only a side picture has stays off what the front sees well, not off the side", async () => {
+    await execute(
+      "stained",
+      `
+from parts import *
+clear()
+CLOTH, SKIN = paint("cloth", "#5a5f78"), paint("skin", "#dc9a76")
+bpy.ops.mesh.primitive_cylinder_add(vertices=400, radius=.4, depth=1.2, location=(0, 0, .6))
+skirt = bpy.context.object
+skirt.name = "skirt"
+skirt.data.materials.append(CLOTH)
+bpy.ops.object.shade_smooth_by_angle()
+box("head@Head", (-.15, .15), (-.15, .15), (1.2, 1.6), SKIN)
+bpy.ops.export_scene.gltf(filepath=${py("stained-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 500 },
+      files: { model_url: at("stained-parts.glb") },
+      out: at("stained-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (url: string, name: string, view: "front" | "left") => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 512, transparent: false, view },
+        files: { model_url: url },
+        out: at(name),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const [front, left] = await Promise.all([
+      seen(model.path, "stained-front", "front"),
+      seen(model.path, "stained-left", "left"),
+    ]);
+
+    const views = `
+import bpy
+import numpy as np
+image = bpy.data.images.load(PATH)
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+ys, xs = np.nonzero(np.abs(px[..., :3] - px[:1, :1, :3]).max(-1) > 0.05)
+up, middle, half = int(ys.min() + 0.4 * np.ptp(ys)), (xs.min() + xs.max()) / 2, np.ptp(xs) / 2
+def at(aside):  # the front is on the left of a picture of the left side
+    x = int(middle + aside * half)
+    return px[up - 12 : up + 12, x - 8 : x + 8, :3]
+`;
+
+    await execute(
+      "stained-drawn",
+      `PATH = ${JSON.stringify(left)}
+${views}
+at(-0.6)[:] = at(0.3)[:] = (0.95, 0.9, 0.8)
+image.pixels.foreach_set(px.ravel())
+image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, left_url: left, model_url: model.path },
+      out: at("stained-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    const repainted = await seen(glb.path, "stained-left-after", "left");
+
+    await execute(
+      "stained-compared",
+      `PATH = ${JSON.stringify(repainted)}
+${views}
+doubled, own, plain = (float(at(x).mean()) for x in (-0.6, 0.3, 0))
+assert doubled < plain + 0.05, ("the front shows a stain it was drawn without", doubled, plain)
+assert own > plain + 0.2, ("the side lost its stain", own, plain)
+`,
+    );
+  });
+
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
     const { outputs } = await runRecipe("render", {
       params: { engine: "paint", size: 256, transparent: false, view: "front" },
