@@ -2478,6 +2478,121 @@ assert own > plain + 0.2, ("the side lost its stain", own, plain)
     );
   });
 
+  test("cloth behind an arm gets the weave around it, and none of the arm's edge", async () => {
+    await execute(
+      "sheltered",
+      `
+from parts import *
+clear()
+CLOTH, SKIN = paint("cloth", "#5a5f78"), paint("skin", "#dc9a76")
+bpy.ops.mesh.primitive_cylinder_add(vertices=400, radius=.4, depth=1.2, location=(0, 0, .6))
+skirt = bpy.context.object
+skirt.name = "skirt"
+skirt.data.materials.append(CLOTH)
+bpy.ops.object.shade_smooth_by_angle()
+box("arm@LeftArm", (.5, .56), (-.1, .1), (.4, 1.3), SKIN)
+box("head@Head", (-.15, .15), (-.15, .15), (1.2, 1.6), SKIN)
+bpy.ops.export_scene.gltf(filepath=${py("sheltered-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 500 },
+      files: { model_url: at("sheltered-parts.glb") },
+      out: at("sheltered-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (view: "front" | "left") => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 1024, transparent: false, view },
+        files: { model_url: model.path },
+        out: at(`sheltered-${view}`),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const [front, left] = await Promise.all([seen("front"), seen("left")]);
+
+    await execute(
+      "sheltered-drawn",
+      `
+import bpy
+import numpy as np
+for path in (${JSON.stringify(front)}, ${JSON.stringify(left)}):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    skin = px[..., 0] - px[..., 2] > 0.2
+    cloth = (px[..., 2] - px[..., 0] > 0.05) & (np.abs(px[..., :3] - px[:1, :1, :3]).max(-1) > 0.05)
+    coarse = np.random.default_rng(1).uniform(-0.12, 0.12, (h // 4 + 1, w // 4 + 1))
+    px[..., :3] += (np.repeat(np.repeat(coarse, 4, 0), 4, 1)[:h, :w] * cloth)[..., None]
+    for _ in range(5):
+        for side in (-1, 1):
+            grow = np.roll(skin, side, 1) & cloth
+            px[grow] = np.roll(px, side, 1)[grow]
+            skin |= grow
+    image.pixels.foreach_set(np.clip(px, 0, 1).ravel())
+    image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, left_url: left, model_url: model.path },
+      out: at("sheltered-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    await execute(
+      "sheltered-compared",
+      `
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.geometry import barycentric_transform
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(glb.path)})
+mesh = max((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: len(o.data.polygons))
+image = next(n.image for n in mesh.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3]
+uv = mesh.data.uv_layers.active.data
+into = mesh.matrix_world.inverted()
+
+def patch(ys):
+    """The paint on the left side of the skirt, as if nothing were in front of it."""
+    out = np.zeros((60, len(ys), 3))
+    for i, z in enumerate(np.linspace(0.55, 0.95, 60)):
+        for j, y in enumerate(ys):
+            hit, at, _, face = mesh.closest_point_on_mesh(into @ Vector(((0.16 - y * y) ** 0.5, y, z)))
+            loops = mesh.data.polygons[face].loop_indices[:3]
+            corners = [mesh.data.vertices[mesh.data.loops[k].vertex_index].co for k in loops]
+            flat = [Vector((*uv[k].uv, 0)) for k in loops]
+            u, v, _ = barycentric_transform(at, *corners, *flat)
+            out[i, j] = px[min(int(v * h), h - 1), min(int(u * w), w - 1)]
+    return out
+
+def weave(colours):
+    light = colours.mean(-1)
+    return float(np.median(np.abs(light[1:] - light[:-1])))
+
+hidden, shown = patch(np.linspace(-0.13, 0.13, 60)), patch(np.linspace(0.17, 0.27, 30))
+assert weave(hidden) > 0.25 * weave(shown) > 0, ("smooth behind the arm", weave(hidden), weave(shown))
+tint = float((hidden[..., 0] - hidden[..., 2]).max())
+assert tint < 0.05, ("the arm's colour is on the cloth", tint)
+`,
+    );
+  });
+
   test("a fault edited out of the model's own picture is painted over, and nothing else", async () => {
     const { outputs } = await runRecipe("render", {
       params: { engine: "paint", size: 256, transparent: false, view: "front" },
