@@ -12,7 +12,7 @@ const mb = (bytes: number) => Math.ceil(bytes / (1024 * 1024));
 /**
  * Upload one local file as a model input, through the signed URL on the API's
  * own host that `generate.upload` answers with. The returned file URL can be
- * reused across runs without re-uploading, for the 30 days the file is kept.
+ * reused across runs without re-uploading, for the 14 days the file is kept.
  */
 export const uploadFile: (client: Client, file: LocalFile) => Promise<string> = async (
   client,

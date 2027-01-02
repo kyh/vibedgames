@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { MAX_WAIT_SECONDS } from "../generate/generate-schema.ts";
+import { KEEP_REVISIONS } from "../keep-days.ts";
 import { MAX_CLIPS } from "./asset-schema.ts";
 import { RIG_CLIPS } from "./rig-clips.ts";
 
@@ -878,7 +879,12 @@ export const blenderSessionInput = z
       .describe("create, resume, list, fork, restore or delete"),
     name: z.string().trim().min(1).max(100).optional().describe("Name for a new scene or fork"),
     session_id: z.uuid().optional().describe("ID from create or list"),
-    revision: z.number().int().nonnegative().optional().describe("Revision to fork or restore"),
+    revision: z
+      .number()
+      .int()
+      .nonnegative()
+      .optional()
+      .describe(`Revision to fork or restore, one of the last ${KEEP_REVISIONS}`),
   })
   .refine(
     (input) =>

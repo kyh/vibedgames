@@ -30,7 +30,7 @@ Worker for the oRPC API.
 | `/.well-known/api-catalog`                           | RFC 9727 catalog pointing at `/openapi.json` and `/docs`                                                                    |
 | `/api/*` (unmatched)                                 | JSON `404` (`src/routes/api/$.ts`)                                                                                          |
 | `/api/upload`, `/api/download`                       | every upload/download URL the API hands out (HMAC-signed, through the R2 binding)                                           |
-| `/files/*`                                           | stored files: uploads and the outputs of hosted jobs, public, kept 30 days                                                  |
+| `/files/*`                                           | stored files: uploads and the outputs of hosted jobs, public, kept 14 days                                                  |
 | `/api/playtest/decide`                               | the in-page playtester's decisions: cross-origin, honours only a `playtest.session` token                                   |
 | `/api/trpc/*`                                        | legacy: tells CLI copies up to 0.4.x to upgrade                                                                             |
 | `/.well-known/agent-skills/*`                        | the Vibedgames skills, served for agents to fetch                                                                           |

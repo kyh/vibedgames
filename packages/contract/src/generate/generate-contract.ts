@@ -1,6 +1,7 @@
 import { protectedBase, requiresScope } from "../base.ts";
 import { jsonValueSchema } from "../json.ts";
 import { documented } from "../openapi.ts";
+import { KEEP_DAYS } from "../keep-days.ts";
 import { z } from "zod";
 
 import { jobStatus } from "./job-status.ts";
@@ -175,8 +176,7 @@ export const generateContract = {
     .meta(requiresScope("generate"))
     .meta(
       documented({
-        description:
-          "Opens an upload slot for a model input or a built game archive for hosted checks. PUT the bytes to `uploadUrl`, a 15-minute signed URL on this server, with the `headers` given. Files are kept for 30 days. Then pass `fileUrl` to the model or hosted check. Backs `vg generate upload`.",
+        description: `Opens an upload slot for a model input or a built game archive for hosted checks. PUT the bytes to \`uploadUrl\`, a 15-minute signed URL on this server, with the \`headers\` given. Files are kept for ${KEEP_DAYS} days. Then pass \`fileUrl\` to the model or hosted check. Backs \`vg generate upload\`.`,
         errors: [412, 502],
         summary: "Upload a model input or test archive",
       }),

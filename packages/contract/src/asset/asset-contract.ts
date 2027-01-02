@@ -2,6 +2,7 @@ import { recipeCliName } from "./workflow.ts";
 import type { AnySchema, ContractBuilderWithInputOutput } from "@orpc/contract";
 import { protectedBase, requiresScope } from "../base.ts";
 import { documented } from "../openapi.ts";
+import { KEEP_DAYS } from "../keep-days.ts";
 import { z } from "zod";
 
 import { inspectInput, optimizeInput } from "./asset-schema.ts";
@@ -160,7 +161,7 @@ const sceneAsset = <T extends z.ZodObject>(recipe: {
 export const assetContract = {
   blenderSession: asset(
     "Manage Blender scenes",
-    "Create, resume, list, fork, restore or delete a private Blender scene. Fork optionally accepts a revision. Restore requires one.",
+    `Create, resume, list, fork, restore or delete a private Blender scene. Fork optionally accepts a revision. Restore requires one. A scene is deleted ${KEEP_DAYS} days after its last use once its newest revision is exported whole; list shows when.`,
   )
     .input(blenderSessionInput)
     .output(z.json()),

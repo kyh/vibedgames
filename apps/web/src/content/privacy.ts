@@ -1,3 +1,5 @@
+import { KEEP_DAYS } from "@repo/contract/keep-days";
+
 import type { Doc, Section } from "#/lib/doc.ts";
 import { headingId, p, table, ul } from "#/lib/doc.ts";
 import { siteConfig } from "#/lib/site-config.ts";
@@ -150,8 +152,8 @@ const sections: Section[] = [
         "The per-IP counters we keep to rate-limit sign-in and other account requests each cover a minute or less, and the counters for bug reports an hour. Expired counters are deleted as new requests come in.",
         "Revoking an API key deletes it.",
         "Each game keeps only its current deployment of files: a new deploy replaces the old files. Its source keeps a history, one version per deploy, so the game can be compared and restored, and deleting a game deletes its files, its source with all its history and its records. A fork someone made of a game you had made remixable is their game, and stays when you delete yours. Players’ browsers may keep copies of the files of games they have played.",
-        "We do not store your prompts or the files a model generates for you; the AI model provider that handles a request keeps those under its own retention policies. We delete the files you upload, and the files our servers make from them (such as an optimized 3D model or a mastered audio track), 30 days after they are stored. A `vg asset` recipe that runs on your machine sends us nothing. One that runs on our servers reads its inputs into a container that is deleted when the job ends, and we also keep the job’s record and results for up to seven days so they can be fetched. We pass playtest snapshots on to the AI model provider and do not keep them.",
-        "A Blender scene you make on our servers, with its earlier versions, stays until you delete the scene.",
+        `We do not store your prompts or the files a model generates for you; the AI model provider that handles a request keeps those under its own retention policies. We delete the files you upload, and the files our servers make from them (such as an optimized 3D model or a mastered audio track), ${KEEP_DAYS} days after they are stored. A \`vg asset\` recipe that runs on your machine sends us nothing. One that runs on our servers reads its inputs into a container that is deleted when the job ends, and we also keep the job’s record and results for up to seven days so they can be fetched. We pass playtest snapshots on to the AI model provider and do not keep them.`,
+        `A Blender scene you make on our servers, with its earlier versions, stays until you delete it. We delete it ourselves once its latest version has been exported, or if it is empty, and you have not used it for ${KEEP_DAYS} days.`,
         "We relay multiplayer messages without storing them. While players are in a room, we save a copy of the game state they share so the room survives a restart of our servers, and delete it when the room empties. If a player’s connection drops we hold their seat and last state for 30 seconds so they can rejoin.",
         "A bug report stays on GitHub as a public issue until you ask us to delete it.",
         "Waitlist entries stay until you ask us to remove them.",

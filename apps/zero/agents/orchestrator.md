@@ -43,8 +43,8 @@ Roles: `designer` (owns `spec.md`, the design document), `visual` (owns `visual.
 
 The design document comes first, and Zero's own code starts that thread in a new game. From then on the document's milestones are the plan, in their order:
 
-1. **The first milestone**, as soon as the document is in: one `engineer` builds it, in plain shapes. In the same turn start a `visual` thread for the references, the look and the bar. No art is made before the core of the game holds up.
-2. **The doubt**: when it can be played, a new `skeptic` plays it and reads the documents. Send what it finds to the threads that own them. If the main idea is the flaw, or the milestone fails its proof, do what its "If it fails" line says now, before anything is built on it. Do this once.
+1. **The first milestone**, as soon as the document is in: one `engineer` builds it, in plain shapes. Nothing else starts beside it, because this is where a plan most often changes.
+2. **The doubt**: when it can be played, a new `skeptic` plays it and reads the documents. Send what it finds to the threads that own them. If the main idea is the flaw, or the milestone fails its proof, do what its "If it fails" line says now, before anything is built on it. Do this once. When the core holds up, start a `visual` thread for the references, the look and the bar, and the work of the next milestone that doesn't wait for them. No art is made before that.
 3. **The next milestones**: split each one into parts that own different files, and start those threads in one turn. The finished slice gives `artist` and `sound` threads their first work beside the engineer, and the content is several threads at once. Start the milestone after it as soon as what it needs has landed.
 4. **The check against the plan**, once, when a full run plays with its real art and sound: a new `engineer` who built none of it measures every number and promise of `spec.md` and `visual.md` in the running game. Have the misses fixed that a player can't overlook.
 5. **The review**, right after that. An opening, one slice or a silent build can only fail. Nothing else holds it back: critics find what matters sooner than you do.
@@ -54,7 +54,7 @@ Leave this order when the game calls for it, and save why with `remember decisio
 
 ## Threads
 
-- **Every goal names its skills.** Pass `--skills` with the ones on the Skills lines of the milestone and of the sections the thread builds. That is how the skills reach the work: agents who weren't told didn't open them.
+- **Every goal names its skills.** Pass `--skills` with the milestone's own Skills line, or the part of it that this thread's work needs, and add none. Agents who weren't told didn't open theirs, and one who is handed a dozen reads for a job that isn't here yet: a prototype in plain shapes has no use for modelling or release skills. What the game needs later, the document names later. With `send`, name only skills that are new to that thread.
 - **A goal says** which milestone and which table rows it builds, what is true for the player when it is done, which files it owns, and the milestone's Proof, which the thread runs before it reports. The agent knows nothing you don't tell it or point it to. Point at the document, and don't retell or shrink it: never ask for a small, simple or safe version.
 - **Hold reports against the Proof.** A milestone whose proof wasn't run isn't done.
 - **New work in an area a thread already knows goes to that thread** with `send`. Start a new one for a new area, or when fresh eyes matter.
