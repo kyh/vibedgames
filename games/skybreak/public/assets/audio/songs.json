@@ -1,0 +1,74 @@
+{
+ "menu": {
+  "rest": "menu-rest.m4a",
+  "drums": "menu-drums.m4a",
+  "loop": [
+   37.89497,
+   115.99939
+  ]
+ },
+ "temple": {
+  "rest": "temple-rest.m4a",
+  "drums": "temple-drums.m4a",
+  "loop": [
+   22.73234,
+   125.8434
+  ]
+ },
+ "castle": {
+  "rest": "castle-rest.m4a",
+  "drums": "castle-drums.m4a",
+  "loop": [
+   37.38413,
+   113.70914
+  ]
+ },
+ "neon": {
+  "rest": "neon-rest.m4a",
+  "drums": "neon-drums.m4a",
+  "loop": [
+   21.08372,
+   123.2581
+  ]
+ },
+ "rooftops": {
+  "rest": "rooftops-rest.m4a",
+  "drums": "rooftops-drums.m4a",
+  "loop": [
+   44.51265,
+   113.65265
+  ]
+ },
+ "volcano": {
+  "rest": "volcano-rest.m4a",
+  "drums": "volcano-drums.m4a",
+  "loop": [
+   60.98921,
+   103.18485
+  ]
+ },
+ "asteroids": {
+  "rest": "asteroids-rest.m4a",
+  "drums": "asteroids-drums.m4a",
+  "loop": [
+   35.25859,
+   88.51084
+  ]
+ },
+ "scrapyard": {
+  "rest": "scrapyard-rest.m4a",
+  "drums": "scrapyard-drums.m4a",
+  "loop": [
+   18.8546,
+   102.86063
+  ]
+ },
+ "swamp": {
+  "rest": "swamp-rest.m4a",
+  "drums": "swamp-drums.m4a",
+  "loop": [
+   30.1395,
+   99.26159
+  ]
+ }
+}

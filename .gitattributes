@@ -13,3 +13,7 @@ pnpm-lock.yaml linguist-generated=true
 
 # img2threejs, vendored by apps/cli/scripts/vendor-rebuild-object.ts; edit upstream, not here.
 apps/cli/assets/rebuild-object/** linguist-vendored=true
+
+# Skybreak adapts the supplied browser client. Its TypeScript interfaces and integration are maintained here.
+games/skybreak/src/engine/*.js linguist-vendored=true
+games/skybreak/src/engine/*.css linguist-vendored=true

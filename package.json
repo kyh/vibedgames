@@ -28,6 +28,7 @@
     "dev:bonk-derby": "turbo watch dev -F @repo/bonk-derby...",
     "dev:kapow": "turbo watch dev -F @repo/kapow...",
     "dev:flockfort": "turbo watch dev -F @repo/flockfort...",
+    "dev:skybreak": "turbo watch dev -F @repo/skybreak...",
     "dev:skyreavers": "turbo watch dev -F @repo/skyreavers...",
     "dev:farm": "turbo watch dev -F @repo/farm...",
     "dev:moba": "turbo watch dev -F @repo/moba...",

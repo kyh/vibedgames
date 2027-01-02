@@ -24,6 +24,7 @@ AAA quality ([philosophy](../AGENTS.md#philosophy)).
 | [Starfall](./starfall)             | Phaser 4            | 32p arena      | `pnpm dev:starfall`       | `starfall.vibedgames.com`       |
 | [Strikeforce](./strikeforce)       | Three.js            | DM + PvE       | `pnpm dev:strikeforce`    | `strikeforce.vibedgames.com`    |
 | [Showdown](./showdown)             | Three.js            | 8p royale      | `pnpm dev:showdown`       | `showdown.vibedgames.com`       |
+| [Skybreak](./skybreak)             | Three.js            | 4 local, 1v1   | `pnpm dev:skybreak`       | `skybreak.vibedgames.com`       |
 | [Skyreavers](./skyreavers)         | Three.js            | 4p co-op raid  | `pnpm dev:skyreavers`     | `skyreavers.vibedgames.com`     |
 | [Tetris](./tetris)                 | Three.js            | —              | `pnpm dev:tetris`         | `tetris.vibedgames.com`         |
 | [Turbo Tackle](./turbo-tackle)     | Three.js            | local 1v1      | `pnpm dev:turbo-tackle`   | `turbo-tackle.vibedgames.com`   |

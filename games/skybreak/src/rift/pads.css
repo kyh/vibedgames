@@ -1,0 +1,23 @@
+body.padded #duel-room .pad {
+  outline: 3px solid white;
+  outline-offset: -4px;
+}
+
+#duel-room #letters {
+  gap: min(1vw, 1.5dvh, 9px);
+}
+
+#duel-room #letters div {
+  gap: min(1vw, 9px);
+}
+
+#duel-room #letters button {
+  min-width: min(8vw, 54px);
+  height: min(12dvh, 54px);
+  padding: 0;
+  font-size: min(4vw, 6dvh, 22px);
+}
+
+#duel-room #letters .wide {
+  min-width: min(30vw, 130px);
+}
