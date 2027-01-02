@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Breaking:** `vg fork <slug> [target]` makes a real fork: a new game of yours (remixable if the original was) holding the original's last deployed source (no older history), downloaded into `./<target>`. It works on your own games and any remixable one
+- **Breaking:** `vg deploy --source` is gone. Every deploy commits the project's source to the game's Git history. A new game is remixable (anyone can read and fork its source); `--no-remixable` keeps it to you, `--remixable` shares it again
+- `vg games source <slug> [--out dir]` lists or downloads a game's source; `vg games update <slug> [--name] [--remixable|--no-remixable]` renames a game or shares its source
+- `vg games list` shows which games are remixable and which are forks
 - **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays; a game too slow to photograph gets a warning instead
 - `vg playtest run --out shot.png` saves a picture of the game as play starts
 - `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's, and each decision waits for a slow page to draw before the next

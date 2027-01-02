@@ -54,6 +54,7 @@ const contextAs: (
   oauthScopes?: readonly string[] | null,
 ) => ORPCContext = (session, oauthScopes = null) => ({
   ai: undefined,
+  artifacts: undefined,
   auth,
   billing: undefined,
   db,

@@ -7,6 +7,8 @@ const END = Symbol("end");
 
 export interface BundleFile {
   bytes: Uint8Array<ArrayBuffer>;
+  /** Whether the archive marks the file executable by its owner. */
+  executable: boolean;
   path: string;
 }
 
@@ -130,6 +132,7 @@ const parseHeader = (block: Uint8Array, longName: string | null) => {
   const name = field(block, 0, 100);
 
   return {
+    executable: Math.floor(octalField(block, 100, 8) / 0o100) % 2 === 1,
     path: longName ?? (prefix ? `${prefix}/${name}` : name),
     size: octalField(block, 124, 12),
     type: String.fromCodePoint(block[156] ?? 0),
@@ -198,7 +201,7 @@ export const forEachBundleFile = async (
       const path = deployPath(header.path);
 
       if (path !== null) {
-        await onFile({ bytes: data.subarray(0, header.size), path });
+        await onFile({ bytes: data.subarray(0, header.size), executable: header.executable, path });
       }
     }
 

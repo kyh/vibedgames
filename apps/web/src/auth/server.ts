@@ -1,4 +1,5 @@
 import type {
+  ArtifactsConfig,
   BillingConfig,
   DecisionProviderConfig,
   IssueTrackerConfig,
@@ -99,6 +100,19 @@ export const getServerContext = () => {
     siteUrl: isLocalhost ? baseUrl : productionUrl,
   };
 
+  const artifacts: ArtifactsConfig | undefined =
+    env.ARTIFACTS_ACCOUNT_ID !== undefined &&
+    env.ARTIFACTS_ACCOUNT_ID !== "" &&
+    env.ARTIFACTS_API_TOKEN !== undefined &&
+    env.ARTIFACTS_API_TOKEN !== ""
+      ? {
+          accountId: env.ARTIFACTS_ACCOUNT_ID,
+          apiBaseUrl: env.ARTIFACTS_API_BASE_URL === "" ? undefined : env.ARTIFACTS_API_BASE_URL,
+          apiToken: env.ARTIFACTS_API_TOKEN,
+          namespace: env.ARTIFACTS_NAMESPACE,
+        }
+      : undefined;
+
   const signing: UrlSigning | undefined = env.BETTER_AUTH_SECRET
     ? { baseUrl, secret: env.BETTER_AUTH_SECRET }
     : undefined;
@@ -143,6 +157,7 @@ export const getServerContext = () => {
 
   return {
     ai,
+    artifacts,
     auth,
     baseUrl,
     billing,
@@ -185,6 +200,7 @@ export type OAuthSurface = keyof ReturnType<typeof oauthResources>;
 export const createRpcContext = async (headers: Headers, surface: OAuthSurface = "api") => {
   const {
     ai,
+    artifacts,
     baseUrl,
     db,
     auth: betterAuth,
@@ -201,6 +217,7 @@ export const createRpcContext = async (headers: Headers, surface: OAuthSurface =
 
   return await createORPCContext({
     ai,
+    artifacts,
     auth: betterAuth,
     billing,
     db,

@@ -26,6 +26,7 @@ const auth = createAuth({
 
 const contextFor: (request: Request) => ORPCContext = (request) => ({
   ai: undefined,
+  artifacts: undefined,
   auth,
   billing: undefined,
   db,

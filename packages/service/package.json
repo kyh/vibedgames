@@ -14,6 +14,7 @@
     "./storage/stored-files": "./src/storage/stored-files.ts",
     "./generate/limits": "./src/generate/limits.ts",
     "./games/source-archive": "./src/games/source-archive.ts",
+    "./games/game-source": "./src/games/game-source.ts",
     "./orpc": "./src/orpc.ts",
     "./references/reference-media": "./src/references/reference-media.ts",
     "./playtest/decide-handler": "./src/playtest/decide-handler.ts",

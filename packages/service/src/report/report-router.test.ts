@@ -58,6 +58,7 @@ const { db } = d1;
 
 const context: ORPCContext = {
   ai: undefined,
+  artifacts: undefined,
   auth: createAuth({ baseURL: "http://localhost:3000", db, secret: "test-secret" }),
   billing: undefined,
   db,

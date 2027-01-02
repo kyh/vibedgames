@@ -198,6 +198,7 @@ const ringFiles = (name = "Shockwave ring") => ({
 const contextAs = (role: string, token = "session-token") => {
   const context: ORPCContext = {
     ai,
+    artifacts: undefined,
     auth,
     billing: undefined,
     db,

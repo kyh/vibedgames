@@ -32,6 +32,18 @@ const emailSecrets = {
   RESEND_API_KEY: bindings.secret(),
 };
 
+const artifactsNamespace = (name: string) => bindings.text(name);
+
+const artifactsSecrets = {
+  ARTIFACTS_ACCOUNT_ID: bindings.secret(),
+  ARTIFACTS_API_TOKEN: bindings.secret(),
+};
+
+// WARNING: dev only; it points the source pages at the fake `pnpm e2e source` starts.
+const localArtifacts = {
+  ARTIFACTS_API_BASE_URL: bindings.secret(),
+};
+
 const issueTrackerSecrets = {
   GITHUB_ISSUES_TOKEN: bindings.secret(),
 };
@@ -55,6 +67,7 @@ const optionalSecrets = {
   ...openaiSecrets,
   ...reviewerSecrets,
   ...emailSecrets,
+  ...artifactsSecrets,
   ...issueTrackerSecrets,
   ...storageSecrets,
 };
@@ -74,6 +87,7 @@ const S3_URL = "https://2afe2480349f71d80252735bbade2c93.r2.cloudflarestorage.co
 // WARNING: a Preview binds only preview D1/R2; never let it reach the prod database or bucket.
 const previewEnv = {
   ...secrets,
+  ARTIFACTS_NAMESPACE: artifactsNamespace("vibedgames-games-preview"),
   AUTH_ALLOWED_HOSTS: bindings.json(PREVIEW_HOSTS),
   DB: bindings.d1({ name: "vibedgames-preview" }),
   GAMES_BUCKET: bindings.r2({ name: "vibedgames-games-preview" }),
@@ -84,6 +98,7 @@ const previewEnv = {
 
 const productionEnv = {
   ...secrets,
+  ARTIFACTS_NAMESPACE: artifactsNamespace("vibedgames-games"),
   AUTH_ALLOWED_HOSTS: bindings.json(PRODUCTION_HOSTS),
   DB: bindings.d1({ id: "8aba7674-bee1-4532-b5f0-36243172cf81", name: "vibedgames" }),
   GAMES_BUCKET: bindings.r2({ name: "vibedgames-games" }),
@@ -102,12 +117,16 @@ export default defineConfig(({ isPreview, mode }) => {
     : { ...base, ...deployedOnly, ...recipeService };
 
   const env: typeof base &
-    Partial<typeof optionalSecrets & typeof recipeService & typeof deployedOnly> =
+    Partial<
+      typeof optionalSecrets & typeof localArtifacts & typeof recipeService & typeof deployedOnly
+    > =
     mode === "production"
       ? deployed
       : {
           ...base,
           ...optionalSecrets,
+          ...localArtifacts,
+          ARTIFACTS_NAMESPACE: artifactsNamespace("vibedgames-games-dev"),
           AUTH_ALLOWED_HOSTS: bindings.json([...hosts, ...LOCAL_HOSTS]),
         };
 

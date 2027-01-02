@@ -59,6 +59,7 @@ const contextWith =
 
     return await Promise.resolve<ORPCContext>({
       ai: undefined,
+      artifacts: undefined,
       auth,
       billing: undefined,
       db,
@@ -282,7 +283,7 @@ describe("mcp endpoint", () => {
       "whoami",
       "credits",
       "games_list",
-      "fork",
+      "games_source",
       "games_browse",
       "references_get",
       "references_search",
@@ -650,6 +651,16 @@ describe("mcp endpoint", () => {
     assert.match(JSON.stringify(result), /phaser/u);
   });
 
+  test("lets an anonymous client read a game's source, as the API does", async () => {
+    const call = await rpc(
+      "tools/call",
+      { arguments: { slug: "pong" }, name: "games_source" },
+      { session: null },
+    );
+
+    assert.strictEqual(call.response.status, 200);
+  });
+
   test("declares which tools need OAuth and which run anonymously", async () => {
     const tools = z
       .array(
@@ -662,6 +673,10 @@ describe("mcp endpoint", () => {
     assert.deepStrictEqual(schemes.get("games_browse"), [{ type: "noauth" }]);
     assert.deepStrictEqual(schemes.get("report_issue"), [{ type: "noauth" }]);
     assert.deepStrictEqual(schemes.get("games_list"), [{ scopes: ["games:read"], type: "oauth2" }]);
+    assert.deepStrictEqual(schemes.get("games_source"), [
+      { type: "noauth" },
+      { scopes: ["games:read"], type: "oauth2" },
+    ]);
   });
 
   test("answers an anonymous call to a tool that needs an account with the protected-resource challenge", async () => {
@@ -742,6 +757,7 @@ describe("mcp endpoint", () => {
       .map(([name]) => name);
 
     assert.deepStrictEqual(unscoped, [
+      "games_source",
       "games_browse",
       "references_get",
       "references_search",
@@ -861,6 +877,8 @@ describe("deployGuidance", () => {
     fileCount: 2,
     gameId: "game_1",
     published: false,
+    remixable: false,
+    sourceCommit: null,
     sourceUpload: null,
     totalBytes: 10,
     uploads: [],

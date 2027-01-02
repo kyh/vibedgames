@@ -8,9 +8,15 @@ import { sourceArchive } from "./source-archive.ts";
 const encoder = new TextEncoder();
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
-const entry = (name: string, type: string, data: Uint8Array = new Uint8Array(0)) => {
+const entry = (
+  name: string,
+  type: string,
+  data: Uint8Array = new Uint8Array(0),
+  mode = "0000644",
+) => {
   const header = new Uint8Array(512);
   header.set(encoder.encode(name), 0);
+  header.set(encoder.encode(`${mode}\0`), 100);
   header.set(encoder.encode(`${data.byteLength.toString(8).padStart(11, "0")}\0`), 124);
   header.set(encoder.encode(type), 156);
   header.set(encoder.encode("ustar\0"), 257);
@@ -82,6 +88,28 @@ describe("forEachBundleFile", () => {
       { content: "png", path: "assets/a-pax-name.png" },
       { content: "js", path: "assets/a-gnu-long-name.js" },
     ]);
+  });
+
+  test("reports which files the archive marks executable", async () => {
+    const bundle = await gzip([
+      ...entry("build.sh", "0", encoder.encode("#!/bin/sh\n"), "0000755"),
+      ...entry("index.html", "0", encoder.encode("<p>")),
+    ]);
+
+    const files: BundleFile[] = [];
+    await forEachBundleFile(streamOf(bundle), { maxFileBytes: 1024 }, async (file) => {
+      files.push(file);
+
+      await Promise.resolve();
+    });
+
+    assert.deepStrictEqual(
+      files.map((file) => [file.path, file.executable]),
+      [
+        ["build.sh", true],
+        ["index.html", false],
+      ],
+    );
   });
 
   test("reassembles files that span many decompressed chunks", async () => {

@@ -127,7 +127,9 @@ Image tools read PNG; `inspect-aseprite` reads `.aseprite` files, and the manife
 | `vg games list`   | `games_list`   | List your games                                          |
 | `vg games browse` | `games_browse` | Browse everyone's games                                  |
 | `vg games delete` | `games_delete` | Delete one of your games for good                        |
-| `vg fork`         | `fork`         | Copy a deployed game's source to build on                |
+| `vg games source` | `games_source` | List or download a game's source as last deployed        |
+| `vg games update` | `games_update` | Rename a game, or make its source remixable or private   |
+| `vg fork`         | `fork`         | Fork a remixable game's source into a new game of yours  |
 | `vg distribute`   | —              | Package a build for itch.io, Poki, iOS, Android and more |
 
 ### Account and setup
@@ -236,15 +238,17 @@ Use the Vibedgames plugin or MCP skills when connected. Otherwise, read `vg skil
 1. Picks the build output (`dist`/`build`/`out`) when the directory is a project root
 2. Walks the directory, checks the caps and that `index.html` exists, and packs it into one
    `.tgz` bundle
-3. Calls `games.deploy` with `bundle: true` (and the `--source` archive) — stages a deployment
+3. Calls `games.deploy` with `bundle: true` (and the project's source archive) — stages a deployment
    beside the live one and gets a signed `/api/upload` URL for the bundle
 4. PUTs the bundle there
 5. Calls `games.deploy` again with `publish: true` — the server unpacks the bundle and the game
    switches to the new deployment at `{slug}.vibedgames.com`; until then the old one keeps serving
 
-Passing `--source` also uploads a forkable source archive, which is what
-`vg fork <slug>` downloads. It is off by default: the archive is readable by
-any logged-in user, so shipping it is a publish and should be a deliberate act.
+Each publish also commits the project (the directory holding `vibedgames.json`,
+minus ignored and secret files) to the game's own Git history on Vibedgames,
+which `vg games source` reads and `vg fork` copies. A new game is remixable:
+anyone can read and fork its source. `--no-remixable` (or
+`vg games update <slug> --no-remixable`) keeps it to you.
 
 ## Auth
 

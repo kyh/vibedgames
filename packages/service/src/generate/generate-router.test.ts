@@ -64,6 +64,7 @@ const now = new Date();
 
 const contextAs: (role: string) => ORPCContext = (role) => ({
   ai: undefined,
+  artifacts: undefined,
   auth,
   billing: undefined,
   db,

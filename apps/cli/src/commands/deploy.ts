@@ -5,7 +5,11 @@ import path from "node:path";
 import { defineCommand } from "citty";
 import { consola } from "consola";
 
-import { MAX_UPLOAD_BODY } from "@repo/contract/games/games-schema";
+import {
+  MAX_SOURCE_FILE_SIZE,
+  MAX_SOURCE_SIZE,
+  MAX_UPLOAD_BODY,
+} from "@repo/contract/games/games-schema";
 
 import { createClient } from "../lib/api.ts";
 import { packBuild, packSource } from "../lib/archive.ts";
@@ -36,10 +40,9 @@ const deployArgs = {
     required: false,
     type: "string",
   },
-  source: {
-    default: false,
+  remixable: {
     description:
-      "Also upload a forkable source archive, letting anyone logged in fork the project.",
+      "Let anyone read this game's source and fork it; --no-remixable keeps it to you. Omit to keep the game's setting; a new game starts remixable.",
     type: "boolean",
   },
   ...outputArgs,
@@ -128,28 +131,45 @@ const resolveDeployConfig = async (dir: string, slugOverride: string | undefined
   return config;
 };
 
-const packForkableSource = async (dir: string, slug: string, say: Say) => {
+const packProjectSource = async (dir: string, say: Say) => {
   const root = findProjectRoot(dir);
 
   if (root === null || root === "") {
-    consola.warn("No vibedgames.json found above the deploy dir — skipping source upload.");
+    say("No vibedgames.json above the deploy dir — the built files are kept as the source.");
 
     return null;
   }
 
   try {
     const archive = await packSource(root, path.join(tmpdir(), "vibedgames"));
-    say(
-      `Source: ${archive.files.length} files, ${formatBytes(archive.bytes)} — forkable via \`vg fork ${slug}\``,
-    );
+
+    if (archive.bytes > MAX_SOURCE_SIZE) {
+      rmSync(archive.path, { force: true });
+      consola.warn(
+        `Source is ${formatBytes(archive.bytes)}, over the ${formatBytes(MAX_SOURCE_SIZE)} cap — keeping the built files as the source instead. Add large generated files to .vibedgamesignore.`,
+      );
+
+      return null;
+    }
+
+    if (archive.largest.bytes > MAX_SOURCE_FILE_SIZE) {
+      rmSync(archive.path, { force: true });
+      consola.warn(
+        `${archive.largest.path} is ${formatBytes(archive.largest.bytes)}, over the ${formatBytes(MAX_SOURCE_FILE_SIZE)} cap for one source file — keeping the built files as the source instead. Add it to .vibedgamesignore.`,
+      );
+
+      return null;
+    }
+
+    say(`Source: ${archive.files.length} files, ${formatBytes(archive.bytes)}`);
 
     return archive;
   } catch (error) {
-    consola.error(
-      `Source archive failed: ${error instanceof Error ? error.message : String(error)}`,
+    consola.warn(
+      `Could not pack the source (${error instanceof Error ? error.message : String(error)}) — keeping the built files as the source instead.`,
     );
 
-    return process.exit(1);
+    return null;
   }
 };
 
@@ -171,16 +191,23 @@ const putArchive = async (
 
 const publishDeployment: (
   client: ReturnType<typeof createClient>,
-  { deploymentId, slug }: { deploymentId: string; slug: string },
-) => Promise<{ url: string }> = async (client, { deploymentId, slug }) => {
+  {
+    deploymentId,
+    remixable,
+    slug,
+  }: { deploymentId: string; remixable: boolean | undefined; slug: string },
+) => Promise<{ remixable: boolean; url: string }> = async (
+  client,
+  { deploymentId, remixable, slug },
+) => {
   try {
-    const published = await client.games.deploy({ deploymentId, publish: true, slug });
+    const published = await client.games.deploy({ deploymentId, publish: true, remixable, slug });
 
     if (published.url === null) {
       throw new Error("The deployment did not publish.");
     }
 
-    return { url: published.url };
+    return { remixable: published.remixable, url: published.url };
   } catch (error) {
     consola.error(error instanceof Error ? error.message : String(error));
 
@@ -233,7 +260,7 @@ export const deployCommand = defineCommand({
     const totalBytes = manifest.reduce((acc, f) => acc + f.size, 0);
     say(`Deploying ${config.slug}: ${manifest.length} files, ${formatBytes(totalBytes)}`);
 
-    const sourceArchive = args.source ? await packForkableSource(dir, config.slug, say) : null;
+    const sourceArchive = await packProjectSource(dir, say);
 
     const tmp = path.join(tmpdir(), "vibedgames");
 
@@ -314,6 +341,7 @@ export const deployCommand = defineCommand({
 
     const published = await publishDeployment(client, {
       deploymentId: created.deploymentId,
+      remixable: args.remixable,
       slug: config.slug,
     });
 
@@ -326,6 +354,7 @@ export const deployCommand = defineCommand({
           deployment_id: created.deploymentId,
           elapsed_ms: elapsedMs,
           files: manifest.length,
+          remixable: published.remixable,
           slug: config.slug,
           source: sourceArchive
             ? { bytes: sourceArchive.bytes, files: sourceArchive.files.length }
@@ -340,5 +369,9 @@ export const deployCommand = defineCommand({
 
     consola.success(`Deployed ${config.slug} in ${(elapsedMs / 1000).toFixed(1)}s`);
     consola.log(`  ${published.url}`);
+
+    if (published.remixable) {
+      consola.log(`  Remixable: anyone can \`vg fork ${config.slug}\``);
+    }
   },
 });

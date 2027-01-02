@@ -120,3 +120,15 @@ test("packSource refuses to vendor over a vendor/ folder the project already has
     /Cannot vendor @repo\/embed/u,
   );
 });
+
+test("packSource names its largest file, so a deploy can check the per-file cap", async () => {
+  const root = makeTmpDir(cleanups, "vg-archive-root-");
+
+  writeFileSync(path.join(root, "index.html"), "<!doctype html>\n");
+  mkdirSync(path.join(root, "art"));
+  writeFileSync(path.join(root, "art/big.png"), new Uint8Array(4096));
+
+  const archive = await packSource(root, makeTmpDir(cleanups, "vg-archive-tmp-"));
+
+  assert.deepEqual(archive.largest, { bytes: 4096, path: "art/big.png" });
+});

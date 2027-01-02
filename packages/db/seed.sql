@@ -75,6 +75,16 @@ VALUES
    cast(unixepoch('subsecond') * 1000 as integer),
    cast(unixepoch('subsecond') * 1000 as integer));
 
+-- A remixable game of the regular account with source but no deploy, for
+-- `pnpm e2e source`: its commit is the one the flow's Artifacts fake serves.
+
+INSERT OR REPLACE INTO game (id, user_id, slug, name, current_deployment_id, remixable, source_commit, created_at, updated_at)
+VALUES
+  ('seed-game-remix', 'dev-local-member', 'remix-demo', 'Remix Demo', NULL, 1,
+   'e2e0000000000000000000000000000000000000',
+   cast(unixepoch('subsecond') * 1000 as integer),
+   cast(unixepoch('subsecond') * 1000 as integer));
+
 INSERT OR REPLACE INTO deployment (id, game_id, status, file_count, total_bytes, created_at)
 VALUES
   ('seed-dep-starfall', 'seed-game-starfall', 'ready', 42, 18400000,

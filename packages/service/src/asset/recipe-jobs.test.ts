@@ -125,6 +125,7 @@ const now = new Date();
 const contextAs = (userId: string, withMedia = true) => {
   const context: ORPCContext = {
     ai: undefined,
+    artifacts: undefined,
     auth,
     billing: undefined,
     db,

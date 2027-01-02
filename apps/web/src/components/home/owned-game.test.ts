@@ -13,9 +13,12 @@ const DEPLOYED: OwnedGame = {
   createdAt: now,
   currentDeploymentId: "deployment-1",
   deployment: { createdAt: now, fileCount: 1, id: "deployment-1", status: "ready", totalBytes: 1 },
+  forkedFrom: null,
   id: "game-1",
   name: null,
+  remixable: true,
   slug: "moon-lander",
+  sourceCommit: null,
   updatedAt: now,
   userId: "user-1",
 };

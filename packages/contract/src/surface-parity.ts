@@ -153,10 +153,10 @@ export const CAPABILITIES: Capabilities = {
   },
   fork: {
     ownFlags: {
-      names: ["force", "name", "target"],
-      why: "where the download is unpacked on this machine, and what it is called there",
+      names: ["force"],
+      why: "replaces a folder of the same name on this machine with the download",
     },
-    procedures: [contract.games.source],
+    procedures: [contract.games.fork],
   },
   "games browse": { procedures: [contract.games.browse] },
   "games delete": {
@@ -164,6 +164,8 @@ export const CAPABILITIES: Capabilities = {
     procedures: [contract.games.delete],
   },
   "games list": { procedures: [contract.games.list] },
+  "games source": { procedures: [contract.games.source] },
+  "games update": { procedures: [contract.games.update] },
 
   "generate 3d": { procedures: [contract.generate.model3d] },
   "generate docs": { noTool: ANY_MODEL, procedures: [contract.generate.docs] },

@@ -1,5 +1,6 @@
 import { cn } from "cn";
-import { CompassIcon, RefreshCwIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { CompassIcon, GitForkIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -60,6 +61,16 @@ export const UrlFace = ({ slug }: { slug: string }) => {
         />
       </div>
       <InputGroupAddon align="inline-end" flush>
+        <InputGroupButton
+          size="icon-xs"
+          nativeButton={false}
+          variant="ghost"
+          aria-label="View source and remix"
+          className="size-9 md:size-7"
+          render={<Link to="/source/$slug" params={{ slug }} />}
+        >
+          <GitForkIcon />
+        </InputGroupButton>
         <InputGroupButton
           onClick={() => {
             reloadGame();

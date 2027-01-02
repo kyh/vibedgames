@@ -9,6 +9,7 @@ import type { Page } from "playwright-core";
 import { z } from "zod";
 
 import { describeResponse, mintSignInCode, SEEDED_EMAIL } from "../app-session.ts";
+import { ARTIFACTS_FAKE_PORT, SEEDED_SOURCE_FILES, startArtifactsFake } from "./artifacts-fake.ts";
 
 interface FlowContext {
   readonly page: Page;
@@ -599,6 +600,53 @@ export const FLOWS = {
     },
     signsInItself: true,
     summary: "Add a user as an admin, then grant them credits",
+  },
+  source: {
+    files: [
+      "apps/web/src/routes/_site/source.$slug.tsx",
+      "apps/web/src/routes/api/games.$slug.source.$commit.$.ts",
+      "packages/service/src/games/game-source.ts",
+      "scripts/e2e/artifacts-fake.ts",
+    ],
+    route: "/home",
+    run: async ({ baseUrl, page }) => {
+      const fake = await startArtifactsFake();
+
+      try {
+        await page.goto(`${baseUrl}/source/remix-demo`, { waitUntil: "networkidle" });
+
+        if (await page.getByText("No source to show").isVisible()) {
+          throw new Error(
+            `the dev server reads no source: set ARTIFACTS_ACCOUNT_ID="local", ARTIFACTS_API_TOKEN="local" and ARTIFACTS_API_BASE_URL="http://127.0.0.1:${ARTIFACTS_FAKE_PORT}" in .env, restart pnpm dev:web, and re-run pnpm bootstrap --yes`,
+          );
+        }
+
+        const readme = await see(page, "A seeded game for the source page flow.");
+        const leftPrivate = page.getByRole("button", { name: "Make remixable" });
+
+        if (await leftPrivate.isVisible()) {
+          await leftPrivate.click();
+          await see(page, "Anyone can read and remix this source.");
+        }
+
+        await page
+          .getByRole("navigation", { name: "Files" })
+          .getByRole("button", { name: "src/main.ts" })
+          .click();
+        const opened = await see(page, SEEDED_SOURCE_FILES.get("src/main.ts")?.trim() ?? "");
+        await page.getByRole("button", { name: "Make private" }).click();
+        const hidden = await see(page, "Only you can see this source now");
+        await page.getByRole("button", { name: "Make remixable" }).click();
+        const shared = await see(page, "Anyone can now read and remix this game");
+        const reread = await see(page, "Anyone can read and remix this source.");
+
+        return [readme, opened, hidden, shared, reread];
+      } finally {
+        await fake.close();
+      }
+    },
+    signsInItself: false,
+    summary: "Read a game's source, open a file, make it private, then remixable again",
   },
   "profile-name": {
     files: [`${SETTINGS}/profile-settings.tsx`],
