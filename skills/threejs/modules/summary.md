@@ -17,7 +17,7 @@ Everything else — camera rigs, enemy waves, pathfinding, steering, minimaps, i
 | `scatter.ts`            | `Scatter`: chunked, instanced LOD with frustum culling for things that stay put.                                                                                                                                                                                                                     | three.js culls an `InstancedMesh` as one object and `LOD` works per object, so neither alone survives a forest.                                                                            |
 | `asset-loader.ts`       | `Assets`: meshopt and KTX2 wired, load order, honest byte count, stall and retry, freeing memory. `streamer`: models in and out by distance.                                                                                                                                                         | A plain `GLTFLoader` throws on KTX2, and memory that is never disposed crashes phones.                                                                                                     |
 
-All are Y-up / -Z-forward (Three.js canonical). No coordinate-basis abstraction — if you genuinely need Z-up, adapt the frame helpers in `character-movement.ts`. glTF models face +Z, so a model mesh takes `rotation.y = state.yaw + Math.PI` (or bake the turn with `vg asset optimize --yaw_degrees 180`).
+All are Y-up / -Z-forward (Three.js canonical). No coordinate-basis abstraction — if you genuinely need Z-up, adapt the frame helpers in `character-movement.ts`. glTF models face +Z, so a model mesh takes `rotation.y = state.yaw + Math.PI` (or bake the turn with `vg asset optimize --yaw-degrees 180`).
 
 ## How they fit together
 

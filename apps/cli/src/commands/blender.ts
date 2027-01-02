@@ -69,9 +69,9 @@ const sceneCommand = (
     run: async ({ args: given, rawArgs }) => {
       assertKnownFlags(rawArgs, args);
 
-      if (fileRecipe && takeFlag(rawArgs, "--model_url").value !== undefined) {
-        if (takeFlag(rawArgs, "--session_id").value !== undefined) {
-          throw new Error("Pass --session_id or --model_url, not both.");
+      if (fileRecipe && takeFlag(rawArgs, "--model-url").value !== undefined) {
+        if (takeFlag(rawArgs, "--session-id").value !== undefined) {
+          throw new Error("Pass --session-id or --model-url, not both.");
         }
 
         const render = fileRecipe === "render";
@@ -176,14 +176,14 @@ export const blenderCommand = defineCommand({
     ),
     render: sceneCommand(
       "render",
-      "Render a session camera or use --model_url for a GLB turntable. Set --frames above one for video.",
+      "Render a session camera or use --model-url for a GLB turntable. Set --frames above one for video.",
       blenderRenderInput.in.shape,
       async (client, input) => await client.asset.blenderRender(cameraInput.parse(input)),
       "render",
     ),
     export: sceneCommand(
       "export",
-      "Export a session, or use --model_url to convert an FBX or OBJ directly to GLB.",
+      "Export a session, or use --model-url to convert an FBX or OBJ directly to GLB.",
       blenderExportInput.in.shape,
       async (client, input) =>
         await client.asset.blenderExport(RECIPES["blender-export"].input.strict().parse(input)),

@@ -29,6 +29,7 @@ import { uploadFile } from "../lib/media-upload.ts";
 import { isJsonOutput, outputArgs, writeJson, writeStructured } from "../lib/output.ts";
 import { isJsonNumber, isJsonObject, isJsonString } from "../lib/types.ts";
 import type { JsonObject, JsonValue } from "../lib/types.ts";
+import { assertKnownFlags } from "../lib/strict-args.ts";
 
 type DownloadOutcome = Awaited<ReturnType<typeof downloadMedia>>;
 
@@ -550,26 +551,30 @@ const pickOne = <T extends string>(allowed: readonly T[], value: string, flag: s
   return found;
 };
 
-const modelsCommand = defineCommand({
-  args: {
-    category: { description: "Filter by category.", type: "string" },
-    cursor: { description: "Pagination cursor from a prior response.", type: "string" },
-    endpoint_id: {
-      description: "Specific endpoint id(s); repeat or comma-separate.",
-      type: "string",
-    },
-    expand: {
-      description: "Expand fields: openapi-3.0, enterprise_status. Repeat or comma-separate.",
-      type: "string",
-    },
-    limit: { description: "Max results (default 20).", type: "string" },
-    query: { description: "Search query.", required: false, type: "positional" },
-    status: { description: "active (default) | deprecated | all", type: "string" },
-    ...outputArgs,
+const modelsArgs = {
+  category: { description: "Filter by category.", type: "string" },
+  cursor: { description: "Pagination cursor from a prior response.", type: "string" },
+  "endpoint-id": {
+    description: "Specific endpoint id(s); repeat or comma-separate.",
+    type: "string",
   },
+  expand: {
+    description: "Expand fields: openapi-3.0, enterprise_status. Repeat or comma-separate.",
+    type: "string",
+  },
+  limit: { description: "Max results (default 20).", type: "string" },
+  query: { description: "Search query.", required: false, type: "positional" },
+  status: { description: "active (default) | deprecated | all", type: "string" },
+  ...outputArgs,
+} as const;
+
+const modelsCommand = defineCommand({
+  args: modelsArgs,
   meta: { description: "Search/list available models.", name: "models" },
-  run: async ({ args }) => {
-    const endpointIds = splitList(args.endpoint_id);
+  run: async ({ args, rawArgs }) => {
+    assertKnownFlags(rawArgs, modelsArgs);
+
+    const endpointIds = splitList(args["endpoint-id"]);
     const expand = splitList(args.expand).map((e) => pickOne(MODEL_EXPANSIONS, e, "expand"));
 
     const data = await createClient().generate.models({

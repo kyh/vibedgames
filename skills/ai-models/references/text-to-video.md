@@ -1,6 +1,6 @@
 # Text-to-Video Endpoints
 
-Curated picks across 4 use cases. **ByteDance Seedance 2.5** is the default premium choice (native audio, up to 30s); **Kling 4.0** and **FLUX 3 Max** are the newest premium alternatives; **Kling V3/O3** specializes in multi-shot and 4K. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks across 4 use cases. **ByteDance Seedance 2.5** is the default premium choice (native audio, up to 30s); **Kling 4.0** and **FLUX 3 Max** are the newest premium alternatives; **Kling V3/O3** specializes in multi-shot and 4K. Verify with `vg generate models --endpoint-id <id> --json` before running.
 
 ## Premium quality
 

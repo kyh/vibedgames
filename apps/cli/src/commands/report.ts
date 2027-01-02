@@ -3,6 +3,7 @@ import { defineCommand } from "citty";
 import { consola } from "consola";
 
 import { createPublicClient } from "../lib/api.ts";
+import { flagName } from "../lib/media-args.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
 import { assertKnownFlags } from "../lib/strict-args.ts";
 
@@ -22,7 +23,7 @@ const issueArgs = {
     required: true,
     type: "string",
   },
-  tool_name: {
+  "tool-name": {
     description: 'The command, MCP tool or skill it happened with, e.g. "asset optimize".',
     type: "string",
   },
@@ -39,11 +40,11 @@ const issueCommand = defineCommand({
   run: async ({ args, rawArgs }) => {
     assertKnownFlags(rawArgs, issueArgs);
 
-    const input = reportIssueInput.safeParse(args);
+    const input = reportIssueInput.safeParse({ ...args, tool_name: args["tool-name"] });
 
     if (!input.success) {
       for (const { message, path } of input.error.issues) {
-        consola.error(`--${path.join(".")}: ${message}`);
+        consola.error(`--${flagName(path.join("."))}: ${message}`);
       }
 
       process.exit(2);

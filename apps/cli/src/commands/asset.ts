@@ -105,7 +105,7 @@ const localModel = async (argv: string[]) => {
   const source = z.string().catch("").parse(input.model_url);
 
   if (source === "") {
-    return fail("--model_url is required: a .glb path or URL.");
+    return fail("--model-url is required: a .glb path or URL.");
   }
 
   if (!REMOTE.test(source)) {

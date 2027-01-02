@@ -67,7 +67,7 @@ vg generate image \
   --prompt "A single <object>, <identity-defining features>, three-quarter view, centered, \
 isolated game-prop reference on a plain flat light-grey background, even diffuse studio lighting, \
 no cast shadow, full object visible with margin, sharp focus, no text, no props" \
-  --image_size square_hd --download "./ref/<name>.{ext}" --json
+  --image-size square_hd --download "./ref/<name>.{ext}" --json
 ```
 
 That runs the default model; `ai-models` picks another if you need one.

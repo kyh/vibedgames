@@ -15,7 +15,7 @@ Making the model, rig and clips is the `ai-models` skill's `references/3d.md`. F
 The rig-and-animate step for characters is in the `ai-models` skill's `references/3d.md`; async runs and polling are the `generate` skill. This is the prop case:
 
 ```bash
-vg generate 3d --prompt "a treasure chest, game asset" --target_polycount 8000 \
+vg generate 3d --prompt "a treasure chest, game asset" --target-polycount 8000 \
   --download ./public/models/chest/ --json
 ```
 
@@ -108,11 +108,11 @@ gltf.scene.getObjectByName("RightGrip").add(sword.scene);
 Clips that sit in files of their own go into that GLB once, so the page loads one file and one mesh (free for clips of the same rig; a clip from another skeleton is retargeted):
 
 ```bash
-vg blender add-animations --model_url ./knight.glb \
-  --animation_urls ./kick.glb,./bow.fbx --names kick,bow --out public/models/knight.glb
+vg blender add-animations --model-url ./knight.glb \
+  --animation-urls ./kick.glb,./bow.fbx --names kick,bow --out public/models/knight.glb
 ```
 
-To keep separate clip files instead, ship them for their animation only: `vg asset optimize --model_url ./kick.glb --strip_meshes --out public/models/kick.glb` drops their meshes and textures. Tracks bind by bone name, so they play on the one mixer.
+To keep separate clip files instead, ship them for their animation only: `vg asset optimize --model-url ./kick.glb --strip-meshes --out public/models/kick.glb` drops their meshes and textures. Tracks bind by bone name, so they play on the one mixer.
 
 ### 4. Validate rigged GLBs before wiring them in
 
@@ -158,10 +158,10 @@ Two more routes at this decision point:
   - Colour lives in that shared colormap, so runtime `material.color`
     **multiplies** — it can only darken. Recolours are baked variants: edit
     a copy of the atlas image and swap it onto the material's `map` at load.
-  - Measure before placement: `vg asset inspect-model --model_url model.glb` reports
+  - Measure before placement: `vg asset inspect-model --model-url model.glb` reports
     the size in metres, triangles, textures and clips. Kenney streetlight
     arms run local −Z; generated vehicles and props face ±X — fix it once in the file
-    with `vg asset optimize --model_url car.glb --yaw_degrees -90 --size 4.5
+    with `vg asset optimize --model-url car.glb --yaw-degrees -90 --size 4.5
     --origin feet --out public/models/car.glb` for a model facing +X (`90`
     for one facing −X; scale by the length axis, ground at y=0) instead of
     per spawn.

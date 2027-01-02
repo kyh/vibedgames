@@ -18,8 +18,8 @@ vg generate models "text to video"
 vg generate models "flux" --category text-to-image
 vg generate models --category text-to-speech --limit 5
 vg generate models --status all # include deprecated
-vg generate models --endpoint_id fal-ai/flux/dev,fal-ai/flux/schnell # specific models
-vg generate models --endpoint_id fal-ai/flux/dev --expand openapi-3.0
+vg generate models --endpoint-id fal-ai/flux/dev,fal-ai/flux/schnell # specific models
+vg generate models --endpoint-id fal-ai/flux/dev --expand openapi-3.0
 vg generate models "flux" --cursor <token> # pagination
 ```
 
@@ -29,7 +29,7 @@ vg generate models "flux" --cursor <token> # pagination
 | `--status`      | `active` (default), `deprecated`, `all`                   |
 | `--limit`       | Max results (default 20)                                  |
 | `--cursor`      | Pagination token from a previous response                 |
-| `--endpoint_id` | Fetch specific model(s), comma-separated or repeated      |
+| `--endpoint-id` | Fetch specific model(s), comma-separated or repeated      |
 | `--expand`      | `openapi-3.0`, `enterprise_status`                        |
 
 ## schema: inspect inputs/outputs
@@ -49,10 +49,10 @@ Always run `schema` before `run` for an unfamiliar endpoint. The exact field nam
 
 ```bash
 vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy, side view"
-vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --num_images 2
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --num-images 2
 vg generate run fal-ai/veo3.1 --prompt "a wolf running through a snowy forest" --async
 vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --download
-vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --num_images 3 \
+vg generate run fal-ai/flux/dev --prompt "pixel-art slime enemy" --num-images 3 \
  --download "./out/{index}.{ext}"
 vg generate schema fal-ai/flux/dev # the parameters a model takes as flags
 ```
@@ -76,11 +76,11 @@ If you have a Codex plan that includes image generation, the `codex` provider ge
 vg generate run codex --provider codex --prompt "a fox in a hat" --json
 
 # Multiple images + a download template (same {index}/{ext}/{request_id} syntax).
-vg generate run codex --provider codex --prompt "a fox" --num_images 2 \
+vg generate run codex --provider codex --prompt "a fox" --num-images 2 \
   --download "./out/{request_id}_{index}.{ext}" --json
 
 # Image edit: pass a LOCAL file path as the reference (no upload needed).
-vg generate run codex --provider codex --image_url ./slime.png \
+vg generate run codex --provider codex --image-url ./slime.png \
   --prompt "recolour the slime toxic green" --download ./out/ --json
 
 # Opt in once: OpenAI image runs go to Codex from now on.
@@ -92,7 +92,7 @@ Notes:
 - **Requirements:** the `codex` CLI on `PATH` (`npm install -g @openai/codex`) and a signed-in Codex plan with image generation (`codex login`). `vg config set generate.codex-bin <path>` points at a specific binary.
 - **Images only.** Codex has no video/audio/3D generation; use the default provider for those.
 - **Always synchronous.** `--async` is rejected — Codex writes files directly, so there is no queue or `request_id` to poll.
-- Recognized inputs: `--prompt` (required), `--num_images` (1–8), size hints (`--image_size` / `--aspect_ratio` / `--width` + `--height`), and local reference files (`--image_url` / `--image_urls`). Other model params are ignored.
+- Recognized inputs: `--prompt` (required), `--num-images` (1–8), size hints (`--image-size` / `--aspect-ratio` / `--width` + `--height`), and local reference files (`--image-url` / `--image-urls`). Other model params are ignored.
 - Output always lands on disk (there are no remote URLs). Without `--download`, files are written to the cwd as `codex-image-<request_id>-<index>.png`; paths appear under `downloaded_files` in JSON.
 
 **JSON output shape** (agents: read `downloaded_files` for the on-disk paths — there are no URLs to fetch):
@@ -110,7 +110,7 @@ Notes:
 }
 ```
 
-`ignored_references` lists any `--image_url`/`--image_urls` values that were **not** local files — Codex can only attach on-disk references, so URLs are dropped (also warned on stderr). If you need a URL as a reference, download it locally first and pass the path.
+`ignored_references` lists any `--image-url`/`--image-urls` values that were **not** local files — Codex can only attach on-disk references, so URLs are dropped (also warned on stderr). If you need a URL as a reference, download it locally first and pass the path.
 
 **Output passthrough.** Codex's own stdout/stderr (progress and messages) is forwarded straight to this command's **stderr** as it runs — even under `--json`/`--quiet` — so `stdout` stays a clean JSON document while the user still sees what Codex is doing.
 
@@ -228,7 +228,7 @@ vg job status "$ENDPOINT" "$REQ" \
 ```bash
 URL=$(vg generate upload ./input.png --field url)
 vg generate run fal-ai/nano-banana-pro/edit \
- --image_urls "[\"$URL\"]" \
+ --image-urls "[\"$URL\"]" \
  --prompt "..." \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
@@ -248,7 +248,7 @@ vg generate pricing <endpoint_id> --json
 | `422 Unprocessable Entity` | Wrong field name or missing required field              | `vg generate schema <endpoint_id> --json` and read `validation_errors`             |
 | `401 Unauthorized`         | The Vibedgames server is missing its generation API key | The platform operator must configure the server credentials and redeploy / restart |
 | `Endpoint not found`       | Wrong endpoint ID, deprecated, or typo                  | `vg generate models "<task>" --json` to discover                                   |
-| `unknown_endpoint: …`      | The endpoint ID has no published price, so it can't run | `vg generate models --endpoint_id <id> --json`, or search for another endpoint     |
+| `unknown_endpoint: …`      | The endpoint ID has no published price, so it can't run | `vg generate models --endpoint-id <id> --json`, or search for another endpoint     |
 | `Input validation failed`  | An endpoint or request ID with a capital or a symbol    | Spell endpoint IDs as `vg generate models` lists them, request IDs as returned     |
 | Slow / timeout             | Long-running generation                                 | Use `--async`, then `vg job status … --result`                                     |
 

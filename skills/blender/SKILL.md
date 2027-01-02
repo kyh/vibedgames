@@ -32,13 +32,13 @@ Use `vg blender <command>` in a shell. The MCP equivalent replaces spaces and hy
 
 ```sh
 SCENE=$(vg blender session --action create --name Village --field session_id)
-vg blender execute-code --session_id "$SCENE" --revision 0 --code 'bpy.ops.mesh.primitive_cube_add()'
-vg blender get-scene-info --session_id "$SCENE"
-vg blender preview --session_id "$SCENE" --out previews/
-vg blender export --session_id "$SCENE" --format glb --out village.glb
+vg blender execute-code --session-id "$SCENE" --revision 0 --code 'bpy.ops.mesh.primitive_cube_add()'
+vg blender get-scene-info --session-id "$SCENE"
+vg blender preview --session-id "$SCENE" --out previews/
+vg blender export --session-id "$SCENE" --format glb --out village.glb
 ```
 
-Session jobs always run in the cloud. File-only commands can run locally when the required tools are installed. Use `vg blender export --model_url prop.fbx --out prop.glb` for direct conversion or `vg blender render --model_url prop.glb --mode turntable --frames 60 --out spin.mp4` for a preview. Choose exactly one source per render or export.
+Session jobs always run in the cloud. File-only commands can run locally when the required tools are installed. Use `vg blender export --model-url prop.fbx --out prop.glb` for direct conversion or `vg blender render --model-url prop.glb --mode turntable --frames 60 --out spin.mp4` for a preview. Choose exactly one source per render or export.
 
 ## Author and verify
 

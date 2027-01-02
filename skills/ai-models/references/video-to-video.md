@@ -1,6 +1,6 @@
 # Video-to-Video Endpoints
 
-Curated picks across 6 use cases. **Kling O3** dominates content edit and style remix; **Wan family** specializes in animate/replace and motion control; **Topaz** is the upscale standard. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks across 6 use cases. **Kling O3** dominates content edit and style remix; **Wan family** specializes in animate/replace and motion control; **Topaz** is the upscale standard. Verify with `vg generate models --endpoint-id <id> --json` before running.
 
 ## Style remix / restyle
 

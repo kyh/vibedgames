@@ -14,7 +14,7 @@ Endpoint-first navigation for production work. Each modality reference lists cur
 ## Endpoint-first rule
 
 1. Pick the endpoint ID from the right modality reference.
-2. Verify it: `vg generate models --endpoint_id <endpoint_id> --json`.
+2. Verify it: `vg generate models --endpoint-id <endpoint_id> --json`.
 3. Inspect it: `vg generate schema <endpoint_id> --json`.
 4. Check cost when relevant: `vg generate pricing <endpoint_id> --json`.
 5. Use text search only if the routed endpoint is missing, deprecated, rejected, or the role is not covered here:

@@ -194,7 +194,7 @@ needs the following taste checks:
 ### Sound critic
 
 Records a full run with sound and measures it with
-`vg asset inspect-video --video_url <recording>`: integrated loudness, true
+`vg asset inspect-video --video-url <recording>`: integrated loudness, true
 peak, silences. It checks every action has a sound, nothing repeats
 identically ten times in a row, music follows what happens and is still
 heard under the effects, a result screen isn't dead silent, and music ducks

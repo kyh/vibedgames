@@ -19,20 +19,20 @@ test("offers one flag per typed field, not the model's catch-all or the wait", (
 
   assert.deepEqual(Object.keys(args).toSorted(), [
     "background",
-    "image_size",
-    "image_urls",
-    "num_images",
+    "image-size",
+    "image-urls",
+    "num-images",
     "prompt",
     "quality",
   ]);
   assert.equal(args.prompt?.type, "string");
-  assert.match(args.image_urls?.description ?? "", /comma-separate.*local path is uploaded/u);
+  assert.match(args["image-urls"]?.description ?? "", /comma-separate.*local path is uploaded/u);
 });
 
 test("coerces each flag to its field's type", async () => {
   const input = await readMediaInput(
     videoInput.shape,
-    ["--prompt", "42", "--duration", "5", "--generate_audio", "false", "--options", '{"seed":1}'],
+    ["--prompt", "42", "--duration", "5", "--generate-audio", "false", "--options", '{"seed":1}'],
     noUpload,
   );
 
@@ -60,7 +60,7 @@ test("uploads a local path given to a url field, and only there", async () => {
 
   const input = await readMediaInput(
     imageInput.shape,
-    ["--image_urls", file, "--image_urls", "https://media.example/b.png", "--prompt", file],
+    ["--image-urls", file, "--image-urls", "https://media.example/b.png", "--prompt", file],
     async (local) => {
       uploaded.push(local.filename);
 
@@ -79,7 +79,7 @@ test("uploads a local path given to a url field, and only there", async () => {
 test("reads --no-<flag> as false for a boolean field", async () => {
   const input = await readMediaInput(
     videoInput.shape,
-    ["--prompt", "a run", "--no-generate_audio"],
+    ["--prompt", "a run", "--no-generate-audio"],
     noUpload,
   );
 
@@ -88,7 +88,7 @@ test("reads --no-<flag> as false for a boolean field", async () => {
 
 test("names a url field's missing file rather than passing it on as a bad URL", async () => {
   await assert.rejects(
-    readMediaInput(imageInput.shape, ["--image_urls", "./nope.png", "--prompt", "x"], noUpload),
-    /--image_urls: no file at \.\/nope\.png/u,
+    readMediaInput(imageInput.shape, ["--image-urls", "./nope.png", "--prompt", "x"], noUpload),
+    /--image-urls: no file at \.\/nope\.png/u,
   );
 });

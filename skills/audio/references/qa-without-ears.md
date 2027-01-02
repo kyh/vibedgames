@@ -78,7 +78,7 @@ The whole run's loudness comes from one probe, on this machine when ffmpeg
 is installed, else hosted:
 
 ```bash
-vg asset inspect-video --video_url run.wav --field result.loudness
+vg asset inspect-video --video-url run.wav --field result.loudness
 # integrated (LUFS), true_peak (dBTP), lra (LU); result.silences lists the holes
 ```
 

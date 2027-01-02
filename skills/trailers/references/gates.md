@@ -65,11 +65,11 @@ nothing to install:
 ```bash
 # frame count, fps, duration, size, scene cuts, silences, duplicated frames,
 # loudness and true peak, plus the frames you name saved as PNG
-vg asset inspect-video --video_url master.mp4 --frames 0,1548 --out ./trailer/checks --json
+vg asset inspect-video --video-url master.mp4 --frames 0,1548 --out ./trailer/checks --json
 ```
 
 `result.cuts` are scene-change times, `result.silences` the holes below
-`--silence_db`, `result.duplicate_frames` the frames ffmpeg's `mpdecimate` drops as
+`--silence-db`, `result.duplicate_frames` the frames ffmpeg's `mpdecimate` drops as
 (near-)duplicates of the one before (a capture at a lower rate than delivery
 shows here; the capture-hash check below is the exact test), and
 `result.loudness` the delivered mix in LUFS and dBTP.

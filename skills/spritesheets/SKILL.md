@@ -38,7 +38,7 @@ vg asset sprite-prompt pose-board --action walk --direction e --frames 8 \
 # 2. GENERATE the board with the anchor as the identity reference, at the board's
 #    exact size. Without `background: opaque` the model may drop the matte:
 vg generate run openai/gpt-image-2.6/flare/edit --prompt "<from step 1>" \
-  --image_urls '["<anchor_url>"]' --image_size '{"width":2048,"height":1024}' \
+  --image-urls '["<anchor_url>"]' --image-size '{"width":2048,"height":1024}' \
   --background opaque --quality high --download <run>/board.png --json
 
 # 3. LOOK at every cell before going on, and repair the ones that are wrong

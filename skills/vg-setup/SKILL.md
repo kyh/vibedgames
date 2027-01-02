@@ -76,7 +76,7 @@ When a tool or command is broken in a way only a code change can fix (it keeps f
 
 ```sh
 vg report issue --title "asset optimize drops the second UV set" \
-  --tool_name "asset optimize" \
+  --tool-name "asset optimize" \
   --problem "The output GLB has no TEXCOORD_1, so its lightmap is lost." \
   --call "vg asset optimize room.glb --out room.min.glb" --field issueUrl
 ```

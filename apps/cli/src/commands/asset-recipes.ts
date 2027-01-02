@@ -30,6 +30,7 @@ import { GltfInputError, mergeClipsGlb, SkeletonMismatchError } from "@repo/reci
 
 import type { JsonObject, JsonValue } from "../lib/types.ts";
 import { createClient } from "../lib/api.ts";
+import { flagName } from "../lib/media-args.ts";
 import { mediaFlagArgs, readMediaInput } from "../lib/media-flags.ts";
 import { uploadFile } from "../lib/media-upload.ts";
 import { outputArgs, writeStructured } from "../lib/output.ts";
@@ -68,11 +69,11 @@ const dropScratch = () => {
 
 const flagOf = (argv: string[], key: string) => {
   for (const [i, arg] of argv.entries()) {
-    if (arg === `--${key}`) {
+    if (arg === `--${flagName(key)}`) {
       return { index: i + 1, value: argv[i + 1] };
     }
 
-    if (arg.startsWith(`--${key}=`)) {
+    if (arg.startsWith(`--${flagName(key)}=`)) {
       return { index: i, inline: true, value: arg.slice(key.length + 3) };
     }
   }
@@ -100,12 +101,12 @@ const packFolders = async (name: RecipeName, argv: string[], tools: Tools) => {
     }
 
     if (tools.tar === undefined) {
-      throw new Error(`--${key} is a folder; packing it needs tar on PATH.`);
+      throw new Error(`--${flagName(key)} is a folder; packing it needs tar on PATH.`);
     }
 
     const tarball = path.join(scratchDir("vg-pack-"), `${key}.tar`);
     await exec(tools.tar, ["-cf", tarball, "-C", path.resolve(folder), "."]);
-    next[flag.index] = flag.inline === true ? `--${key}=${tarball}` : tarball;
+    next[flag.index] = flag.inline === true ? `--${flagName(key)}=${tarball}` : tarball;
   });
 
   return next;
@@ -145,7 +146,7 @@ const splitInput = async (name: RecipeName, input: JsonObject) => {
     } else if (list.success) {
       files[key] = await runInOrder(list.data, async (item) => await fetchOne(key, item));
     } else {
-      throw new Error(`--${key} takes a path or URL.`);
+      throw new Error(`--${flagName(key)} takes a path or URL.`);
     }
   });
 

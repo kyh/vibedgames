@@ -18,22 +18,22 @@ Every flow below ends with this step. One clip spanning the whole video, one tra
 
 ```bash
 vg asset trailer-render \
- --video_urls ./silent.mp4 \
- --music_url ./line.wav \
+ --video-urls ./silent.mp4 \
+ --music-url ./line.wav \
  --clips '[{"video":0,"in_seconds":0,"out_seconds":999}]' \
  --width 1280 --height 720 --fps 24 \
  --out ./outputs/with-audio/shot-01.mp4 \
  --json
 ```
 
-- `--video_urls` and `--music_url` take a local path or a URL `vg generate` returned.
+- `--video-urls` and `--music-url` take a local path or a URL `vg generate` returned.
 - An `out_seconds` past the end of the video is cut to the video's length.
 - The track starts at 0 s, is cut to the clip's length and fades out over the last second (a quarter of the clip if it is under 4 s).
-- The mix is normalised to -14 LUFS integrated with a -1 dBTP ceiling (`--lufs`, `--true_peak`); `result.loudness` reports what it measured.
-- `--width`, `--height` and `--fps` default to 1920×1080 at 60 fps, so pass the source's own or the clip is letterboxed and resampled. `vg asset inspect-video --video_url ./silent.mp4 --json` reports them.
-- The clip's own sound is dropped unless you pass `--keep_clip_audio`.
+- The mix is normalised to -14 LUFS integrated with a -1 dBTP ceiling (`--lufs`, `--true-peak`); `result.loudness` reports what it measured.
+- `--width`, `--height` and `--fps` default to 1920×1080 at 60 fps, so pass the source's own or the clip is letterboxed and resampled. `vg asset inspect-video --video-url ./silent.mp4 --json` reports them.
+- The clip's own sound is dropped unless you pass `--keep-clip-audio`.
 
-**More than one layer** (narration + music + ambience): lay the most important layer first, then run `trailer-render` again on that output with `--keep_clip_audio` and the next layer as `--music_url`, set under it with `--music_gain_db` (-12 to -18 dB under a voice). One pass per extra layer; each pass re-normalises the whole mix.
+**More than one layer** (narration + music + ambience): lay the most important layer first, then run `trailer-render` again on that output with `--keep-clip-audio` and the next layer as `--music-url`, set under it with `--music-gain-db` (-12 to -18 dB under a voice). One pass per extra layer; each pass re-normalises the whole mix.
 
 ## Flow A: generated SFX / ambience (foley synced to the clip)
 
@@ -43,8 +43,8 @@ vg asset trailer-render \
 URL_VIDEO=$(vg generate upload ./silent.mp4 --field url)
 
 vg generate run mirelo-ai/sfx2.0/video-to-audio \
- --video_url "$URL_VIDEO" \
- --text_prompt "dungeon ambience, distant dripping water, low torch crackle" \
+ --video-url "$URL_VIDEO" \
+ --text-prompt "dungeon ambience, distant dripping water, low torch crackle" \
  --download "./outputs/with-audio/{request_id}_{index}.{ext}" \
  --json
 ```
@@ -67,8 +67,8 @@ URL_AUDIO=$(vg generate speech \
 
 # Step 2: lay the line on the clip
 vg asset trailer-render \
- --video_urls ./silent.mp4 \
- --music_url "$URL_AUDIO" \
+ --video-urls ./silent.mp4 \
+ --music-url "$URL_AUDIO" \
  --clips '[{"video":0,"in_seconds":0,"out_seconds":999}]' \
  --width 1280 --height 720 --fps 24 \
  --out ./outputs/with-audio/narrated.mp4
@@ -76,7 +76,7 @@ vg asset trailer-render \
 # Step 3 (optional): auto-subtitles
 URL_NARRATED=$(vg generate upload ./outputs/with-audio/narrated.mp4 --field url)
 vg generate run fal-ai/workflow-utilities/auto-subtitle \
- --video_url "$URL_NARRATED" \
+ --video-url "$URL_NARRATED" \
  --download "./outputs/with-audio/{request_id}_{index}.{ext}" \
  --json
 ```
@@ -89,13 +89,13 @@ For TTS endpoint selection, see [ai-models/text-to-audio.md](../../ai-models/ref
 # Step 1: generate music on the default model (check the output path with --json first)
 URL_MUSIC=$(vg generate music \
  --prompt "tense orchestral cue, low strings, slow build" \
- --force_instrumental \
+ --force-instrumental \
  --field result.audio.url)
 
 # Step 2: lay the cue on the clip
 vg asset trailer-render \
- --video_urls ./silent.mp4 \
- --music_url "$URL_MUSIC" \
+ --video-urls ./silent.mp4 \
+ --music-url "$URL_MUSIC" \
  --clips '[{"video":0,"in_seconds":0,"out_seconds":999}]' \
  --width 1280 --height 720 --fps 24 \
  --out ./outputs/with-audio/scored.mp4 \

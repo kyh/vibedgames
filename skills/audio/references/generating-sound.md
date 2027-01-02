@@ -54,13 +54,13 @@ prompts, so any take can be regenerated exactly.
    Results expire upstream; a timed-out request is recovered with
    `vg job status <id> <request_id> --download …`, never re-bought.
 3. **Master every take.** `vg asset audio-master` trims silence below
-   `--trim_db` (-60 dB), fades the tail 10 ms against a click, normalises to
+   `--trim-db` (-60 dB), fades the tail 10 ms against a click, normalises to
    the family's target in two passes and encodes Opus. It runs on this
    machine when ffmpeg is installed, else hosted. Keep `result.output` (LUFS,
    true peak, LRA) in the bank file:
 
    ```bash
-   vg asset audio-master --audio_url ./raw/jump-2.wav --lufs -14 --true_peak -1.5 \
+   vg asset audio-master --audio-url ./raw/jump-2.wav --lufs -14 --true-peak -1.5 \
      --mono --name jump --out ./public/audio/sfx --json
    ```
 

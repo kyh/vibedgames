@@ -18,7 +18,7 @@ For the full command surface (every flag, every option, every example), see [ref
 ## Critical rules
 
 1. **Always use `--json` when an agent will read the output.** Pretty mode is for humans only.
-2. **Never invent endpoint IDs.** Use `vg generate models "<query>"` to discover, `vg generate models --endpoint_id <id>` to verify.
+2. **Never invent endpoint IDs.** Use `vg generate models "<query>"` to discover, `vg generate models --endpoint-id <id>` to verify.
 3. **Inspect schema before running.** `vg generate schema <endpoint_id> --json` shows the exact field names. Guessed flags fail with 422.
 4. **Save files with `--download`, not curl.** The CLI handles authentication, naming, and file format detection.
 5. **Use `--async` for long-running generation.** Image work usually completes inline; video/audio/3D usually need queue + status polling.
@@ -27,7 +27,7 @@ For the full command surface (every flag, every option, every example), see [ref
 
 | Command                                               | Purpose                                                       |
 | ----------------------------------------------------- | ------------------------------------------------------------- |
-| `vg generate models <query>`                          | Search the catalog (or `--category`, or `--endpoint_id`)      |
+| `vg generate models <query>`                          | Search the catalog (or `--category`, or `--endpoint-id`)      |
 | `vg generate schema <endpoint_id>`                    | Inspect inputs/outputs (compact or `--format openapi`)        |
 | `vg generate run <endpoint_id> --<param> <value>`     | Execute a model                                               |
 | `vg job status <endpoint_id> <request_id>`            | Poll an async job (with `--result`, `--cancel`, `--download`) |
@@ -37,7 +37,7 @@ For the full command surface (every flag, every option, every example), see [ref
 | `vg generate image\|video\|3d --prompt …`             | Make one asset on the default model for it, inputs typed      |
 | `vg generate music\|sound\|speech\|remove-background` | Same, for audio and cut-outs; `--help` lists each one's flags |
 
-The asset commands pick the default model from the ai-models skill (an image edit when `--image_urls` is given, image-to-video when `--image_url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
+The asset commands pick the default model from the ai-models skill (an image edit when `--image-urls` is given, image-to-video when `--image-url` is), upload local paths given to `*_url` flags, and take `--options '<json>'` for any other model input. They share `run`'s `--async`, `--download`, `--json` and `--field`. Use `run` for any other endpoint.
 
 To rig a generated character and put a walk, a jump or an attack on it, use `vg blender rig` ($0.01 hosted, free with Blender installed). To make a generated GLB game-ready (inspect it, scale and ground it, simplify, compress, put every clip in one file), use `vg asset inspect-model`, `vg asset optimize` and `vg blender add-animations`: free and on this machine with nothing installed (add-animations bills only when it retargets a clip from another skeleton without Blender installed, on Vibedgames' servers), and each takes the URL a 3D generation returned (ai-models → `references/3d.md`).
 
@@ -51,13 +51,13 @@ Each generation submitted to Vibedgames debits the account's credit balance: an 
 
 - **Check balance:** `vg credits` (or `vg credits --json` for agents). `vg generate pricing <id> --json` estimates cost before running.
 - **If a submit fails with a FORBIDDEN error whose message starts with `insufficient_credits:`, STOP.** Retries cannot succeed — the balance is exhausted, and switching endpoints or re-queueing will fail the same way. Tell the human the balance; resume once `vg credits` shows a positive balance. Never start or complete a payment yourself.
-- **If a submit fails with a BAD_REQUEST error whose message starts with `unknown_endpoint:`, the endpoint id has no published price, so it cannot be billed or run.** Retrying the same id fails the same way. Check it with `vg generate models --endpoint_id <id> --json` (usually a typo or a retired id), or find another with `vg generate models "<task>" --json`.
+- **If a submit fails with a BAD_REQUEST error whose message starts with `unknown_endpoint:`, the endpoint id has no published price, so it cannot be billed or run.** Retrying the same id fails the same way. Check it with `vg generate models --endpoint-id <id> --json` (usually a typo or a retired id), or find another with `vg generate models "<task>" --json`.
 
 ## Standard workflow
 
 The canonical genmedia loop that every domain skill (character-design, cinematics, …) runs:
 
-1. **Resolve the endpoint.** Verify a known ID with `vg generate models --endpoint_id <id> --json`; fall back to `vg generate models "<task>" --json` / `vg generate docs "<topic>" --json` only when no routed endpoint covers the role.
+1. **Resolve the endpoint.** Verify a known ID with `vg generate models --endpoint-id <id> --json`; fall back to `vg generate models "<task>" --json` / `vg generate docs "<topic>" --json` only when no routed endpoint covers the role.
 2. **Inspect before running.** `vg generate schema <id> --json` for exact fields, `vg generate pricing <id> --json` when cost matters. Use only schema-supported fields (seed, reference image, image strength, negative prompt) and record what you used.
 3. **Upload references** with `vg generate upload <path> --json`; reuse the returned URL.
 4. **Run.** Stills usually complete inline; video/audio/3D need `--async` then `vg job status <id> <request_id> --json` to poll.
@@ -108,7 +108,7 @@ Any other endpoint runs the same way: `vg generate run <endpoint_id> --<param> <
 ### Async + poll
 
 ```bash
-vg generate video --image_url ./knight.png --prompt "the knight swings his sword" --async --json
+vg generate video --image-url ./knight.png --prompt "the knight swings his sword" --async --json
 # Substitute both IDs from the response. Repeat this read until COMPLETED.
 vg job status <endpoint_id> <request_id> --json
 # Only then fetch the result.
@@ -143,7 +143,7 @@ vg job status <endpoint_id> <request_id> \
 ```bash
 URL=$(vg generate upload ./knight.png --field url)
 vg generate image \
- --image_urls "$URL" \
+ --image-urls "$URL" \
  --prompt "same knight, armour recoloured crimson" \
  --download "./out/{request_id}_{index}.{ext}" \
  --json

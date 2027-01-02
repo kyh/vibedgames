@@ -25,6 +25,7 @@ const resolved = async <T>(value: Resolvable<T>) => await (isLazy(value) ? value
 interface Command {
   name: string;
   flags: string[];
+  typed: string[];
 }
 
 const commandsIn: (command: CommandDef, words?: readonly string[]) => Promise<Command[]> = async (
@@ -42,7 +43,15 @@ const commandsIn: (command: CommandDef, words?: readonly string[]) => Promise<Co
 
   const own =
     subCommands.length === 0 || fallback !== ""
-      ? [{ flags: Object.keys(args), name: words.join(" ") }]
+      ? [
+          {
+            flags: Object.keys(args),
+            name: words.join(" "),
+            typed: Object.entries(args).flatMap(([flag, { type }]) =>
+              type === "positional" ? [] : [flag],
+            ),
+          },
+        ]
       : [];
 
   return [...own, ...below.flat()];
@@ -96,15 +105,21 @@ test("the README lists every command beside its tool, and nothing else", () => {
   assert.deepEqual(listed.toSorted(), expected.toSorted());
 });
 
-const PARSED_FLAGS = new Map([
-  [
-    "asset render-model",
-    Object.keys(RENDER_MODEL_OPTIONS).map((flag) => flag.replaceAll("-", "_")),
-  ],
-]);
+const PARSED_FLAGS = new Map([["asset render-model", Object.keys(RENDER_MODEL_OPTIONS)]]);
+
+test("every flag is lowercase words joined with dashes", () => {
+  assert.deepEqual(
+    commands.flatMap(({ name, typed }) =>
+      (PARSED_FLAGS.get(name) ?? typed)
+        .filter((flag) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(flag))
+        .map((flag) => `vg ${name} --${flag}`),
+    ),
+    [],
+  );
+});
 
 for (const { flags: declared, name } of commands) {
-  const flags = PARSED_FLAGS.get(name) ?? declared;
+  const flags = (PARSED_FLAGS.get(name) ?? declared).map((flag) => flag.replaceAll("-", "_"));
   const capability = CAPABILITIES[name];
 
   if (capability !== undefined) {

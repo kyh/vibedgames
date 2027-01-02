@@ -59,7 +59,7 @@ Apply the five-section template above.
 
 ### Mode 2: Edit one image
 
-Endpoint: `openai/gpt-image-2.6/flare/edit` (`vg generate image --image_urls …`)
+Endpoint: `openai/gpt-image-2.6/flare/edit` (`vg generate image --image-urls …`)
 
 Use cases: object replacement, outfit swaps, background removal, relighting, weather swaps.
 
@@ -162,11 +162,11 @@ These are extra inputs: pass them through `--options` on `vg generate image` (`o
 ```bash
 vg generate image \
  --prompt "<five-section structured prompt>" \
- --image_size landscape_4_3 \
+ --image-size landscape_4_3 \
  --quality high \
- --num_images 1 \
+ --num-images 1 \
  --download "./out/{request_id}_{index}.{ext}" \
  --json
 ```
 
-For edits, add `--image_urls` (one image, or up to 16 to composite) and, for a mask, `--options '{"mask_url": "<url>"}'`. Another variant runs with `vg generate run <endpoint_id>` and the same fields.
+For edits, add `--image-urls` (one image, or up to 16 to composite) and, for a mask, `--options '{"mask_url": "<url>"}'`. Another variant runs with `vg generate run <endpoint_id>` and the same fields.

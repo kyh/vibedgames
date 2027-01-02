@@ -156,9 +156,9 @@ vg references get <id>               # code to src/prefabs, a model to public/mo
 vg generate image --prompt 'a mossy stone golem, side view' --download art/golem.png
 vg generate run <model> --async      # returns at once; follow it with vg job status <model> <id>
 vg blender session --action create --name Village
-vg blender execute-code --session_id <id> --code 'bpy.ops.mesh.primitive_cube_add()'
-vg blender preview --session_id <id> --out previews/
-vg blender render --model_url model.glb --frames 60 --out spin.mp4
+vg blender execute-code --session-id <id> --code 'bpy.ops.mesh.primitive_cube_add()'
+vg blender preview --session-id <id> --out previews/
+vg blender render --model-url model.glb --frames 60 --out spin.mp4
 vg asset inspect-image hero.png --frame 64x64
 vg job status <job_id>               # a Blender, asset, playtest or check job
 vg config set generate.provider codex

@@ -554,7 +554,7 @@ export const renderInput = z.object({
     .enum(["cycles", "workbench", "paint"])
     .default("cycles")
     .describe(
-      "`cycles` (lit, the default), `workbench` (flat, fast, for silhouettes) or `paint` (the model's own colours, no light, seen straight on: edit it, then `blender project-texture --only_changes`)",
+      "`cycles` (lit, the default), `workbench` (flat, fast, for silhouettes) or `paint` (the model's own colours, no light, seen straight on: edit it, then `blender project-texture --only-changes`)",
     ),
   frames: z
     .number()
@@ -1081,7 +1081,7 @@ export const RECIPES = {
   },
   bake: {
     description:
-      "Bakes maps (normal, ambient occlusion, base colour, roughness, metallic) from a high-poly GLB onto a low-poly GLB with UVs, in Blender, and returns the low-poly GLB with the maps applied. Keeps a detailed `generate 3d` mesh's surface on a simplified copy (`asset optimize --target_triangles`); follow with `asset texture-compress`.",
+      "Bakes maps (normal, ambient occlusion, base colour, roughness, metallic) from a high-poly GLB onto a low-poly GLB with UVs, in Blender, and returns the low-poly GLB with the maps applied. Keeps a detailed `generate 3d` mesh's surface on a simplified copy (`asset optimize --target-triangles`); follow with `asset texture-compress`.",
     title: "Bake maps from a detailed model onto a game-ready one",
     capSeconds: 300,
     image: "blender",
@@ -1099,7 +1099,7 @@ export const RECIPES = {
   },
   decimate: {
     description:
-      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. For a hero, generate at 300,000 triangles and bring it down to 30,000 here: sharper than generating at 30,000. `asset optimize --target_triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
+      "Makes a light copy of a detailed model in Blender in one step: fewer triangles, new UVs, and the original's colour and surface detail baked into one set of textures. Keeps the rig and clips. For a hero, generate at 300,000 triangles and bring it down to 30,000 here: sharper than generating at 30,000. `asset optimize --target-triangles` is free and enough down to about a fifth of the triangles; use this below that, where it tears.",
     title: "Decimate a model and keep its look",
     capSeconds: 300,
     image: "blender",

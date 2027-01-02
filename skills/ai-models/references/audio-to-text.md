@@ -1,6 +1,6 @@
 # Audio-to-Text Endpoints
 
-Curated picks for STT (speech-to-text) and audio cleanup. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks for STT (speech-to-text) and audio cleanup. Verify with `vg generate models --endpoint-id <id> --json` before running.
 
 ## STT · General transcription
 

@@ -1,6 +1,6 @@
 # Text-to-Audio Endpoints
 
-Curated picks across 6 use cases. TTS Premium / Fast / Multilingual / Voice clone, Music Vocal+lyrics, Music Instrumental+SFX. Verify with `vg generate models --endpoint_id <id> --json` before running.
+Curated picks across 6 use cases. TTS Premium / Fast / Multilingual / Voice clone, Music Vocal+lyrics, Music Instrumental+SFX. Verify with `vg generate models --endpoint-id <id> --json` before running.
 
 ## TTS · Premium expressive
 

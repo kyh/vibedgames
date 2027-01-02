@@ -31,8 +31,8 @@ Always use `--json` so output is machine-readable. Use `--download` to save file
 
 ```bash
 # Step 1, fire async (each line = its own Bash tool call, returns request_id immediately)
-vg generate run fal-ai/nano-banana-pro --prompt "$CHARACTER_STYLE_PROMPT Character: <hero_desc>" --aspect_ratio "1:1" --resolution "1K" --async --json
-vg generate run fal-ai/nano-banana-pro --prompt "$CHARACTER_STYLE_PROMPT Character: <enemy_desc>" --aspect_ratio "1:1" --resolution "1K" --async --json
+vg generate run fal-ai/nano-banana-pro --prompt "$CHARACTER_STYLE_PROMPT Character: <hero_desc>" --aspect-ratio "1:1" --resolution "1K" --async --json
+vg generate run fal-ai/nano-banana-pro --prompt "$CHARACTER_STYLE_PROMPT Character: <enemy_desc>" --aspect-ratio "1:1" --resolution "1K" --async --json
 
 # Poll each request with vg job status fal-ai/nano-banana-pro <request_id> --json.
 # Fetch each result once its status is COMPLETED.
@@ -42,7 +42,7 @@ vg job status fal-ai/nano-banana-pro <enemy_request_id> --result --download ./ga
 
 3. **Chaining and polling** follow `generate` (§ Chaining and polling): the next step takes `result.images[0].url`, never `downloaded_files`; a 400 "still in progress" on `status` means wait and poll again, never re-run.
 
-4. **Background removal** is `vg generate remove-background --image_url <url> --prompt "<what to keep>"`, on the catalog's default cut-out model.
+4. **Background removal** is `vg generate remove-background --image-url <url> --prompt "<what to keep>"`, on the catalog's default cut-out model.
 
 5. **`--download` into the game's own folder**, not the shell's cwd (`generate` → § Chaining and polling).
 
@@ -88,15 +88,15 @@ Substitute the prompt text for `$CHARACTER_STYLE_PROMPT` and `$IMAGE_TO_PIXEL_PR
 # Text → pixel art character
 vg generate run fal-ai/nano-banana-pro \
  --prompt "$CHARACTER_STYLE_PROMPT Character: <character_desc>" \
- --aspect_ratio "1:1" --resolution "1K" \
+ --aspect-ratio "1:1" --resolution "1K" \
  --download ./game-assets/<slug>/character.png --json
 
 # Existing image → pixel art, upload source image first, then run edit
 vg generate upload /path/to/image.png --json
 vg generate run fal-ai/nano-banana-pro/edit \
  --prompt "$IMAGE_TO_PIXEL_PROMPT" \
- --image_urls "[\"<uploaded_url_from_above>\"]" \
- --aspect_ratio "1:1" --resolution "1K" \
+ --image-urls "[\"<uploaded_url_from_above>\"]" \
+ --aspect-ratio "1:1" --resolution "1K" \
  --download ./game-assets/<slug>/character.png --json
 ```
 
@@ -109,7 +109,7 @@ Animated characters are pose boards: use `spritesheets`. Recipe 1's `CHARACTER_U
 ## Recipe 3. Remove backgrounds
 
 ```bash
-vg generate remove-background --image_url "<character_url>" --prompt "the character" --download ./game-assets/<slug>/character-transparent.png --json
+vg generate remove-background --image-url "<character_url>" --prompt "the character" --download ./game-assets/<slug>/character-transparent.png --json
 ```
 
 **The cut-out is segmentation, not chroma-key.** It removes the background even when the subject shares the background's color — a white-armored character on a white background comes out clean, with the white armor intact. Do **not** reach for ffmpeg `colorkey`/`chromakey` to cut sprite backgrounds: it punches holes in any same-colored part of the subject. It also handles a multi-frame sheet in a single call, keeping every frame, and the result keeps the input's dimensions.
@@ -122,28 +122,28 @@ vg generate remove-background --image_url "<character_url>" --prompt "the charac
 
 ```bash
 # Layer 1, sky/backdrop. Fire async (no image dep) so it runs in parallel with the character work
-vg generate run fal-ai/nano-banana-pro --prompt "$LAYER1_SKY_PROMPT" --aspect_ratio "21:9" --resolution "1K" --async --json
+vg generate run fal-ai/nano-banana-pro --prompt "$LAYER1_SKY_PROMPT" --aspect-ratio "21:9" --resolution "1K" --async --json
 
 # Poll Layer 1, then read its URL from the result
 vg job status fal-ai/nano-banana-pro <layer1_request_id> --result --download ./game-assets/<slug>/backgrounds/layer1-sky.png --json
 
 # Layer 2, midground (needs CHARACTER_URL + layer1 URL from above result)
-vg generate run fal-ai/nano-banana-pro/edit --prompt "$LAYER2_MID_PROMPT" --image_urls "[\"<character_url>\", \"<layer1_url>\"]" --aspect_ratio "21:9" --resolution "1K" --download ./game-assets/<slug>/backgrounds/layer2-midground.png --json
+vg generate run fal-ai/nano-banana-pro/edit --prompt "$LAYER2_MID_PROMPT" --image-urls "[\"<character_url>\", \"<layer1_url>\"]" --aspect-ratio "21:9" --resolution "1K" --download ./game-assets/<slug>/backgrounds/layer2-midground.png --json
 
 # Cut layer 2 out
-vg generate remove-background --image_url "<layer2_url>" --prompt "the midground scenery" --download ./game-assets/<slug>/backgrounds/layer2-transparent.png --json
+vg generate remove-background --image-url "<layer2_url>" --prompt "the midground scenery" --download ./game-assets/<slug>/backgrounds/layer2-transparent.png --json
 
 # Layer 3, foreground (needs CHARACTER_URL + layer1 URL + layer2-transparent URL from above result)
-vg generate run fal-ai/nano-banana-pro/edit --prompt "$LAYER3_FG_PROMPT" --image_urls "[\"<character_url>\", \"<layer1_url>\", \"<layer2_transparent_url>\"]" --aspect_ratio "21:9" --resolution "1K" --download ./game-assets/<slug>/backgrounds/layer3-foreground.png --json
+vg generate run fal-ai/nano-banana-pro/edit --prompt "$LAYER3_FG_PROMPT" --image-urls "[\"<character_url>\", \"<layer1_url>\", \"<layer2_transparent_url>\"]" --aspect-ratio "21:9" --resolution "1K" --download ./game-assets/<slug>/backgrounds/layer3-foreground.png --json
 
 # Cut layer 3 out
-vg generate remove-background --image_url "<layer3_url>" --prompt "the foreground scenery" --download ./game-assets/<slug>/backgrounds/layer3-transparent.png --json
+vg generate remove-background --image-url "<layer3_url>" --prompt "the foreground scenery" --download ./game-assets/<slug>/backgrounds/layer3-transparent.png --json
 ```
 
 **Isometric, single top-down map**
 
 ```bash
-vg generate run fal-ai/nano-banana-pro --prompt "$ISO_MAP_PROMPT" --aspect_ratio "1:1" --resolution "1K" --download ./game-assets/<slug>/backgrounds/map.png --json
+vg generate run fal-ai/nano-banana-pro --prompt "$ISO_MAP_PROMPT" --aspect-ratio "1:1" --resolution "1K" --download ./game-assets/<slug>/backgrounds/map.png --json
 ```
 
 ## Recipe 5. Animated FX from a generated video (explosions, fire, magic)
@@ -154,7 +154,7 @@ Real fire/explosion motion beats an AI-drawn frame strip, and you can sidestep a
 
 ```bash
 # Each line is its own Bash tool call; the first returns endpoint_id + request_id
-vg generate video --prompt "$EXPLOSION_PROMPT" --aspect_ratio "1:1" --async --json
+vg generate video --prompt "$EXPLOSION_PROMPT" --aspect-ratio "1:1" --async --json
 # once it completes, keep result.video.url — you need it in step 2
 vg job status <endpoint_id> <request_id> --result --json
 ```
@@ -162,20 +162,20 @@ vg job status <endpoint_id> <request_id> --result --json
 2. **Find the active window.** Clips from different models start and end differently, so look before you cut. `vg asset inspect-video` reports `duration_seconds` and `fps` and exports stills at the frame indices you name (indices past the end are skipped):
 
 ```bash
-vg asset inspect-video --video_url "<video_url>" --frames 0,6,12,24,36,48,72,96,120 \
+vg asset inspect-video --video-url "<video_url>" --frames 0,6,12,24,36,48,72,96,120 \
   --out ./game-assets/<slug>/runs/<timestamp>-explosion --json
 ```
 
 A still at index i sits at i ÷ `fps` seconds. Look at them: the window starts where the burst appears (usually after a ramp of about 0.5 s) and ends once the decay has faded to black, often the clip's end.
 
-3. **Extract a frame strip.** Sample that window, scale each frame to a power-of-two, and tile into one horizontal sheet. Pin exact dims so Phaser's `load.spritesheet` math is unambiguous — 16 frames at 128² makes a 2048×128 strip. Leave out `--fps`: it is lowered so `--max_frames` spans the whole window (a window under about 1.3 s yields fewer frames; `result.frames` says how many). It runs on this machine when ffmpeg is installed, else hosted from the URL you already have (billed by the second, from $0.01):
+3. **Extract a frame strip.** Sample that window, scale each frame to a power-of-two, and tile into one horizontal sheet. Pin exact dims so Phaser's `load.spritesheet` math is unambiguous — 16 frames at 128² makes a 2048×128 strip. Leave out `--fps`: it is lowered so `--max-frames` spans the whole window (a window under about 1.3 s yields fewer frames; `result.frames` says how many). It runs on this machine when ffmpeg is installed, else hosted from the URL you already have (billed by the second, from $0.01):
 
 ```bash
 # 16 frames from the burst to the end of the clip, each 128 wide, into a 2048×128 strip
-vg asset video-to-sheet --video_url "<video_url>" --start_seconds <burst_start> \
-  --cell_width 128 --columns 16 --max_frames 16 \
+vg asset video-to-sheet --video-url "<video_url>" --start-seconds <burst_start> \
+  --cell-width 128 --columns 16 --max-frames 16 \
   --out ./game-assets/<slug>/fx/explosion.png --json
-# add --end_seconds <faded> when the clip holds black after the fade; result.cell_width / cell_height / frames are the frame box for load.spritesheet
+# add --end-seconds <faded> when the clip holds black after the fade; result.cell_width / cell_height / frames are the frame box for load.spritesheet
 ```
 
 4. **Render additively** — black reads as transparent, flames glow, frames can overlap/jitter without looking wrong:

@@ -67,7 +67,7 @@ const GENERATE_FLAGS = [
   "--status",
   "--limit",
   "--cursor",
-  "--endpoint_id",
+  "--endpoint-id",
   "--expand",
   "--format",
   "--json",
