@@ -14,9 +14,10 @@ import type { FaceCameraState } from "./input/face-camera.ts";
 import { IS_TOUCH } from "./input/input-mode.ts";
 import { PELLET_CELLS, pelletClaimKey } from "./net/pellet-claims.ts";
 import { pauseOverlay } from "./pause-overlay.ts";
+import { buildClinicEnvironment } from "./render/clinic-room.ts";
 import { GameScene } from "./scenes/game-scene.ts";
 import type { GameDiagnostics } from "./scenes/game-scene.ts";
-import { MAX_DT, OPPOSITE, TONE_EXPOSURE, TURN_LEFT } from "./shared/constants.ts";
+import { ENV_INTENSITY, MAX_DT, OPPOSITE, TONE_EXPOSURE, TURN_LEFT } from "./shared/constants.ts";
 import type { Dir } from "./shared/constants.ts";
 
 const container = document.querySelector("#game");
@@ -42,7 +43,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH ? 1.5 : 2));
 
 renderer.setSize(window.innerWidth, window.innerHeight);
 
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = THREE.NeutralToneMapping;
 
 renderer.toneMappingExposure = TONE_EXPOSURE;
 
@@ -55,6 +56,10 @@ container.append(renderer.domElement);
 watchContextLoss(renderer.domElement);
 
 const game = new GameScene();
+
+game.scene.environment = buildClinicEnvironment(renderer);
+
+game.scene.environmentIntensity = ENV_INTENSITY;
 
 const elOf = <T extends HTMLElement>(id: string, ctor: new () => T) => {
   const node = document.querySelector(`#${id}`);
