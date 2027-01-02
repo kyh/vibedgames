@@ -20,10 +20,19 @@ export const THRESHOLDS = {
    * a second.
    */
   framesAdvanced: 100,
+  /**
+   * Frames a second each decision's inputs are held for. Only a page that
+   * draws slower than this waits past `tickMs`.
+   */
+  holdFps: 30,
   /** Decisions a rested no-input option stays out of the question. */
   idleRestTicks: 8,
   /** Idle decisions in a row (holding nothing, going nowhere) before the no-input option is rested. */
   idleRun: 3,
+  /** The longest one decision waits for a slow page. */
+  maxHoldMs: 1500,
+  /** The longest a whole run waits for a slow page: a hosted run is stopped at 300 s. */
+  maxRunHoldMs: 90_000,
   minFps: 10,
   /**
    * A window counts as "didn't move" below this fraction of the displacement
@@ -98,9 +107,11 @@ export const agentConfig = (opts: RunOptions, session: Session) => {
     decisionTimeoutMs: DECISION_TIMEOUT_MS,
     finalHoldMs: FINAL_HOLD_MS,
     goal: opts.controls.goal,
+    holdFrames: Math.ceil((opts.tickMs / 1000) * THRESHOLDS.holdFps),
     idleRestTicks: THRESHOLDS.idleRestTicks,
     idleRun: THRESHOLDS.idleRun,
     keyTable: keyTable(),
+    maxHoldMs: Math.min(THRESHOLDS.maxHoldMs, THRESHOLDS.maxRunHoldMs / opts.ticks),
     model: opts.model,
     motionEpsilon: motionEpsilon(opts.controls),
     move,
@@ -122,7 +133,10 @@ export const agentSource = (config: AgentConfig) =>
   `(${inPageAgent.toString()})(${JSON.stringify(config)}, (${browserEnv.toString()})())`;
 
 const budgetMs = (opts: RunOptions) =>
-  opts.ticks * (Math.max(opts.tickMs, 150) + DECISION_TIMEOUT_MS + 3500) + FINAL_HOLD_MS + 15_000;
+  opts.ticks * (Math.max(opts.tickMs, 150) + DECISION_TIMEOUT_MS + 3500) +
+  THRESHOLDS.maxRunHoldMs +
+  FINAL_HOLD_MS +
+  15_000;
 
 interface Metrics {
   distance: number;
