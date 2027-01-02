@@ -14,6 +14,7 @@ import { startD1 } from "../d1.test-utils.ts";
 import { createAuth } from "../identity/auth.ts";
 import { openFile } from "../storage/stored-files.ts";
 import { startUpstream } from "../upstream.test-utils.ts";
+import { blenderRouter } from "../blender/blender-router.ts";
 import { assetRouter } from "./asset-router.ts";
 
 const d1 = await startD1();
@@ -212,7 +213,7 @@ const ledgerHas = async (kind: "generation_release") => {
 
 const sceneCall = async (seconds: number, idleSeconds: number) => {
   const submitted = await call(
-    assetRouter.blenderGetSceneInfo,
+    blenderRouter.getSceneInfo,
     { session_id: crypto.randomUUID(), wait_seconds: 0 },
     { context: contextAs("user-1") },
   );

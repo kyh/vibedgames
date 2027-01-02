@@ -1237,13 +1237,27 @@ export const isRecipeName = (name: string): name is RecipeName => Object.hasOwn(
 
 export const RECIPE_NAMES = Object.keys(RECIPES).filter(isRecipeName);
 
-/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; the playtest ones run through `playtest`, the `tool` one through each hosted tool, `reference-clip` through `references`. */
+/** The recipes `vg asset`, the `asset` procedures and the `asset_*` tools run; the Blender ones run through `blender`, the playtest ones through `playtest`, the `tool` one through each hosted tool, `reference-clip` through `references`. */
 export type AssetRecipe = {
-  [N in RecipeName]: (typeof RECIPES)[N] extends { router: string } ? never : N;
+  [N in RecipeName]: (typeof RECIPES)[N] extends { router: string } | { image: "blender" }
+    ? never
+    : N;
 }[RecipeName];
 
+/** The recipes a `vg blender` command runs on files, here or in the cloud; the scene ones name their own router. */
+export type BlenderRecipe = {
+  [N in RecipeName]: (typeof RECIPES)[N] extends { router: string }
+    ? never
+    : (typeof RECIPES)[N] extends { image: "blender" }
+      ? N
+      : never;
+}[RecipeName];
+
+export const isBlenderRecipe = (name: RecipeName): name is BlenderRecipe =>
+  !("router" in RECIPES[name]) && RECIPES[name].image === "blender";
+
 export const ASSET_RECIPES = RECIPE_NAMES.filter(
-  (name): name is AssetRecipe => !("router" in RECIPES[name]),
+  (name): name is AssetRecipe => !("router" in RECIPES[name]) && RECIPES[name].image !== "blender",
 );
 
 type CamelCase<S extends string> = S extends `${infer Head}-${infer Rest}`
@@ -1259,6 +1273,10 @@ const camelCase = <S extends string>(name: S) =>
   name.replaceAll(/-(?<letter>\w)/gu, (_, letter: string) => letter.toUpperCase()) as CamelCase<S>;
 
 export const recipeProcedure = <N extends AssetRecipe>(name: N) => camelCase(name);
+
+/** The `blender` procedure that runs a recipe on files: its own name, but for the conversion `export` does. */
+export const blenderProcedure = (name: BlenderRecipe) =>
+  name === "fbx-to-glb" ? "export" : camelCase(name);
 
 /** The `asset` procedure behind a hosted `vg asset` tool: the camelCase of its name. */
 export type HostedToolProcedure<N extends HostedAssetToolName = HostedAssetToolName> = CamelCase<N>;

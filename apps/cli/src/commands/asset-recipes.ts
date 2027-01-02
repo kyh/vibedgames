@@ -14,16 +14,23 @@ import { defineCommand } from "citty";
 import { consola } from "consola";
 import { z } from "zod";
 
-import { assetCommands } from "@repo/contract/asset/workflow";
 import type { RouterOutputs } from "@repo/contract";
 import type {
   AssetRecipe,
+  BlenderRecipe,
   RecipeInput,
   RecipeName,
   RecipeTool,
 } from "@repo/contract/asset/recipe-schema";
 import type { RecipeFiles, Tools } from "@repo/recipes";
-import { fileFields, recipeProcedure, RECIPES } from "@repo/contract/asset/recipe-schema";
+import {
+  ASSET_RECIPES,
+  blenderProcedure,
+  fileFields,
+  isBlenderRecipe,
+  recipeProcedure,
+  RECIPES,
+} from "@repo/contract/asset/recipe-schema";
 import { runInOrder } from "@repo/contract/run-in-order";
 import { exec, findTools, hasTools, runRecipe } from "@repo/recipes";
 import { GltfInputError, mergeClipsGlb, SkeletonMismatchError } from "@repo/recipes/gltf";
@@ -253,15 +260,22 @@ const mergeHere = async (argv: string[], out: string) => {
 
 type Client = ReturnType<typeof createClient>;
 
-const submit = async <N extends AssetRecipe>(client: Client, name: N, input: RecipeInput<N>) => {
-  // SAFETY: asset.<recipeProcedure(name)> is the procedure whose input schema is RECIPES[name].input (asset-contract.ts derives it), so it takes RecipeInput<N>.
+type FileRecipe = AssetRecipe | BlenderRecipe;
+
+const procedureOf = (client: Client, name: FileRecipe) =>
+  isBlenderRecipe(name)
+    ? client.blender[blenderProcedure(name)]
+    : client.asset[recipeProcedure(name)];
+
+const submit = async <N extends FileRecipe>(client: Client, name: N, input: RecipeInput<N>) => {
+  // SAFETY: a recipe's procedure takes RECIPES[name].input, alone or (blender.export and blender.render) as one of two, so it takes RecipeInput<N>.
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion, typescript/consistent-type-assertions -- TypeScript cannot correlate a generic recipe with its procedure's input type
-  const run = client.asset[recipeProcedure(name)] as (input: RecipeInput<N>) => Promise<Job>;
+  const run = procedureOf(client, name) as (input: RecipeInput<N>) => Promise<Job>;
 
   return await run(input);
 };
 
-const runInCloud = async (name: AssetRecipe, argv: string[], out: string) => {
+const runInCloud = async (name: FileRecipe, argv: string[], out: string) => {
   const client = createClient();
   const schema = RECIPES[name].input;
 
@@ -300,7 +314,7 @@ const placeOutputs = (outputs: { name: string; path: string }[], target: string)
   only.path = target;
 };
 
-export const recipeCommand = (name: AssetRecipe) => {
+export const recipeCommand = (name: FileRecipe) => {
   const fields = RECIPES[name].input.shape;
 
   const args = {
@@ -395,7 +409,8 @@ export const recipeStatusCommand = defineCommand({
 const CUSTOM_COMMANDS: ReadonlySet<AssetRecipe> = new Set(["render-model"]);
 
 export const recipeCommands = Object.fromEntries(
-  assetCommands
-    .filter((name) => !CUSTOM_COMMANDS.has(name))
-    .map((name) => [name, recipeCommand(name)]),
+  ASSET_RECIPES.filter((name) => !CUSTOM_COMMANDS.has(name)).map((name) => [
+    name,
+    recipeCommand(name),
+  ]),
 );

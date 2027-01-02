@@ -23,7 +23,7 @@ export const creditEntry = z.object({
 });
 
 export const creditsContract = {
-  checkout: protectedBase
+  buy: protectedBase
     .meta(requiresScope("credits:write"))
     .meta(
       documented({
@@ -57,7 +57,7 @@ export const creditsContract = {
         purchases_enabled: z
           .boolean()
           .describe(
-            "Whether `credits.checkout` takes card payments; when false, credit comes from codes.",
+            "Whether `credits.buy` takes card payments; when false, credit comes from codes.",
           ),
       }),
     ),

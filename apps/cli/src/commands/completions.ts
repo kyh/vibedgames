@@ -1,6 +1,7 @@
 import { defineCommand } from "citty";
 
-import { assetCommands, blenderCommands } from "@repo/contract/asset/workflow";
+import { ASSET_RECIPES } from "@repo/contract/asset/recipe-schema";
+import { blenderCommands } from "@repo/contract/asset/workflow";
 
 import { ASSET_TOOLS } from "./asset-tools.ts";
 
@@ -52,7 +53,7 @@ const GENERATE_SUBCOMMANDS = [
 const ASSET_SUBCOMMANDS = [
   "inspect-model",
   "optimize",
-  ...assetCommands,
+  ...ASSET_RECIPES,
   ...Object.keys(ASSET_TOOLS),
 ];
 

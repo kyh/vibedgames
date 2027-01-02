@@ -15,7 +15,7 @@ const mustVerifyEmail = ({ sendsEmail, session }: ORPCContext) =>
  * Admin operations (grants, per-user balances) live under `admin.credits`.
  */
 export const creditsRouter = {
-  checkout: authed.checkout.handler(async ({ context, input }) => {
+  buy: authed.buy.handler(async ({ context, input }) => {
     const { billing } = context;
 
     if (!purchasesEnabled(billing)) {

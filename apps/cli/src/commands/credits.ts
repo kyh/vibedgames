@@ -265,7 +265,7 @@ const buyCommand = defineCommand({
     requireLogin();
 
     try {
-      const { url } = await createClient().credits.checkout({ amount_usd: amountUsd });
+      const { url } = await createClient().credits.buy({ amount_usd: amountUsd });
 
       if (writeStructured({ amount_usd: amountUsd, url }, args)) {
         return;

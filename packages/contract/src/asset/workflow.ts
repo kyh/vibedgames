@@ -1,15 +1,7 @@
 import { z } from "zod";
 import { statusInput as generation } from "../generate/generate-schema.ts";
-import {
-  ASSET_RECIPES,
-  RECIPES,
-  fbxToGlbInput,
-  renderInput,
-  statusInput as recipe,
-} from "./recipe-schema.ts";
+import { RECIPES, fbxToGlbInput, renderInput, statusInput as recipe } from "./recipe-schema.ts";
 import type { RecipeName } from "./recipe-schema.ts";
-
-export const assetCommands = ASSET_RECIPES.filter((name) => RECIPES[name].image !== "blender");
 
 export const recipeCliName = (name: RecipeName) => {
   if (name.startsWith("blender-")) {

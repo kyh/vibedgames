@@ -2,20 +2,16 @@ import { recipeCliName } from "./workflow.ts";
 import type { AnySchema, ContractBuilderWithInputOutput } from "@orpc/contract";
 import { protectedBase, requiresScope } from "../base.ts";
 import { documented } from "../openapi.ts";
-import { KEEP_DAYS } from "../keep-days.ts";
 import { z } from "zod";
 
 import { inspectInput, optimizeInput } from "./asset-schema.ts";
 import {
-  blenderSessionInput,
-  blenderSearchInput,
   byHostedToolProcedure,
   byRecipeProcedure,
   HOSTED_ASSET_TOOLS,
   hostedToolInput,
   RECIPE_HOSTING,
   RECIPES,
-  SCENE_IDLE_SECONDS,
   statusInput,
 } from "./recipe-schema.ts";
 import type {
@@ -70,7 +66,8 @@ const processed = z.object({
 const FOR_GAMES =
   "Only for assets of a game the user is building; do not call it for media that has nothing to do with a game.";
 
-const asset = (summary: string, description: string) =>
+/** The base of every procedure that makes or reads a game's assets: its scope, errors and docs. */
+export const asset = (summary: string, description: string) =>
   protectedBase.meta(requiresScope("generate")).meta(
     documented({
       description: `${description} ${FOR_GAMES}`,
@@ -110,7 +107,7 @@ const recipeAsset = (name: AssetRecipe) => {
 
   return asset(
     recipe.title,
-    `${recipe.description} ${"hosting" in recipe ? recipe.hosting : `${RECIPE_HOSTING} Backs \`${recipeCliName(name)}\`.`}`,
+    `${recipe.description} ${RECIPE_HOSTING} Backs \`${recipeCliName(name)}\`.`,
   )
     .input(recipe.input)
     .output(recipeJob);
@@ -146,35 +143,7 @@ const hostedTool = (name: HostedAssetToolName) => {
 
 type HostedToolContract = Record<HostedToolProcedure, ReturnType<typeof hostedTool>>;
 
-const sceneAsset = <T extends z.ZodObject>(recipe: {
-  title: string;
-  description: string;
-  input: T;
-}) =>
-  asset(
-    recipe.title,
-    `${recipe.description} Runs in the session's warm cloud Blender, billed by the second, including the time it stays warm between calls (up to ${SCENE_IDLE_SECONDS / 60} minutes after the last). Poll job_status with job_id.`,
-  )
-    .input(recipe.input)
-    .output(recipeJob);
-
 export const assetContract = {
-  blenderSession: asset(
-    "Manage Blender scenes",
-    `Create, resume, list, fork, restore or delete a private Blender scene. Fork optionally accepts a revision. Restore requires one. A scene is deleted ${KEEP_DAYS} days after its last use once its newest revision is exported whole; list shows when.`,
-  )
-    .input(blenderSessionInput)
-    .output(z.json()),
-  blenderSearchAssets: asset("Search Blender assets", "Find CC0 Poly Haven assets to import by id.")
-    .input(blenderSearchInput)
-    .output(z.json()),
-  blenderExecuteCode: sceneAsset(RECIPES["blender-execute-code"]),
-  blenderGetSceneInfo: sceneAsset(RECIPES["blender-get-scene-info"]),
-  blenderPreview: sceneAsset(RECIPES["blender-preview"]),
-  blenderImportAsset: sceneAsset(RECIPES["blender-import-asset"]),
-  blenderExport: sceneAsset(RECIPES["blender-export"]),
-  blenderRender: sceneAsset(RECIPES["blender-render"]),
-
   ...byRecipeProcedure<RecipeContract>(recipeAsset),
   ...byHostedToolProcedure<HostedToolContract>(hostedTool),
   inspectModel: asset(

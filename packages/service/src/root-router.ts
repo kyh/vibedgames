@@ -3,6 +3,7 @@ import { assetRouter } from "./asset/asset-router.ts";
 import { apiKeyRouter } from "./auth/api-key-router.ts";
 import { authRouter } from "./auth/auth-router.ts";
 import { connectedAppsRouter } from "./auth/connected-apps-router.ts";
+import { blenderRouter } from "./blender/blender-router.ts";
 import { creditsRouter } from "./credits/credits-router.ts";
 import { gamesRouter } from "./games/games-router.ts";
 import { generateRouter } from "./generate/generate-router.ts";
@@ -18,6 +19,7 @@ export const appRouter = os.router({
   apiKeys: apiKeyRouter,
   asset: assetRouter,
   auth: authRouter,
+  blender: blenderRouter,
   connectedApps: connectedAppsRouter,
   credits: creditsRouter,
   games: gamesRouter,

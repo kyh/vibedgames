@@ -3,18 +3,14 @@ import { ProcedureContract } from "@orpc/contract";
 import { z } from "zod";
 
 import {
+  ASSET_RECIPES,
   HOSTED_ASSET_TOOL_NAMES,
   HOSTED_ASSET_TOOLS,
   hostedToolProcedure,
   recipeProcedure,
 } from "./asset/recipe-schema.ts";
 import type { HostedAssetToolName } from "./asset/recipe-schema.ts";
-import {
-  assetCommands,
-  blenderExportInput,
-  blenderRenderInput,
-  jobStatusInput,
-} from "./asset/workflow.ts";
+import { jobStatusInput } from "./asset/workflow.ts";
 import { contract } from "./index.ts";
 import { skillsInput } from "./skills/skills-schema.ts";
 
@@ -63,7 +59,7 @@ const PACKED_FILES: Difference = {
   why: "the command passes its own flags through as args and packs the files they name",
 };
 
-const recipeCapability: (recipe: (typeof assetCommands)[number]) => Capability = (recipe) => ({
+const recipeCapability: (recipe: (typeof ASSET_RECIPES)[number]) => Capability = (recipe) => ({
   procedures: [contract.asset[recipeProcedure(recipe)]],
 });
 
@@ -97,7 +93,7 @@ export const CAPABILITIES: Capabilities = {
   "asset inspect-model": { procedures: [contract.asset.inspectModel] },
   "asset optimize": { procedures: [contract.asset.optimize] },
   ...Object.fromEntries(
-    assetCommands.map((recipe) => [`asset ${recipe}`, recipeCapability(recipe)]),
+    ASSET_RECIPES.map((recipe) => [`asset ${recipe}`, recipeCapability(recipe)]),
   ),
   "asset render-model": {
     noFlag: {
@@ -114,33 +110,27 @@ export const CAPABILITIES: Capabilities = {
     HOSTED_ASSET_TOOL_NAMES.map((name) => [`asset ${name}`, hostedToolCapability(name)]),
   ),
 
-  "blender add-animations": { procedures: [contract.asset.addAnimations] },
-  "blender bake": { procedures: [contract.asset.bake] },
-  "blender measure": { procedures: [contract.asset.measure] },
-  "blender decimate": { procedures: [contract.asset.decimate] },
-  "blender project-texture": { procedures: [contract.asset.projectTexture] },
-  "blender rig": { procedures: [contract.asset.rig] },
-  "blender execute-code": { procedures: [contract.asset.blenderExecuteCode] },
-  "blender export": {
-    input: blenderExportInput,
-    procedures: [contract.asset.blenderExport, contract.asset.fbxToGlb],
-  },
-  "blender get-scene-info": { procedures: [contract.asset.blenderGetSceneInfo] },
-  "blender import-asset": { procedures: [contract.asset.blenderImportAsset] },
-  "blender preview": { procedures: [contract.asset.blenderPreview] },
-  "blender render": {
-    input: blenderRenderInput,
-    procedures: [contract.asset.blenderRender, contract.asset.render],
-  },
-  "blender search-assets": { procedures: [contract.asset.blenderSearchAssets] },
-  "blender session": { procedures: [contract.asset.blenderSession] },
+  "blender add-animations": { procedures: [contract.blender.addAnimations] },
+  "blender bake": { procedures: [contract.blender.bake] },
+  "blender decimate": { procedures: [contract.blender.decimate] },
+  "blender execute-code": { procedures: [contract.blender.executeCode] },
+  "blender export": { procedures: [contract.blender.export] },
+  "blender get-scene-info": { procedures: [contract.blender.getSceneInfo] },
+  "blender import-asset": { procedures: [contract.blender.importAsset] },
+  "blender measure": { procedures: [contract.blender.measure] },
+  "blender preview": { procedures: [contract.blender.preview] },
+  "blender project-texture": { procedures: [contract.blender.projectTexture] },
+  "blender render": { procedures: [contract.blender.render] },
+  "blender rig": { procedures: [contract.blender.rig] },
+  "blender search-assets": { procedures: [contract.blender.searchAssets] },
+  "blender session": { procedures: [contract.blender.session] },
 
   credits: { procedures: [contract.credits.me] },
   "credits buy": {
     noFlag: { names: ["amount_usd"], why: "the amount is the command's one positional" },
     noTool: NO_CREDIT_SALES,
     ownFlags: { names: ["amount"], why: "the positional for amount_usd" },
-    procedures: [contract.credits.checkout],
+    procedures: [contract.credits.buy],
   },
   "credits redeem": { noTool: NO_CREDIT_SALES, procedures: [contract.credits.redeem] },
   deploy: {

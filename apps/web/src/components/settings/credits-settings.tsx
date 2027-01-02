@@ -162,7 +162,7 @@ const BuyCredits = () => {
   const orpc = useORPC();
 
   const checkout = useMutation(
-    orpc.credits.checkout.mutationOptions({
+    orpc.credits.buy.mutationOptions({
       onSuccess: ({ url }) => {
         window.location.assign(url);
       },

@@ -3,6 +3,8 @@
 ## 0.19.0 — 2027-01-02
 
 - **Breaking:** every flag takes dashes, as commands do: `--model_url` is `--model-url`, `--image_urls` is `--image-urls`. The old spelling is refused with the new one named. MCP tools keep underscores (`model_url`)
+- **Breaking:** every JSON field takes underscores: `vg games browse --json` has `play_url` and `cover_url`, `vg fork --json` has `forked_from`, and `vg report issue --json` has `issue_url`. The API's fields changed too, so `vg deploy`, `vg credits` and local file uploads need this version
+- the API's Blender calls are under `blender`, named for their commands: `vg blender rig` is `blender.rig`. Cloud Blender and the cloud fallback of `vg blender` need this version
 - **Breaking:** `vg playtest canvas` and `vg playtest scripted` are gone; `vg playtest run` is the one playtest. It fails at once on a blank screen or an uncaught error, before the model plays
 - `vg playtest run --out shot.png` saves a picture of the game as play starts
 - `vg playtest run` no longer fails a working game on a slow machine, such as Vibedgames' servers: it compares the game's frames with the page's, and each decision waits for a slow page to draw before the next

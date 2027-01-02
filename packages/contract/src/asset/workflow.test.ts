@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import {
-  assetCommands,
-  blenderRenderInput,
-  blenderExportInput,
-  jobStatusInput,
-} from "./workflow.ts";
+import { blenderRenderInput, blenderExportInput, jobStatusInput } from "./workflow.ts";
 import { RECIPES } from "./recipe-schema.ts";
 
 const session_id = crypto.randomUUID();
@@ -38,8 +33,6 @@ test("export accepts direct conversion only for GLB", () => {
 });
 
 test("file and session commands require precisely one source", () => {
-  assert.ok(assetCommands.every((name) => RECIPES[name].image !== "blender"));
-
   for (const schema of [blenderRenderInput, blenderExportInput]) {
     assert.equal(schema.safeParse({}).success, false);
     assert.equal(schema.safeParse({ session_id, model_url }).success, false);

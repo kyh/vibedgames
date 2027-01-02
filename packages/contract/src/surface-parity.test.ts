@@ -70,6 +70,26 @@ test("each field a command has no flag for is still a field", () => {
   }
 });
 
+test("a procedure is named for its command: `vg blender execute-code` is `blender.executeCode`", () => {
+  const paths = new Map(PROCEDURES.map(([path, procedure]) => [procedure, path]));
+
+  const misnamed = Object.entries(CAPABILITIES).flatMap(([command, { procedures }]) => {
+    const [only, ...others] = procedures;
+    const [group, name] = command.split(" ");
+
+    if (only === undefined || others.length > 0 || name === undefined) {
+      return [];
+    }
+
+    const expected = `${group}.${name.replaceAll(/-(?<letter>\w)/gu, (_, letter: string) => letter.toUpperCase())}`;
+    const actual = paths.get(only) ?? "";
+
+    return actual === expected ? [] : [`${command} → ${actual}`];
+  });
+
+  assert.deepEqual(misnamed, ["generate 3d → generate.model3d"]);
+});
+
 test("every field a command's procedure takes or answers is lowercase words joined with underscores", () => {
   const misnamed = Object.entries(CAPABILITIES).flatMap(([command, { procedures }]) =>
     procedures.flatMap(({ "~orpc": { inputSchemas, outputSchemas } }) =>

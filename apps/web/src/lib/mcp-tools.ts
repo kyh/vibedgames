@@ -1,9 +1,4 @@
-import {
-  assetCommands,
-  blenderExportInput,
-  blenderRenderInput,
-  jobStatusInput,
-} from "@repo/contract/asset/workflow";
+import { jobStatusInput } from "@repo/contract/asset/workflow";
 import type { ORPCContext } from "@repo/service/orpc";
 import { requiresScope } from "@repo/contract/base";
 import { creditEntry } from "@repo/contract/credits/credits-contract";
@@ -11,6 +6,7 @@ import { DEPLOY_DESCRIPTION, deployOutput } from "@repo/contract/games/games-con
 import { deployInput } from "@repo/contract/games/games-schema";
 import { skillsInput } from "@repo/contract/skills/skills-schema";
 import {
+  ASSET_RECIPES,
   HOSTED_ASSET_TOOL_NAMES,
   HOSTED_ASSET_TOOLS,
   hostedToolProcedure,
@@ -67,7 +63,7 @@ const external = { ...mutates, openWorldHint: true } as const;
 const tool = os.$context<McpContext>();
 
 const recipeTools = Object.fromEntries(
-  assetCommands.map((recipe) => {
+  ASSET_RECIPES.map((recipe) => {
     const name = `asset_${recipe.replaceAll("-", "_")}`;
 
     return [
@@ -419,98 +415,76 @@ export const tools = {
     name: "asset_optimize",
     title: "Optimize a 3D model",
   }),
-  blender_session: asTool(appRouter.asset.blenderSession, {
+  blender_session: asTool(appRouter.blender.session, {
     annotations: { ...mutates, destructiveHint: true, openWorldHint: false },
     name: "blender_session",
     title: "Manage Blender scenes",
   }),
-  blender_search_assets: asTool(appRouter.asset.blenderSearchAssets, {
+  blender_search_assets: asTool(appRouter.blender.searchAssets, {
     annotations: { ...readOnly, openWorldHint: true },
     name: "blender_search_assets",
     title: "Search Poly Haven",
   }),
-  blender_execute_code: asTool(appRouter.asset.blenderExecuteCode, {
+  blender_execute_code: asTool(appRouter.blender.executeCode, {
     annotations: external,
     name: "blender_execute_code",
     title: "Execute Blender Python",
   }),
-  blender_get_scene_info: asTool(appRouter.asset.blenderGetSceneInfo, {
+  blender_get_scene_info: asTool(appRouter.blender.getSceneInfo, {
     annotations: external,
     name: "blender_get_scene_info",
     title: "Inspect Blender scene",
   }),
-  blender_preview: asTool(appRouter.asset.blenderPreview, {
+  blender_preview: asTool(appRouter.blender.preview, {
     annotations: external,
     name: "blender_preview",
     title: "Preview Blender scene",
   }),
-  blender_import_asset: asTool(appRouter.asset.blenderImportAsset, {
+  blender_import_asset: asTool(appRouter.blender.importAsset, {
     annotations: external,
     name: "blender_import_asset",
     title: "Import into Blender",
   }),
-  blender_bake: asTool(appRouter.asset.bake, {
+  blender_bake: asTool(appRouter.blender.bake, {
     annotations: external,
     name: "blender_bake",
     title: "Bake mesh maps",
   }),
-  blender_measure: asTool(appRouter.asset.measure, {
+  blender_measure: asTool(appRouter.blender.measure, {
     annotations: external,
     name: "blender_measure",
     title: "Measure pictures to model from",
   }),
-  blender_decimate: asTool(appRouter.asset.decimate, {
+  blender_decimate: asTool(appRouter.blender.decimate, {
     annotations: external,
     name: "blender_decimate",
     title: "Decimate a model",
   }),
-  blender_project_texture: asTool(appRouter.asset.projectTexture, {
+  blender_project_texture: asTool(appRouter.blender.projectTexture, {
     annotations: external,
     name: "blender_project_texture",
     title: "Project pictures onto a model",
   }),
-  blender_rig: asTool(appRouter.asset.rig, {
+  blender_rig: asTool(appRouter.blender.rig, {
     annotations: external,
     name: "blender_rig",
     title: "Rig and animate a character",
   }),
-  blender_add_animations: asTool(appRouter.asset.addAnimations, {
+  blender_add_animations: asTool(appRouter.blender.addAnimations, {
     annotations: external,
     name: "blender_add_animations",
     title: "Add animations to a character",
   }),
-  blender_export: generateTool
-    .meta(
-      titledTool({
-        annotations: external,
-        name: "blender_export",
-        title: "Export a Blender scene or convert a file",
-        description:
-          "Supply session_id to export GLB, FBX, OBJ, USD or the complete blend scene. Set bake_size when the GLB's materials use noise, ramps or bump, which it otherwise drops. Or supply model_url to convert an FBX or OBJ directly to GLB. Billed from $0.01. Follow job_id with job_status.",
-      }),
-    )
-    .input(blenderExportInput)
-    .handler(async ({ context, input }) =>
-      "session_id" in input
-        ? await call(appRouter.asset.blenderExport, input, { context })
-        : await call(appRouter.asset.fbxToGlb, input, { context }),
-    ),
-  blender_render: generateTool
-    .meta(
-      titledTool({
-        annotations: external,
-        name: "blender_render",
-        title: "Render a camera or turntable",
-        description:
-          "Supply session_id for a scene camera or model_url for a GLB turntable. One frame returns a still. Set frames above one for video. Billed from $0.01. Follow job_id with job_status.",
-      }),
-    )
-    .input(blenderRenderInput)
-    .handler(async ({ context, input }) =>
-      "session_id" in input
-        ? await call(appRouter.asset.blenderRender, input, { context })
-        : await call(appRouter.asset.render, input, { context }),
-    ),
+  blender_export: asTool(appRouter.blender.export, {
+    annotations: external,
+    name: "blender_export",
+    title: "Export a Blender scene or convert a file",
+  }),
+  blender_render: asTool(appRouter.blender.render, {
+    annotations: external,
+    name: "blender_render",
+    title: "Render a camera or turntable",
+  }),
   ...recipeTools,
   ...hostedTools,
   playtest_run: asTool(appRouter.playtest.run, {
