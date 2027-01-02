@@ -36,6 +36,7 @@
     "dev:riftveil": "turbo watch dev -F @repo/riftveil...",
     "dev:lunerfall": "turbo watch dev -F @repo/lunerfall...",
     "dev:showdown": "turbo watch dev -F @repo/showdown...",
+    "dev:stonewake": "turbo watch dev -F @repo/stonewake...",
     "dev:strikeforce": "turbo watch dev -F @repo/strikeforce...",
     "dev:turbo-tackle": "turbo watch dev -F @repo/turbo-tackle...",
     "dev:cli": "turbo watch dev -F vibedgames...",

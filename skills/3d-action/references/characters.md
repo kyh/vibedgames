@@ -35,6 +35,20 @@ Loading and skinning: `threejs` → `references/gltf-loading-guide.md`.
 - **Every character has idle, locomotion and its signature action** before it
   appears. Never seen in bind pose.
 
+## Weight
+
+A move that looks light, like a puppet or like rubber is out of order, not too
+fast. Check the five causes in `game-feel` → `references/body-weight.md`:
+wind-up, hips before hands, weight over the standing foot, late arms and cloth,
+uneven spacing. It has the numbers, code for a swing keyed by hand and a check
+that reads any clip.
+
+- **Keep a good clip's timing.** Smoothing it, resampling it to a few keys or a
+  fade longer than half of its wind-up takes the weight out again.
+- **Layering an attack on moving legs** cuts the chain at the waist. Let the
+  hips take a share of the turn (a third is a start), and use the whole-body
+  clip when the character stands still.
+
 ## Locomotion
 
 - **Authored or captured clips blended by speed** (a 1D blend of idle, walk,
@@ -44,7 +58,7 @@ Loading and skinning: `threejs` → `references/gltf-loading-guide.md`.
   head look-at, tail and cloth springs) adds small corrections, never
   replaces a limb's pose. Active ragdoll (physics driven toward the animated
   pose) only for games whose fun is floppy bodies.
-- **Ease gait and layer weights** over 0.15–0.3 s, so the body never pops,
+- **Ease gait and layer weights** over 0.15–0.3 s (attacks faster: Weight, above), so the body never pops,
   flips or jitters while starting, strafing or stopping.
 - **Feet don't slide**: stride phase follows ground covered, a new gait starts
   where the old one's feet were, and foot IK only closes the last few

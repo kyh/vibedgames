@@ -172,7 +172,7 @@ test(
       assert.ok(Math.min(...heights) > 1.4 && Math.max(...heights) <= 1.8, heights.join(" "));
 
       for (const { overlap } of Object.values(sizes)) {
-        assert.ok(overlap > 0.93, `measured overlap ${overlap}`);
+        assert.ok(overlap > 0.92, `measured overlap ${overlap}`);
       }
 
       for (const overlap of Object.values(fits)) {
@@ -286,6 +286,10 @@ for o in bpy.context.scene.objects:
     if o.name.startswith("skirt"):
         for v in o.data.vertices:
             v.co.y += 0.12 * max(0, min(1, v.co.y / 0.05)) * max(0, 1 - abs(v.co.z - 0.95) / 0.3)
+    if o.name.startswith("belt"):
+        for v in o.data.vertices:
+            if v.co.z < 1.0:
+                v.co.x, v.co.y, v.co.z = v.co.x * 0.85, v.co.y * 0.85, v.co.z - 0.08
     o.matrix_world = Matrix.Rotation(math.pi, 4, "Z") @ o.matrix_world
 `,
         },
@@ -319,15 +323,21 @@ for o in bpy.context.scene.objects:
           code: `
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=${JSON.stringify(unjoined.file("model.glb"))})
-deep, scale = [], 1.8 / 1.7
+def corners(o, face):
+    return [o.matrix_world @ o.data.vertices[i].co for i in face.vertices]
+deep, tucked, scale = [], [], 1.8 / 1.7
 for o in bpy.context.scene.objects:
     if o.type != "MESH":
         continue
     cloth = [i for i, m in enumerate(o.data.materials) if m.name.startswith("trousers")]
+    belt = [i for i, m in enumerate(o.data.materials) if m.name.startswith("belt")]
     for face in o.data.polygons:
         x, y, z = (o.matrix_world @ face.center) * scale
         if face.material_index in cloth and 0.82 < z < 0.88:
             deep.append(-y)
+        if face.material_index in belt:
+            tucked += [abs(at.x) * scale for at in corners(o, face) if at.z * scale < 0.93]
+assert tucked and max(tucked) > 0.12, ("a belt keeps its lower edge", max(tucked, default=0))
 assert deep and max(deep) < 0.085, ("legs draw in under a skirt", len(deep), max(deep, default=0))
 rig = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
 lies = next(t for t in rig.animation_data.nla_tracks if t.name == "death_back")

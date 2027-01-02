@@ -1889,6 +1889,19 @@ wide = lambda z: np.ptp(at[np.abs(at[:, 2] - z) < .008][:, 0])
 assert abs(at[:, 2].max() - 1.75) < .003, ("its height", at[:, 2].max())
 assert wide(1.69) > .29, ("it closes like a mushroom", wide(1.69))
 assert wide(1.6) < .3, ("it swells like a balloon", wide(1.6))
+# Cuts read off the pictures between the two are followed, and the top stays flat.
+o = flare("drawn", neck, level(1.7, -.14, .14, -.14, .14), 1.75, white, on=[level(1.6, -.16, .16, -.16, .16)], around=240)
+at = np.array([v.co for v in o.data.vertices])
+assert abs(wide(1.6) - .32) < .01 and abs(wide(1.7) - .28) < .015, ("its drawn sides", wide(1.6), wide(1.7))
+try:
+    flare("upside", neck, rim, 1.75, white, on=[level(1.62, -.16, .16, -.16, .16), level(1.55, -.1, .1, -.1, .1)])
+except ValueError:
+    pass
+else:
+    raise AssertionError("cuts out of order")
+# A mirrored limb swaps left and right.
+assert np.allclose(slant((.1, 1), (-.1, 1.2), (-.1, 1), (.1, 1)), slant((-.1, 1.2), (.1, 1), (-.1, 1), (.1, 1)))
+assert np.allclose(level(1, .2, .1, -.1, .1), level(1, .1, .2, -.1, .1))
 `,
     );
   });
@@ -1917,12 +1930,55 @@ else:
 root, edge = level(1.6, -.08, .08, -.1, .1), level(1.45, -.1, .1, -.12, .12)
 hair = locks("lock", root, edge, 14, brown)
 at = np.concatenate([[v.co for v in o.data.vertices] for o in hair])
-assert len(hair) == 14 and at[:, 1].min() > -.06, ("hair on the face", at[:, 1].min())
+assert len(hair) == 15 and at[:, 1].min() > -.06, ("hair on the face", at[:, 1].min())
 assert 1.42 < at[:, 2].min() < 1.47, ("where it ends", at[:, 2].min())
 angle = np.degrees(np.arctan2(at[:, 1], at[:, 0]))
 for z in (1.5, 1.55):
     row = np.sort(angle[(np.abs(at[:, 2] - z) < .01) & (angle > 15) & (angle < 165)])
     assert np.diff(row).max() < 6, ("the head shows between the locks", z, np.diff(row).max())
+# Smooth down to its tips, and its front edges lie on the head.
+sheet = np.array([v.co for v in hair[0].data.vertices])
+band = sheet[np.abs(sheet[:, 2] - 1.53) < .008]
+turn, far = np.degrees(np.arctan2(band[:, 1], band[:, 0])), np.hypot(band[:, 0], band[:, 1])
+outer = lambda low, high: far[(turn > low) & (turn < high)].max()
+assert outer(5, 14) < outer(30, 50) - .015, ("its edge stands off the head", outer(5, 14), outer(30, 50))
+assert len(locks("plain", root, edge, 14, brown, curl=0)) == 1
+`,
+    );
+  });
+
+  test("a collar's ends stand in front of the throat, and a rolled sleeve has bands", async () => {
+    await execute(
+      "collared",
+      `
+import contextlib
+import io
+import numpy as np
+from parts import *
+clear()
+white = paint("white", "#ffffff")
+neck = loft("neck", [level(z, -.06, .06, -.06, .06) for z in (1.1, 1.2, 1.3)], white)
+low, high = slant((-.1, 1.19), (.1, 1.19), (-.09, 1.16), (.09, 1.22)), slant((-.09, 1.245), (.09, 1.245), (-.08, 1.21), (.08, 1.28))
+said = io.StringIO()
+with contextlib.redirect_stdout(said):
+    o = collar("collar", low, high, ((-.03, .03), (-.04, .04)), white, over=neck)
+at = np.array([v.co for v in o.data.vertices])
+assert not said.getvalue(), said.getvalue()
+front = at[at[:, 1] < -.05]
+assert abs(np.abs(front[:, 0]).min() - .03) < .004, ("how wide it opens", np.abs(front[:, 0]).min())
+assert abs(at[:, 2].max() - 1.28) < .004 and at[:, 1].max() > .085, "it doesn't go round the back"
+thick = loft("thick", [level(z, -.06, .06, -.11, .06) for z in (1.1, 1.2, 1.3)], white)
+with contextlib.redirect_stdout(said):
+    collar("buried", low, high, ((-.03, .03), (-.04, .04)), white, over=thick)
+assert "sticks out 1 cm" in said.getvalue(), ("a buried end", said.getvalue())
+cuts = [level(z, -.1, .1, -.1, .1) for z in (0, .15, .3)]
+o = loft("sleeve", cuts, white, ends=(0, 0), around=72, step=.004, wave=rolls((.3, .6), .1))
+at = np.array([v.co for v in o.data.vertices])
+wide = lambda z: np.hypot(at[:, 0], at[:, 1])[np.abs(at[:, 2] - z) < .004].mean()
+for crease in (.09, .18):
+    assert wide(crease) < .093, ("no crease", crease, wide(crease))
+for band in (.02, .135, .26):
+    assert wide(band) > .098, ("no band", band, wide(band))
 `,
     );
   });
@@ -2418,6 +2474,121 @@ ${views}
 doubled, own, plain = (float(at(x).mean()) for x in (-0.6, 0.3, 0))
 assert doubled < plain + 0.05, ("the front shows a stain it was drawn without", doubled, plain)
 assert own > plain + 0.2, ("the side lost its stain", own, plain)
+`,
+    );
+  });
+
+  test("cloth behind an arm gets the weave around it, and none of the arm's edge", async () => {
+    await execute(
+      "sheltered",
+      `
+from parts import *
+clear()
+CLOTH, SKIN = paint("cloth", "#5a5f78"), paint("skin", "#dc9a76")
+bpy.ops.mesh.primitive_cylinder_add(vertices=400, radius=.4, depth=1.2, location=(0, 0, .6))
+skirt = bpy.context.object
+skirt.name = "skirt"
+skirt.data.materials.append(CLOTH)
+bpy.ops.object.shade_smooth_by_angle()
+box("arm@LeftArm", (.5, .56), (-.1, .1), (.4, 1.3), SKIN)
+box("head@Head", (-.15, .15), (-.15, .15), (1.2, 1.6), SKIN)
+bpy.ops.export_scene.gltf(filepath=${py("sheltered-parts.glb")}, export_format="GLB")
+`,
+    );
+
+    const light = await runRecipe("decimate", {
+      params: { size: 1024, triangles: 500 },
+      files: { model_url: at("sheltered-parts.glb") },
+      out: at("sheltered-light"),
+    });
+
+    const [model] = light.outputs;
+    assert.ok(model);
+
+    const seen = async (view: "front" | "left") => {
+      const shot = await runRecipe("render", {
+        params: { engine: "paint", size: 1024, transparent: false, view },
+        files: { model_url: model.path },
+        out: at(`sheltered-${view}`),
+      });
+
+      const [picture] = shot.outputs;
+      assert.ok(picture);
+
+      return picture.path;
+    };
+
+    const [front, left] = await Promise.all([seen("front"), seen("left")]);
+
+    await execute(
+      "sheltered-drawn",
+      `
+import bpy
+import numpy as np
+for path in (${JSON.stringify(front)}, ${JSON.stringify(left)}):
+    image = bpy.data.images.load(path)
+    w, h = image.size
+    px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)
+    skin = px[..., 0] - px[..., 2] > 0.2
+    cloth = (px[..., 2] - px[..., 0] > 0.05) & (np.abs(px[..., :3] - px[:1, :1, :3]).max(-1) > 0.05)
+    coarse = np.random.default_rng(1).uniform(-0.12, 0.12, (h // 4 + 1, w // 4 + 1))
+    px[..., :3] += (np.repeat(np.repeat(coarse, 4, 0), 4, 1)[:h, :w] * cloth)[..., None]
+    for _ in range(5):
+        for side in (-1, 1):
+            grow = np.roll(skin, side, 1) & cloth
+            px[grow] = np.roll(px, side, 1)[grow]
+            skin |= grow
+    image.pixels.foreach_set(np.clip(px, 0, 1).ravel())
+    image.save()
+`,
+    );
+
+    const painted = await runRecipe("project-texture", {
+      params: { by_part: true },
+      files: { front_url: front, left_url: left, model_url: model.path },
+      out: at("sheltered-painted"),
+    });
+
+    const glb = painted.outputs.find((item) => item.name === "model.glb");
+    assert.ok(glb);
+
+    await execute(
+      "sheltered-compared",
+      `
+import bpy
+import numpy as np
+from mathutils import Vector
+from mathutils.geometry import barycentric_transform
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=${JSON.stringify(glb.path)})
+mesh = max((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: len(o.data.polygons))
+image = next(n.image for n in mesh.data.materials[0].node_tree.nodes if n.type == "TEX_IMAGE")
+w, h = image.size
+px = np.array(image.pixels[:], np.float32).reshape(h, w, 4)[..., :3]
+uv = mesh.data.uv_layers.active.data
+into = mesh.matrix_world.inverted()
+
+def patch(ys):
+    """The paint on the left side of the skirt, as if nothing were in front of it."""
+    out = np.zeros((60, len(ys), 3))
+    for i, z in enumerate(np.linspace(0.55, 0.95, 60)):
+        for j, y in enumerate(ys):
+            hit, at, _, face = mesh.closest_point_on_mesh(into @ Vector(((0.16 - y * y) ** 0.5, y, z)))
+            loops = mesh.data.polygons[face].loop_indices[:3]
+            corners = [mesh.data.vertices[mesh.data.loops[k].vertex_index].co for k in loops]
+            flat = [Vector((*uv[k].uv, 0)) for k in loops]
+            u, v, _ = barycentric_transform(at, *corners, *flat)
+            out[i, j] = px[min(int(v * h), h - 1), min(int(u * w), w - 1)]
+    return out
+
+def weave(colours):
+    light = colours.mean(-1)
+    return float(np.median(np.abs(light[1:] - light[:-1])))
+
+hidden, shown = patch(np.linspace(-0.13, 0.13, 60)), patch(np.linspace(0.17, 0.27, 30))
+assert weave(hidden) > 0.25 * weave(shown) > 0, ("smooth behind the arm", weave(hidden), weave(shown))
+tint = float((hidden[..., 0] - hidden[..., 2]).max())
+assert tint < 0.05, ("the arm's colour is on the cloth", tint)
 `,
     );
   });
