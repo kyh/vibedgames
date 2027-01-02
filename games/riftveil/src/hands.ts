@@ -57,7 +57,7 @@ const prepare = (model: T.Object3D, side: "Left" | "Right") => {
           .multiply(toPalm)
           .normalize();
 
-      return { closed: pose(closed), joint, open: pose(open) };
+      return { closed: pose(closed), joint, open: pose(open), digit };
     };
 
     if (digit === 0) {
@@ -68,7 +68,7 @@ const prepare = (model: T.Object3D, side: "Left" | "Right") => {
       ];
     }
 
-    const fan = (2.5 - digit) * 0.072;
+    const fan = (2.5 - digit) * 0.092;
     const curl = 0.78 + digit * 0.065;
     const extend = 0.035 * digit;
 
@@ -84,7 +84,7 @@ const prepare = (model: T.Object3D, side: "Left" | "Right") => {
   let grip: number | undefined;
 
   return (target: number, cast: number, dt: number) => {
-    const step = 15 * dt;
+    const step = 12.5 * dt;
     grip = grip === undefined || dt === 0 ? target : clamp(target, grip - step, grip + step);
     angle.setFromQuaternion(wrist.quaternion, "YXZ");
     angle.x = clamp(angle.x, -0.31 - 0.47 * cast, 0.32);
@@ -92,8 +92,9 @@ const prepare = (model: T.Object3D, side: "Left" | "Right") => {
     angle.z = clamp(angle.z, -0.214, 0.214);
     wrist.quaternion.setFromEuler(angle);
 
-    for (const { joint, open, closed } of fingers) {
-      joint.quaternion.slerpQuaternions(open, closed, grip);
+    for (const { joint, open, closed, digit } of fingers) {
+      const cup = cast * grip * (1 - grip) * (digit - 1.5) * 0.19;
+      joint.quaternion.slerpQuaternions(open, closed, grip + cup);
     }
   };
 };
@@ -103,10 +104,13 @@ export const createHandPose = (model: T.Object3D) => {
   const left = prepare(model, "Left");
   const right = prepare(model, "Right");
 
-  return ({ speed, cast, recoil, air, phase, dt }: HandMotion) => {
+  return (
+    { speed, cast, recoil, air, phase, dt }: HandMotion,
+    fingers: { left: number; right: number; weight: number },
+  ) => {
     const grip = (0.31 + 0.45 * speed + 0.15 * recoil) * (1 - 0.55 * air) * (1 - cast);
-    const gather = cast * (1 - T.MathUtils.smoothstep(phase, 0.1, 0.3));
-    left(grip + 0.25 * gather, cast, dt);
-    right(grip + 0.54 * gather, cast, dt);
+    const gather = cast * (1 - T.MathUtils.smoothstep(phase, 0.079, 0.225));
+    left(T.MathUtils.lerp(grip + 0.25 * gather, fingers.left, fingers.weight), cast, dt);
+    right(T.MathUtils.lerp(grip + 0.67 * gather, fingers.right, fingers.weight), cast, dt);
   };
 };

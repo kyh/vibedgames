@@ -1,5 +1,9 @@
 import * as T from "three";
+import { channel } from "./channel.ts";
+import { palmTrail } from "./palm-trail.ts";
 import { jumpTime } from "./arena.ts";
+import type { HandCast } from "./launch.ts";
+import type { retarget } from "./retarget.ts";
 import type { Fighter } from "./sim.ts";
 
 const stroke = (pattern: "ribbon" | "arc" | "bolt") => {
@@ -9,7 +13,7 @@ const stroke = (pattern: "ribbon" | "arc" | "bolt") => {
   const uv: number[] = [];
   const indices: number[] = [];
 
-  const strands = arc ? 17 : 7;
+  const strands = arc ? 10 : 7;
 
   for (let i = 0; i < strands; i += 1) {
     const main = i === 0;
@@ -22,7 +26,7 @@ const stroke = (pattern: "ribbon" | "arc" | "bolt") => {
       const t = j / steps;
       const f = start + length * t;
       const radius = main ? 0.92 : 1 + 0.068 * Math.cos(i * 12);
-      const angle = (arc ? 4.72 : 1.89) * f;
+      const angle = arc ? 2.24 * (f - 1) : 1.89 * f;
       const pressure = Math.sin(t * Math.PI) ** 0.66 * (1.19 - 0.62 * t);
       const width = pressure * (main ? 0.15 + 0.032 * Math.sin(31 * t) : 0.038);
       const lift = main ? 0 : (i % 2 === 0 ? -1 : 1) * (0.159 + 0.018 * i);
@@ -32,13 +36,16 @@ const stroke = (pattern: "ribbon" | "arc" | "bolt") => {
         const reach = radius + sign * width;
 
         if (bolt) {
-          const thin = width * (1.13 - 0.86 * t);
-          positions.push(sign * thin + lift * 0.44, sign * thin * 0.5 - lift * 0.35, f);
+          const thin = sign * width * (0.94 - 0.64 * t);
+          const wave = Math.sin(f * Math.PI);
+          const spin = 7 * f + i * 2.4;
+          const curl = wave * (0.074 + Math.abs(lift) * 0.62);
+          positions.push(thin + curl * Math.cos(spin), 0.54 * thin + curl * Math.sin(spin), f);
         } else if (arc) {
           const radial = reach + Math.abs(lift) * (0.52 + 0.55 * t);
           positions.push(
             radial * Math.sin(angle),
-            0.14 * Math.cos(9 * f) + lift + sign * width,
+            0.76 * (f - 0.5) + lift + sign * width,
             radial * Math.cos(angle),
           );
         } else {
@@ -98,6 +105,62 @@ const paint = (tint: number) => {
   return { color, material };
 };
 
+/** Reserve one three-shot salvo per fighter for hits that resolve before visible flight. */
+export const contactPool = (scene: T.Scene) => {
+  const duration = 0.088;
+  let thickness = 0.78;
+
+  const strokes = Array.from({ length: 8 * 3 }, () => {
+    const { color, material } = paint(0);
+
+    return { mesh: new T.Mesh(bolt, material), color, age: 0 };
+  });
+
+  return {
+    emit(origin: T.Vector3, end: T.Vector3, tint: number) {
+      const slot = strokes.find(({ mesh }) => !mesh.parent);
+
+      if (!slot) {
+        return;
+      }
+
+      const { mesh, color } = slot;
+      slot.age = 0;
+      color.setHex(tint);
+      mesh.position.copy(origin);
+      mesh.lookAt(end);
+      mesh.scale.set(thickness, thickness, origin.distanceTo(end));
+      scene.add(mesh);
+    },
+    beginFrame(dt: number, quiet: boolean) {
+      thickness = quiet ? 0.35 : 0.78;
+
+      for (const slot of strokes) {
+        const { mesh } = slot;
+
+        if (!mesh.parent) {
+          continue;
+        }
+
+        slot.age += dt;
+
+        if (slot.age >= duration) {
+          mesh.removeFromParent();
+          continue;
+        }
+
+        const width = thickness * (1 - slot.age / duration) ** 2;
+        mesh.scale.set(width, width, mesh.scale.z);
+      }
+    },
+    reset() {
+      for (const { mesh } of strokes) {
+        mesh.removeFromParent();
+      }
+    },
+  };
+};
+
 interface Palm {
   aura: T.Sprite;
   hand: T.Object3D;
@@ -113,98 +176,142 @@ const swipe = (root: T.Group, material: T.ShaderMaterial, geometry = ribbon) => 
   return mesh;
 };
 
-export const brushStrokes = (root: T.Group, hands: Palm[], color: number) => {
+export const brushStrokes = (root: T.Group, hands: Palm[], color: number, hero: number) => {
   const spell = paint(color);
   const wind = paint(0xd5_ff_f4);
   const sweepArc = swipe(root, spell.material, arc);
   const bridge = swipe(root, spell.material, bolt);
+  const casting = channel(root, spell.color, hero);
   const axis = new T.Vector3(0, 0, 1);
   const line = new T.Vector3();
+  const focus = new T.Vector3();
+  let joined = false;
 
   const pair = hands.map(({ aura, hand, scale }, index) => ({
     aura,
     hand,
     scale,
     side: index === 0 ? 1 : -1,
-    brush: swipe(root, spell.material),
+    palm: new T.Vector3(),
+    trail: palmTrail(root, spell.color),
     air: swipe(root, wind.material),
   }));
 
   const { smoothstep } = T.MathUtils;
   let kind = "";
   let ink = color;
-  let duration = 0;
+  let taper = 0;
 
-  const encircle = (sweep: boolean, phase: number) => {
-    sweepArc.visible = sweep && phase > 0.24 && phase < 0.95;
+  const center = (right: T.Vector3, weight: number) => {
+    const [left] = pair;
 
-    if (sweepArc.visible) {
-      const reach = smoothstep(phase, 0.24, 0.6);
-      const width = 1 - smoothstep(phase, 0.71, 0.95);
-      const radius = (0.31 + 1.5 * reach) * Math.sqrt(width);
-      sweepArc.scale.set(radius, 1.1 * width * reach, radius);
-      sweepArc.position.y = 1.08 - 0.09 * reach;
-      sweepArc.rotation.set(0.14 - 0.13 * reach, -3.5 + phase * 5.4, 0.2 - 0.35 * reach, "ZXY");
-    }
+    return joined && left && weight > 0 ? focus.lerpVectors(right, left.palm, 0.5) : right;
+  };
+
+  const slash = (palm: T.Vector3, phase: number) => {
+    const rise = smoothstep(phase, 0.29, 0.47);
+    const fade = 1 - smoothstep(phase, 0.5, 0.7);
+    const weight = rise * fade;
+    const reach = 0.94 * Math.sqrt(weight);
+    const turn = smoothstep(phase, 0.34, 0.66);
+    sweepArc.scale.set(reach, 0.43 * weight, reach);
+    sweepArc.rotation.set(-0.09, 0.26 + turn * 1.05, 0.24, "ZXY");
+    line.set(0, 0.38 * sweepArc.scale.y, 0.84 * reach).applyQuaternion(sweepArc.quaternion);
+    root.worldToLocal(sweepArc.position.copy(palm)).sub(line);
+
+    return weight;
   };
 
   return {
-    cue(motion: string, tint: number, seconds: number) {
-      duration = seconds;
+    light: casting.light,
+    radiance: casting.radiance,
+    connect: (target: T.Vector3, origin?: T.Vector3) => {
+      if (taper <= 0) {
+        return;
+      }
+
+      if (origin) {
+        root.worldToLocal(bridge.position.copy(origin));
+      }
+
+      root.worldToLocal(line.copy(target)).sub(bridge.position);
+      const distance = line.length();
+      bridge.visible = distance > 0.05 && distance < 5.5;
+      const width = taper * smoothstep(distance, 0.05, 0.91);
+      bridge.scale.set(width, width, distance);
+      bridge.quaternion.setFromUnitVectors(axis, line.normalize());
+    },
+    cue(motion: string, tint: number, action: string, seconds: number, source?: HandCast) {
+      casting.begin(action, motion, seconds, source);
       kind = motion;
       ink = tint;
+      joined = motion === "magic_2h_beam" && action !== "ward";
       spell.color.setHex(tint);
     },
-    draw(a: Fighter, time: number, phase: number, weight: number) {
+    draw(
+      a: Fighter,
+      time: number,
+      phase: number,
+      weight: number,
+      elapsed: number,
+      quiet: boolean,
+      trace: ReturnType<typeof retarget>["trace"],
+    ) {
       const crest = smoothstep(phase, 0, 0.26) * (1 - smoothstep(phase, 0.49, 0.92));
 
       const lift = a.doubleJumped
         ? Math.sin(Math.PI * smoothstep(1 - a.air / jumpTime, 0, 0.62))
         : 0;
 
-      const both = kind.startsWith("magic_2h");
+      const study = trace.intensity > 0;
+      const both = study ? trace.both : kind.startsWith("magic_2h");
+
+      if (study) {
+        spell.color.setHex(color);
+      }
+
       const sweep = kind === "magic_1h_sweep";
-      const up = kind === "magic_1h_upward";
-      const slam = kind === "magic_2h_slam";
-
-      const pitch = up ? -1.34 : -0.22;
-      const elapsed = phase * duration;
       const primary = sweep || kind === "magic_1h_forward";
-      bridge.visible = primary && elapsed < 0.16 && weight > 0;
-      encircle(sweep, phase);
+      bridge.visible = false;
+      taper = primary && weight > 0 ? 1 - smoothstep(elapsed, 0.091, 0.16) : 0;
+      sweepArc.visible = sweep && phase > 0.29 && phase < 0.7;
 
-      for (const { aura, hand, scale, side, brush, air } of pair) {
+      const drawPalm = ({ aura, hand, scale, side, palm, trail, air }: (typeof pair)[number]) => {
         const power = side < 0 || both ? weight : 0;
-        const size = (0.18 + 0.025 * Math.sin(time * 4) + power * (0.17 + 0.47 * crest)) * scale;
+        const accent = side < 0 || both ? trace.intensity : 0;
+
+        const size =
+          (0.18 + 0.025 * Math.sin(time * 4) + 0.135 * accent + power * (0.13 + 0.32 * crest)) *
+          scale;
+
         aura.scale.setScalar(size);
         aura.material.color.setHex(power > 0 ? ink : color);
-        brush.visible = crest * power > 0.015;
+        const launch = side < 0 && taper > 0;
 
-        const launch = side < 0 && bridge.visible;
-
-        if (brush.visible || launch) {
-          hand.localToWorld(brush.position.set(0, 0.09 * scale, 0));
-          root.worldToLocal(brush.position);
+        if (side < 0 || both) {
+          hand.localToWorld(palm.copy(aura.position));
         }
+
+        if (side < 0) {
+          casting.draw(center(palm, weight), elapsed, weight, quiet);
+
+          if (study) {
+            casting.radiance.copy(spell.color).multiplyScalar(accent * (quiet ? 0.17 : 0.45));
+          }
+        }
+
+        const arcWeight = side < 0 && sweepArc.visible ? slash(palm, phase) : 0;
+        const follow = primary ? 0.54 - 0.16 * smoothstep(elapsed, 0.101, 0.21) : 0.92;
+        const sizeOfTrail = (0.105 - 0.076 * arcWeight) * follow * (1 - 0.5 * Number(quiet));
+
+        const width = study
+          ? 0.065 * accent * (quiet ? 0.45 : 1)
+          : sizeOfTrail * Math.sqrt(power) * (0.5 + 0.5 * crest);
+
+        trail(palm, study ? trace.elapsed : elapsed, width);
 
         if (launch) {
-          bridge.position.copy(brush.position);
-          line.set(0, 1.12, 0.59 + elapsed * 19).sub(bridge.position);
-          const taper = 1 - smoothstep(elapsed, 0.091, 0.16);
-          bridge.scale.set(taper, taper, line.length());
-          bridge.quaternion.setFromUnitVectors(axis, line.normalize());
-        }
-
-        if (brush.visible) {
-          const span = sweep ? 1.43 : 1.1;
-          const length = (both ? 0.97 : span) * Math.sqrt(power) * crest;
-          brush.scale.set(side * length, length, length);
-          brush.rotation.set(
-            slam ? 1.23 : pitch,
-            sweep ? 0.4 + 1.52 * phase : side * (0.48 - phase),
-            side * -0.11,
-            "YXZ",
-          );
+          root.worldToLocal(bridge.position.copy(palm));
         }
 
         air.visible = lift > 0.015;
@@ -215,6 +322,10 @@ export const brushStrokes = (root: T.Group, hands: Palm[], color: number) => {
           air.rotation.set(-0.42, -theta, 0.15, "YXZ");
           air.scale.set(-side * lift, 0.7 * lift, -side * lift);
         }
+      };
+
+      for (const hand of pair) {
+        drawPalm(hand);
       }
     },
   };

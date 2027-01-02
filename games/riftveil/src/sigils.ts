@@ -1,6 +1,6 @@
 import { obstruction, cover } from "./arena.ts";
 import * as T from "three";
-import { spellsFor } from "./heroes.ts";
+import { isGroundSpell, spellsFor } from "./heroes.ts";
 import type { Fighter } from "./sim.ts";
 import type { sight } from "./aim.ts";
 
@@ -23,11 +23,11 @@ const sigil = (scene: T.Scene, radius: number, tint: number) => {
  float r=length(v), a=atan(v.y,v.x);
  float segment=abs(fract(a*1.90986+clock*.036)-.5);
  float cut=smoothstep(.09,.13,segment);
- float rim=line(r-.992,.004);
+ float rim=line(r-.992,.005)*smoothstep(.03,.085,segment);
  float marks=line(r-.935,.003)*cut+line(r-.961,.011)*step(.78,cos(a*72.+clock*1.357));
  float gems=line(abs(r-.89)+segment*.46-.048,.005);
  float core=line(r-.055,.005)+line(r-.115,.006)*step(.3,cos(a*4.-clock));
- float haze=step(r,1.)*(.055+.21*pow(r,7.));
+ float haze=step(r,1.)*(.018+.135*pow(r,7.));
  float glyph=clamp(rim+.64*marks+gems+core,0.,1.);
  gl_FragColor=vec4(mix(tint,vec3(1.),.55*glyph),intensity*(glyph+haze));
  #include <colorspace_fragment>
@@ -42,7 +42,11 @@ const sigil = (scene: T.Scene, radius: number, tint: number) => {
 };
 
 export const previews = (scene: T.Scene) => {
-  const rings = [sigil(scene, 1, 0x43_d8_ff), sigil(scene, 1, 0xbb_83_ff)];
+  const rings = [
+    sigil(scene, 1, 0x43_d8_ff),
+    sigil(scene, 1, 0xbb_83_ff),
+    sigil(scene, 1, 0xff_b5_50),
+  ];
 
   const path = new T.Mesh(
     new T.PlaneGeometry(0.034, 1),
@@ -79,14 +83,15 @@ export const previews = (scene: T.Scene) => {
         continue;
       }
 
-      const aimed = ["storm", "vortex", "meteor"].includes(spell.kind);
+      const aimed = isGroundSpell(spell.kind);
       const offset = aimed ? look.range : 0;
       ring.color.value.setHex(spell.color);
       ring.plane.position.set(a.x + dx * offset, 0.034 + index * 0.006, a.z + dz * offset);
       ring.plane.scale.setScalar(spell.radius);
       ring.clock.value = aimed ? -t : t;
-      const brightness = look.focus ? 1 : 0.84;
-      ring.intensity.value = aimed ? brightness : 0.55;
+      const brightness = look.focus ? 0.95 : 0.57;
+      const aroundPlayer = look.focus ? 0.43 : 0.24;
+      ring.intensity.value = aimed ? brightness : aroundPlayer;
     }
 
     const distance = (angle: number) => {

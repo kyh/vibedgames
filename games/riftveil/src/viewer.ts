@@ -3,7 +3,7 @@ import type { Clip, Profile } from "@vibedgames/animation-lab";
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { jumpHeight, jumpTime } from "./arena.ts";
-import { releasePhase } from "./casting.ts";
+import { castDuration } from "./casting.ts";
 import { heroes } from "./heroes.ts";
 import { fighter } from "./regalia.ts";
 import { hitTime } from "./reaction.ts";
@@ -17,8 +17,6 @@ const FULL_SPEED = 5.6;
 const WALK_SPEED = 1.5;
 const DASH_SPEED = 27;
 const DASH_TIME = 0.17;
-const BOLT_TIME = 0.44;
-const SPELL_TIME = 0.82;
 
 type Model = ReturnType<typeof fighter>;
 
@@ -89,7 +87,9 @@ const gait = (
   } satisfies Move;
 };
 
-const cast = (id: string, label: string, seconds: number, velocity?: readonly [number, number]) => {
+const cast = (model: Model, id: string, label: string, velocity?: readonly [number, number]) => {
+  const seconds = id === "blink" ? 0.3 : castDuration(id);
+
   const move: Move = {
     id: velocity ? `${id}-running` : id,
     label: velocity ? `${label}, running` : label,
@@ -99,7 +99,7 @@ const cast = (id: string, label: string, seconds: number, velocity?: readonly [n
       play(id, seconds);
     },
     events: [
-      { time: seconds * releasePhase, label: "Release pose" },
+      { time: model.release(id, seconds), label: "Release pose" },
       { time: seconds, label: "Cast ends" },
     ],
   };
@@ -111,7 +111,8 @@ const cast = (id: string, label: string, seconds: number, velocity?: readonly [n
   return move;
 };
 
-const movesOf = (hero: number, cycle: Model["cycle"]) => {
+const movesOf = (hero: number, model: Model) => {
+  const { cycle } = model;
   const slant = FULL_SPEED * Math.SQRT1_2;
   const spell = heroes[hero]?.spells[0].name ?? "Bolt";
 
@@ -179,10 +180,10 @@ const movesOf = (hero: number, cycle: Model["cycle"]) => {
       },
       events: [{ time: DASH_TIME, label: "Dash ends" }],
     },
-    cast("flare", spell, BOLT_TIME),
-    cast("flare", spell, BOLT_TIME, [0, FULL_SPEED]),
-    cast("nova", "Signature cast", SPELL_TIME),
-    cast("storm", "Ground cast", SPELL_TIME),
+    cast(model, "flare", spell),
+    cast(model, "flare", spell, [0, FULL_SPEED]),
+    cast(model, "nova", "Signature cast"),
+    cast(model, "storm", "Ground cast"),
     {
       id: "hit",
       label: "Hit",
@@ -200,11 +201,11 @@ const movesOf = (hero: number, cycle: Model["cycle"]) => {
   ];
 
   if (heroes[hero]?.spells[1].kind === "blink") {
-    moves.push({ ...cast("blink", "Blink arrival", 0.3), group: "Evade" });
+    moves.push({ ...cast(model, "blink", "Blink arrival"), group: "Evade" });
   }
 
   if (heroes[hero]?.spells.some((skill) => skill.kind === "ward") === true) {
-    moves.push(cast("ward", "Ward", SPELL_TIME));
+    moves.push(cast(model, "ward", "Ward"));
   }
 
   return moves;
@@ -425,7 +426,7 @@ export const startViewer = () => {
 
   const clipsOf = (hero: number) => {
     const clips =
-      catalog.get(hero) ?? movesOf(hero, modelOf(hero).cycle).map((move) => clipOf(hero, move));
+      catalog.get(hero) ?? movesOf(hero, modelOf(hero)).map((move) => clipOf(hero, move));
 
     catalog.set(hero, clips);
 

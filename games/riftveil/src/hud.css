@@ -178,6 +178,54 @@
   font-size: 1.15em;
   text-shadow: var(--shadow);
 }
+#threat {
+  position: absolute;
+  top: 33%;
+  left: 50%;
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font-size: 1.02em;
+  padding: 0.28em 1.15em 0.45em;
+  background: linear-gradient(100deg, #5c1825, #231326 35% 80%, #631e2a);
+  border-top: 1px solid #ff9876;
+  clip-path: polygon(0 0, 100% 0, 95% 100%, 5% 100%);
+  z-index: 1;
+  color: #fff0d0;
+}
+#threat svg {
+  width: 1.15em;
+  fill: currentColor;
+  color: #ff9b6c;
+}
+#threat span {
+  color: #ffbc91;
+  font-variant-numeric: tabular-nums;
+  min-width: 2.5em;
+}
+#threat strong {
+  border-left: 1px solid #ff98768a;
+  padding-left: 0.48em;
+  color: #ffdb73;
+}
+#threat:not([data-dodge]) strong {
+  display: none;
+}
+#threat[data-dodge]:not([hidden]) ~ #vitals #spells button:nth-child(2) {
+  filter: drop-shadow(0 0 0.27em #ffaf38);
+}
+#threat[data-dodge]:not([hidden]) ~ #vitals #spells button:nth-child(2)::after {
+  background: #ffdb73;
+}
+#threat i {
+  position: absolute;
+  inset: auto 5% 0;
+  height: 0.21em;
+  transform-origin: left;
+  background: #ff8b55;
+  box-shadow: 0 0 5px #ff3818;
+}
 #sight {
   top: 50%;
   translate: -50% -50%;
@@ -194,22 +242,39 @@
   position: absolute;
   left: 50%;
   translate: -50%;
-  font-size: 0.75em;
+  padding: 0.07em 0.44em;
+  background: #140f24b5;
+  border-radius: 0.24em;
+  font-size: 0.86em;
   text-shadow: var(--shadow);
 }
 .enemy {
   position: absolute;
+  top: 0;
+  left: 0;
   transform: translate(-50%, -100%);
   text-shadow: var(--shadow);
-  font-size: 0.76em;
+  font-size: 0.85em;
   text-align: center;
-  width: 3.5em;
+  width: 4.15em;
+  filter: drop-shadow(0 1px 1px #160e21b0);
+}
+.enemy b {
+  display: inline-block;
+  min-width: 1.55em;
+  line-height: 1.32;
+  background: #160e21db;
+  clip-path: polygon(0 100%, 12% 0, 88% 0, 100% 100%);
+}
+.enemy.low:after {
+  border-color: #ffb591;
+  color: #ff6245;
 }
 .enemy:after {
   content: "";
   display: block;
-  height: 0.28em;
-  background: linear-gradient(to right, currentColor var(--hp), #24161d var(--hp));
+  height: 0.38em;
+  background: linear-gradient(to right, currentColor var(--hp), #261729 var(--hp));
   border: 1px solid #251722;
   clip-path: var(--edge);
 }
@@ -325,6 +390,8 @@
 }
 #reserve {
   font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 #bar {
   position: relative;
@@ -504,6 +571,11 @@
     top: 16%;
   }
 }
+@media (pointer: fine) and (min-width: 681px) and (max-width: 930px) {
+  #notice {
+    left: 66%;
+  }
+}
 @media (pointer: coarse), (max-width: 680px) {
   #spells {
     position: fixed;
@@ -585,7 +657,7 @@
   }
   #hud #spells {
     bottom: 5%;
-    gap: clamp(7px, 3.2vw, 17px);
+    gap: clamp(5px, 1.65vw, 12px);
   }
   #spells button {
     width: min(13vw, 58px);
@@ -614,4 +686,61 @@
     left: 22%;
     bottom: 8%;
   }
+}
+
+#conditions {
+  position: absolute;
+  bottom: calc(100% + 0.56em);
+  display: flex;
+  gap: 0.26em;
+  white-space: nowrap;
+  font-size: clamp(11px, 0.86em, 17px);
+}
+#conditions span {
+  background: #1e1421ea;
+  clip-path: var(--edge);
+  padding: 0.28em 0.55em;
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+}
+#conditions svg {
+  width: 1.2em;
+  height: 1.2em;
+  fill: currentColor;
+}
+#conditions b {
+  font-variant-numeric: tabular-nums;
+  color: #fff4db;
+}
+#burn,
+.signs .burn {
+  color: #ffac64;
+}
+#chill,
+.signs .chill {
+  color: #83edff;
+}
+#shock,
+.signs .shock {
+  color: #e7beff;
+}
+@media (pointer: coarse), (max-width: 680px) {
+  #conditions {
+    top: calc(100% + 0.26em);
+    bottom: auto;
+  }
+}
+
+.signs {
+  display: inline-flex;
+  position: absolute;
+  margin-left: 0.2em;
+  white-space: nowrap;
+  filter: drop-shadow(0 1px 2px #120c16);
+}
+.signs svg {
+  width: 1.13em;
+  height: 1.13em;
+  fill: currentColor;
 }

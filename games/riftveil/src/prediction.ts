@@ -16,14 +16,20 @@ export class GuestMotion {
     historyMs: 1500,
   });
   private body: Fighter | undefined;
+  private previous: Fighter | undefined;
   private elapsed = 0;
   private lastEvent = 0;
   private pending: Input | undefined;
   private readonly history: { t: number; input: Input }[] = [];
 
+  get playback() {
+    return this.previous && { previous: this.previous, fraction: this.elapsed / dt };
+  }
+
   clear() {
     this.correction.clear();
     this.body = undefined;
+    this.previous = undefined;
     this.pending = undefined;
     this.elapsed = 0;
     this.lastEvent = 0;
@@ -71,6 +77,7 @@ export class GuestMotion {
 
     if (blink || obstruction(current, replay, world.coverHp, 0.449) > -1) {
       this.correction.clear();
+      this.previous = undefined;
       resolveCover(replay, world.coverHp);
       this.body = replay;
 
@@ -102,7 +109,15 @@ export class GuestMotion {
         this.history.shift();
       }
 
+      this.previous = { ...body };
       predictMotion(body, sample, dt, world.coverHp);
+
+      if (
+        spellsFor(body.kit)[1].kind === "blink" &&
+        (at(body.cd, 1) > at(this.previous.cd, 1) || body.escapeCd > this.previous.escapeCd)
+      ) {
+        this.previous = undefined;
+      }
 
       sample =
         input.dashTap === true || input.jump === true
@@ -130,6 +145,11 @@ export class GuestMotion {
       fx,
       fz,
       dash,
+      burn: body.burn,
+      burnOwner: body.burnOwner,
+      burnTick: body.burnTick,
+      chill: body.chill,
+      shock: body.shock,
       air,
       airStart: body.airStart,
       doubleJumped: body.doubleJumped,
