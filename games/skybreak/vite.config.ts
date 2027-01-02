@@ -3,7 +3,6 @@ import { defineConfig } from "vite";
 export default defineConfig({
   base: "./",
   server: { port: 5202 },
-  build: { rolldownOptions: { input: { rift: "index.html", classic: "classic.html" } } },
   plugins: [
     {
       name: "local-party",

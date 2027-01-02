@@ -8,8 +8,6 @@
     "routeTree.gen.ts",
     "games/farm/public/assets",
     "games/skybreak/public/assets",
-    "games/skybreak/public/engine",
-    "games/skybreak/public/rules",
     "apps/cli/assets/rebuild-object"
   ],
   "experimentalSortPackageJson": {}

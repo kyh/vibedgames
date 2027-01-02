@@ -88,6 +88,8 @@ body .rift-remote,
   gap: 6px;
 }
 #shell #rift-actions button {
+  position: static;
+  height: auto;
   display: grid;
   place-items: center;
   width: clamp(36px, 3.4vw, 60px);

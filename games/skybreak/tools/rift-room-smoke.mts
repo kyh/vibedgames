@@ -4,7 +4,7 @@ import { setInterval } from "node:timers/promises";
 
 import { MultiplayerClient } from "@vibedgames/multiplayer";
 
-import { RiftRoom } from "../src/rift/room.ts";
+import { DUEL_UNAVAILABLE, duelsDisabled, RiftRoom } from "../src/rift/room.ts";
 
 const online = { skip: process.env.SKYBREAK_ONLINE !== "1" };
 const choice = { fighter: "kira", stage: 3 };
@@ -25,6 +25,40 @@ const until = async (rooms: RiftRoom[], ready: () => boolean) => {
     assert.ok(performance.now() < deadline, `Timed out waiting for ${String(ready)} (${status})`);
   }
 };
+
+test("playtest and offline sessions block both lobby requests and direct rooms", async (t) => {
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, "location");
+  });
+
+  const lookup = Promise.resolve(Response.json({ room: "skybreak-rift-v1-12345678" }));
+  const fetch = t.mock.method(globalThis, "fetch", async () => await lookup);
+  const { signal } = new AbortController();
+  const attempts: Promise<void>[] = [];
+
+  for (const search of ["?test=1", "?test=1&offline=0", "?offline", "?offline=1"]) {
+    Object.defineProperty(globalThis, "location", { configurable: true, value: { search } });
+    assert.equal(duelsDisabled(), true);
+
+    for (const kind of ["quick", "create", "join"] as const) {
+      attempts.push(
+        assert.rejects(RiftRoom.open({ ...choice, kind, code: "ABC123" }, signal), /disabled/u),
+      );
+    }
+  }
+
+  await Promise.all(attempts);
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+test("a lobby outage signals a bot match", async (t) => {
+  const lookup = Promise.resolve(new Response(null, { status: 503 }));
+  t.mock.method(globalThis, "fetch", async () => await lookup);
+  await assert.rejects(
+    RiftRoom.open({ ...choice, kind: "quick" }, new AbortController().signal),
+    (error) => error === DUEL_UNAVAILABLE,
+  );
+});
 
 test("Rift rejects invalid codes, fighters and stages before dialing", async () => {
   const { signal } = new AbortController();
@@ -64,7 +98,7 @@ test("quick match rejects a private room returned by the lobby", async (t) => {
 
   await assert.rejects(
     RiftRoom.open({ ...choice, kind: "quick" }, new AbortController().signal),
-    /duel server/u,
+    /Invalid room/u,
   );
 });
 
@@ -74,6 +108,10 @@ const play = async (host: RiftRoom, guest: RiftRoom) => {
   assert.equal(host.status, "preparing");
   guest.ready();
   await until([host, guest], () => host.status === "playing" && guest.status === "playing");
+  assert.ok(host.playerId !== null && guest.playerId !== null);
+  assert.notEqual(host.playerId, guest.playerId);
+  assert.equal(host.rivalId, guest.playerId);
+  assert.equal(guest.rivalId, host.playerId);
 };
 
 const receive = async (receiver: RiftRoom, sender: RiftRoom, count: number) => {
@@ -112,6 +150,7 @@ test(
     const extra = await RiftRoom.open({ ...choice, code, kind: "join" }, signal);
     await until([...pair, extra], () => extra.status === "error");
     assert.match(extra.message, /two players/u);
+    assert.equal(extra.unavailable, false);
 
     await play(host, guest);
     const client = updates.mock.calls[1]?.this;
@@ -130,10 +169,15 @@ test(
 
     const owner = updates.mock.calls[0]?.this;
     assert.ok(owner instanceof MultiplayerClient);
+    const ids = pair.map((room) => room.playerId);
     owner.dropConnection();
     await until(pair, () => host.reconnecting && guest.reconnecting);
     owner.redial();
     await until(pair, () => !host.reconnecting && !guest.reconnecting);
+    assert.deepEqual(
+      pair.map((room) => room.playerId),
+      ids,
+    );
     assert.deepEqual(
       pair.map((room) => room.side),
       [0, 1],
@@ -157,8 +201,32 @@ test(
     guest.close();
     await until([host], () => host.status === "error");
     assert.match(host.message, /disconnected/u);
+    assert.equal(host.unavailable, false);
+
+    for (const room of pair) {
+      assert.equal(room.playerId, null);
+      assert.equal(room.rivalId, null);
+    }
   },
 );
+
+test("joining a missing room never launches a bot or leaves a room behind", online, async (t) => {
+  const controller = new AbortController();
+  t.after(() => {
+    controller.abort();
+  });
+  const code = crypto.randomUUID().slice(0, 6);
+
+  const tryMissing = async () => {
+    const missing = await RiftRoom.open({ ...choice, code, kind: "join" }, controller.signal);
+    await until([missing], () => missing.status === "error");
+    assert.match(missing.message, /not found/u);
+    assert.equal(missing.unavailable, false);
+  };
+
+  await tryMissing();
+  await tryMissing();
+});
 
 test("quick match pairs two Rift players and honors the host's arena", online, async (t) => {
   const controller = new AbortController();

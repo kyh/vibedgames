@@ -1,8 +1,11 @@
-import { isOfflineRequested } from "@vibedgames/multiplayer";
+import { createRollback } from "../engine/rollback.js";
+import { loadEngine } from "./graphics.ts";
+import { installPlaytest } from "./playtest.ts";
+import "../engine/style.css";
+import "../engine/menus.css";
 import { installOffline } from "./offline.ts";
-import { RiftRoom } from "./room.ts";
+import { DUEL_UNAVAILABLE, duelsDisabled, RiftRoom } from "./room.ts";
 import { connect } from "./session.ts";
-import type { Engine } from "./session.ts";
 import "./rift.css";
 import "./duel.css";
 import { roster } from "./roster.ts";
@@ -45,18 +48,7 @@ for (const key of ["keydown", "keyup"]) {
   );
 }
 
-declare global {
-  var skybreakRift: Engine;
-}
-
-const path = new URL("engine/main.js", document.baseURI).href;
-
-await import(
-  /* @vite-ignore */
-  path
-);
-
-const client = globalThis.skybreakRift;
+const client = await loadEngine();
 const shell = element("shell");
 const picks = element("duel-picks");
 const status = element("duel-status");
@@ -166,7 +158,22 @@ const lost = (message: string) => {
   lobby(message);
 };
 
-const follow = (duel: RiftRoom, signal: AbortSignal) => {
+const practiceDuel = () => {
+  leave();
+  const { fighter } = choice;
+  const rival = roster.find((id) => id !== fighter) ?? "thorn";
+  notice.textContent = "Server unavailable · Playing against CPU";
+  notice.hidden = false;
+  client.bot({ fighter, rival, stage: Number(arena.value) });
+  window.setTimeout(() => {
+    if (!room) {
+      notice.hidden = true;
+    }
+  }, 5000);
+};
+
+const follow = (duel: RiftRoom, signal: AbortSignal, quick: boolean) => {
+  notice.textContent = "Reconnecting…";
   let round = 0;
   let hooks: ReturnType<typeof connect> | null = null;
 
@@ -181,7 +188,7 @@ const follow = (duel: RiftRoom, signal: AbortSignal) => {
       await client.bring(match.fighters);
 
       if (!signal.aborted) {
-        hooks = connect(duel, client.rollback(match, duel.side), fail);
+        hooks = connect(duel, createRollback(match, duel.side), fail);
         duel.ready();
         status.textContent = "Waiting for your rival to load…";
       }
@@ -211,7 +218,11 @@ const follow = (duel: RiftRoom, signal: AbortSignal) => {
     notice.hidden = !reconnecting || dialog.open;
 
     if (duel.status === "error") {
-      fail(duel.message);
+      if (quick && duel.unavailable && !playing) {
+        practiceDuel();
+      } else {
+        fail(duel.message);
+      }
     } else if (reconnecting) {
       status.textContent = "Reconnecting…";
     } else if (duel.status === "waiting") {
@@ -272,10 +283,12 @@ const search = async (kind: "quick" | "join" | "create") => {
 
     if (!signal.aborted) {
       room = duel;
-      follow(duel, signal);
+      follow(duel, signal, kind === "quick");
     }
   } catch (error) {
-    if (!signal.aborted) {
+    if (!signal.aborted && kind === "quick" && error === DUEL_UNAVAILABLE) {
+      practiceDuel();
+    } else if (!signal.aborted) {
       lobby(error instanceof Error ? error.message : "Couldn't connect. Please try again.");
     }
   }
@@ -292,16 +305,12 @@ duelButton.addEventListener("click", () => {
   void openDuel();
 });
 
-if (isOfflineRequested()) {
+if (duelsDisabled()) {
   duelButton.hidden = true;
   duelButton.classList.remove("cur");
   element("online").classList.add("cur");
   element("menuhint").textContent = "One stock each. Start at 80% and race the clock.";
 }
-
-element("classic").addEventListener("click", () => {
-  location.assign(`./classic.html${location.search}`);
-});
 
 element("duel-create").addEventListener("click", () => {
   void search("create");
@@ -347,3 +356,5 @@ new MutationObserver(() => {
 window.addEventListener("pagehide", leave);
 
 installOffline(client);
+
+installPlaytest(client, () => room);

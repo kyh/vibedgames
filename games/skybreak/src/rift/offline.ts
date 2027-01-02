@@ -1,4 +1,7 @@
 import {
+  createMuteSetting,
+  createSoundToggle,
+  readStored,
   notifyGameStarted,
   pauseGame,
   resumeGame,
@@ -39,44 +42,54 @@ const title = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 const time = (seconds: number) => `${seconds.toFixed(2)}s`;
 
 const installSound = ({ audio }: Client) => {
-  const icon = node("rift-sound");
+  const saved = createMuteSetting("skybreak");
   const other = node("rift-pause-sound");
+  const levels = "skybreak:levels";
 
   const draw = () => {
-    icon.title = audio.silent ? "Turn on sound" : "Mute sound";
-    icon.setAttribute("aria-label", icon.title);
-
-    const waves = audio.silent
-      ? '<path d="m16 9 6 6m0-6-6 6"/>'
-      : '<path d="M16 8q4 4 0 8m3-11q7 7 0 14"/>';
-
-    icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M2 9h4l6-5v16l-6-5H2Z"/>${waves}</svg>`;
     other.textContent = audio.silent ? "Sound Off" : "Sound On";
-  };
 
-  let last = [0.82, 0.54, 0.45, 0.74];
-
-  const toggle = () => {
-    if (audio.silent) {
-      audio.volume(...last);
-      audio.unlock();
-    } else {
-      const { sfx, music, crowd, voice } = audio.volume();
-      last = [sfx, music, crowd, voice];
-      audio.volume(0, 0, 0, 0);
+    if (saved.get() !== audio.silent) {
+      saved.set(audio.silent);
     }
-
-    draw();
   };
 
-  icon.addEventListener("click", toggle);
-  other.addEventListener("click", toggle);
+  const mute = {
+    get: () => audio.silent,
+    set(muted: boolean) {
+      if (muted && !audio.silent) {
+        const { sfx, music, crowd, voice } = audio.volume();
+        writeStored(levels, [sfx, music, crowd, voice].join(","));
+        audio.volume(0, 0, 0, 0);
+      } else if (!muted && audio.silent) {
+        const prior = readStored(levels)?.split(",").map(Number);
+        audio.volume(
+          ...(prior?.length === 4 && prior.every(Number.isFinite)
+            ? prior
+            : [0.82, 0.54, 0.45, 0.74]),
+        );
+        audio.unlock();
+      }
+
+      draw();
+    },
+  };
+
+  if (readStored("skybreak:sound") !== null) {
+    mute.set(saved.get());
+  }
+
+  const icon = node("rift-sound");
+  const { button } = createSoundToggle(node("rift-actions"), { mute });
+  icon.replaceWith(button);
+  button.id = "rift-sound";
+  other.addEventListener("click", () => {
+    mute.set(!mute.get());
+  });
   node("volume").addEventListener(
     "click",
     () => {
-      if (audio.silent) {
-        toggle();
-      }
+      mute.set(false);
     },
     { capture: true },
   );
@@ -119,20 +132,13 @@ const installFullscreen = () => {
 };
 
 const qualityModes = {
-  flat: { label: "2D", next: "high" },
-  high: { label: "3D", next: "lite" },
-  lite: { label: "Lite", next: "flat" },
+  high: { label: "Full", next: "lite" },
+  lite: { label: "Lite", next: "high" },
 } as const;
-
-const readQuality = (settings: Window) => {
-  const raw = "riftQuality" in settings ? settings.riftQuality : "high";
-
-  return raw === "lite" || raw === "flat" ? raw : "high";
-};
 
 const installGraphics = () => {
   const graphics = node("rift-quality");
-  const mode = readQuality(window);
+  const mode = globalThis.riftQuality;
   const { label, next } = qualityModes[mode];
   graphics.textContent = label;
   graphics.title = `Switch to ${qualityModes[next].label} and reload`;

@@ -1,3 +1,5 @@
+import { readStored, writeStored } from "@repo/embed";
+
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 
 /** Rotate the lead each UTC day and change their rival each trip through the roster. */
@@ -23,20 +25,8 @@ export const dailyBlitz = <Hero extends string, Stage extends number | string>(
 
 const unsaved = new Map<string, string>();
 
-const readTime = (key: string) => {
-  if (unsaved.has(key)) {
-    return unsaved.get(key);
-  }
-
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-};
-
 export const bestBlitz = (key: string, day: string) => {
-  const [date, time] = readTime(key)?.split("/") ?? [];
+  const [date, time] = (unsaved.get(key) ?? readStored(key))?.split("/") ?? [];
   const seconds = Number(time);
 
   return date === day && Number.isFinite(seconds) && seconds > 0 ? seconds : null;
@@ -46,10 +36,9 @@ export const recordBlitz = (key: string, day: string, seconds: number) => {
   const best = Math.min(seconds, bestBlitz(key, day) ?? seconds);
   const value = `${day}/${best}`;
 
-  try {
-    localStorage.setItem(key, value);
+  if (writeStored(key, value)) {
     unsaved.delete(key);
-  } catch {
+  } else {
     unsaved.set(key, value);
   }
 

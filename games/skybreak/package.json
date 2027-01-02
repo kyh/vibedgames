@@ -9,6 +9,7 @@
     "dev": "VITE_PARTY_HOST=http://localhost:8787 vite",
     "preview": "vite preview",
     "test": "node --test \"tools/*-smoke.mts\"",
+    "test:online": "node tools/two-client.mts",
     "typecheck": "tsrs --noEmit"
   },
   "dependencies": {
@@ -19,7 +20,9 @@
   },
   "devDependencies": {
     "@kyh/tsconfig": "catalog:",
+    "@repo/smoke": "workspace:*",
     "@types/node": "catalog:",
+    "playwright-core": "^1.66.1",
     "tsrs": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:"

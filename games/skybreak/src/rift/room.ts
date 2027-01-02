@@ -8,6 +8,7 @@ import {
   RECONNECT_GRACE_MS,
 } from "@vibedgames/multiplayer";
 import type { JsonRecord, JsonValue, Player } from "@vibedgames/multiplayer";
+import { isPlaytestRequested } from "@vibedgames/playtest";
 import { roster } from "./roster.ts";
 
 const LOBBY = "skybreak-rift-v1";
@@ -21,7 +22,12 @@ const ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const FIGHTERS = new Set(roster);
 const DIAL_MS = 10_000;
 const LOADING_MS = 120_000;
-const UNREACHABLE = "Could not reach the duel server. Check your connection and try again.";
+
+export const DUEL_UNAVAILABLE = new Error(
+  "Could not reach the duel server. Check your connection and try again.",
+);
+
+export const duelsDisabled = () => isPlaytestRequested() || isOfflineRequested();
 
 interface Choice {
   fighter: string;
@@ -56,23 +62,17 @@ const reserve = async (signal: AbortSignal) => {
   const cancelled = Promise.withResolvers<never>();
 
   const stop = () => {
-    cancelled.reject(new Error(UNREACHABLE));
+    cancelled.reject(DUEL_UNAVAILABLE);
   };
 
   const timeout = setTimeout(stop, DIAL_MS);
   signal.addEventListener("abort", stop, { once: true });
 
   try {
-    const room = await Promise.race([quickMatch({ ...PARTY, lobby: LOBBY }), cancelled.promise]);
-
-    if (!room.startsWith(`${LOBBY}-`) || !/^[a-f0-9]{8}$/u.test(room.slice(LOBBY.length + 1))) {
-      throw new Error("Invalid room.");
-    }
-
-    return room;
-  } catch (error) {
+    return await Promise.race([quickMatch({ ...PARTY, lobby: LOBBY }), cancelled.promise]);
+  } catch {
     signal.throwIfAborted();
-    throw new Error(UNREACHABLE, { cause: error });
+    throw DUEL_UNAVAILABLE;
   } finally {
     clearTimeout(timeout);
     signal.removeEventListener("abort", stop);
@@ -90,6 +90,7 @@ export class RiftRoom {
   status: Status = "connecting";
   match: Match | null = null;
   message = "";
+  unavailable = false;
   rivalVoted = false;
   voted = false;
   private readonly client: MultiplayerClient;
@@ -111,7 +112,7 @@ export class RiftRoom {
   static async open(opts: Choice, signal: AbortSignal) {
     signal.throwIfAborted();
 
-    if (isOfflineRequested()) {
+    if (duelsDisabled()) {
       throw new Error("Online play is disabled. Choose a local mode.");
     }
 
@@ -130,6 +131,13 @@ export class RiftRoom {
     const room = quick ? await reserve(signal) : `${LOBBY}-private-${code.toLowerCase()}`;
     signal.throwIfAborted();
 
+    if (
+      quick &&
+      (!room.startsWith(`${LOBBY}-`) || !/^[a-f0-9]{8}$/u.test(room.slice(LOBBY.length + 1)))
+    ) {
+      throw new Error("Invalid room from the duel server.");
+    }
+
     return new RiftRoom(opts, signal, room, quick ? "" : code);
   }
 
@@ -140,6 +148,7 @@ export class RiftRoom {
     this.signal = signal;
     this.client = new MultiplayerClient({
       ...PARTY,
+      fallbackMs: DIAL_MS,
       lobby: opts.kind === "quick" ? LOBBY : undefined,
       room,
       onEvent: (name, data, from) => {
@@ -151,6 +160,14 @@ export class RiftRoom {
 
   get side() {
     return this.seat;
+  }
+
+  get playerId() {
+    return this.closed ? null : this.client.playerId;
+  }
+
+  get rivalId() {
+    return this.opponent || null;
   }
 
   get reconnecting() {
@@ -166,6 +183,7 @@ export class RiftRoom {
     this.deadline = 0;
     this.signal.removeEventListener("abort", this.cancel);
     this.queue.length = 0;
+    this.opponent = "";
     this.client.destroy();
   }
 
@@ -298,11 +316,7 @@ export class RiftRoom {
     } else if (this.status === "preparing" && this.prepared && peer.ready === round) {
       this.status = "playing";
       this.lastSeen = now;
-    } else if (
-      this.status === "playing" &&
-      peer.finished !== round &&
-      now - this.lastSeen > inputTimeout
-    ) {
+    } else if (this.status === "playing" && now - this.lastSeen > inputTimeout) {
       this.fail("Your rival stopped responding. Start another duel.");
     }
   }
@@ -348,11 +362,20 @@ export class RiftRoom {
       return;
     }
 
-    if (connectionStatus === "connecting" || connectionStatus === "offline") {
-      if (connectionStatus === "offline" || now - this.lastSeen > DIAL_MS) {
-        this.fail(UNREACHABLE);
-      }
+    if (this.client.room !== this.room) {
+      this.fail("That room already has two players.");
 
+      return;
+    }
+
+    if (connectionStatus === "offline") {
+      this.unavailable = this.status === "connecting";
+      this.fail(DUEL_UNAVAILABLE.message);
+
+      return;
+    }
+
+    if (connectionStatus === "connecting") {
       return;
     }
 
@@ -360,12 +383,6 @@ export class RiftRoom {
 
     if (connectionStatus === "reconnecting" || peer?.connected === false) {
       this.deadline ||= now + RECONNECT_GRACE_MS;
-
-      return;
-    }
-
-    if (this.client.room !== this.room) {
-      this.fail("That room already has two players.");
 
       return;
     }

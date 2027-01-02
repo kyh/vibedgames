@@ -1,3 +1,4 @@
+import type { PlaytestAdapter } from "./playtest.ts";
 import type { Client } from "./offline.ts";
 import type { RiftRoom } from "./room.ts";
 
@@ -5,7 +6,7 @@ type Match = NonNullable<RiftRoom["match"]>;
 
 type Side = RiftRoom["side"];
 
-interface Controls {
+export interface Controls {
   x: number;
   y: number;
   cx: number;
@@ -13,7 +14,7 @@ interface Controls {
   b: number;
 }
 
-interface Rollback {
+export interface Rollback {
   state: Client["game"];
   local: (frame: number, input: Controls) => void;
   remote: (packet: Uint8Array) => void;
@@ -25,12 +26,12 @@ interface Rollback {
   inputs: () => [Controls[], Controls[]];
 }
 
-export interface Engine extends Client {
+export interface Engine extends Client, PlaytestAdapter {
+  bot: (match: { fighter: string; rival: string; stage: number }) => void;
   release: () => void;
   stages: { name: string }[];
   before: () => Promise<void>;
   bring: (fighters: string[]) => Promise<void>;
-  rollback: (match: Match, side: Side) => Rollback;
   begin: (match: Match, side: Side, callbacks: ReturnType<typeof connect>) => void;
 }
 

@@ -79,7 +79,7 @@ export default defineConfig({
     ".playwright-mcp",
     "sandbox",
     "games/strikeforce/src/core/strikeforce-core.js",
-    "games/skybreak/public/engine",
+    "games/skybreak/src/engine/*.js",
   ],
   overrides: [
     {

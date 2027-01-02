@@ -25,8 +25,6 @@
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%23ffd83d'/></svg>"
     />
-    <link rel="stylesheet" href="/engine/style.css" />
-    <link rel="stylesheet" href="/engine/menus.css" />
     <script id="older">
       /* Phones with an older browser lack these. Each is added only where it is missing, before the game loads. */
       (function (g) {
@@ -118,6 +116,9 @@
       // No dependency on server profiles. Keep play available in storage-restricted frames.
       for (const key of ["localStorage", "sessionStorage"]) {
         try {
+          if (new URLSearchParams(location.search).get("test") === "1") {
+            throw new Error("Use temporary playtest storage");
+          }
           void window[key].length;
         } catch {
           const items = new Map();
@@ -136,35 +137,13 @@
           });
         }
       }
-      {
-        const q = new URLSearchParams(location.search);
-        const modes = ["flat", "lite", "high"];
-        let mode = modes.find((k) => q.has(k));
-        if (!mode)
-          try {
-            mode = localStorage.getItem("skybreak:rift-quality");
-          } catch {}
-        if (!modes.includes(mode)) {
-          const g = document.createElement("canvas").getContext("webgl2");
-          const debug = g?.getExtension("WEBGL_debug_renderer_info");
-          const device = debug ? g.getParameter(debug.UNMASKED_RENDERER_WEBGL) : "";
-          mode = !g
-            ? "flat"
-            : /swiftshader|llvmpipe|software|lavapipe/i.test(device)
-              ? "lite"
-              : "high";
-          g?.getExtension("WEBGL_lose_context")?.loseContext();
-        }
-        globalThis.riftQuality = mode;
-      }
     </script>
   </head>
   <body>
     <div id="rift-loader" role="status">
       <img alt="Skybreak" src="./art/logo.webp" /><span>Loading arena</span>
     </div>
-    <canvas id="view" aria-label="The game"></canvas
-    ><canvas id="flat" aria-label="The game, drawn flat" hidden></canvas>
+    <canvas id="view" aria-label="The game"></canvas>
     <header>
       <button id="me" title="6">You <b></b><kbd>6</kbd></button>
       <button id="foe" title="7">Opponent <b></b><kbd>7</kbd></button>
@@ -177,7 +156,6 @@
       <button id="speed" title="5">Speed <b></b><kbd>5</kbd></button>
       <button id="frame" title="B">Frame by Frame <b></b><kbd>B</kbd></button>
       <button id="spot" title="N">Start Spot <b></b><kbd>N</kbd></button>
-      <button id="look" title="J">Picture <b></b><kbd>J</kbd></button>
       <button id="panel" title="G">Keys <b></b><kbd>G</kbd></button>
       <button id="tricks" title="F">Techniques <b></b><kbd>F</kbd></button>
       <button id="reset" title="Enter">Reset<kbd>Enter</kbd></button>
@@ -288,7 +266,7 @@
           <nav id="tournav"></nav>
         </div>
         <p class="shelf">
-          <button id="classic">Classic 2D</button> <button id="controller">Controller</button>
+          <button id="controller">Controller</button>
           <button id="keyboard" class="keysonly">Keyboard</button>
           <button id="volume">Sounds</button> <button id="news">What's New</button>
           <button id="howto">How to Play</button> <button id="feedback">Feedback</button>

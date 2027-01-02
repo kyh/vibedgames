@@ -1381,9 +1381,15 @@ importers:
       '@kyh/tsconfig':
         specifier: 'catalog:'
         version: 1.4.1(typescript@7.1.2)
+      '@repo/smoke':
+        specifier: workspace:*
+        version: link:../../packages/smoke
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      playwright-core:
+        specifier: ^1.66.1
+        version: 1.66.1
       tsrs:
         specifier: 'catalog:'
         version: 7.1.0

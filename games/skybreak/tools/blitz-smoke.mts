@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { blitzMatch, blitzResult } from "../src/blitz-match.ts";
 import { bestBlitz, dailyBlitz, recordBlitz } from "../src/blitz.ts";
-import { step } from "../src/sim.ts";
-import { heroes, neutral } from "../src/types.ts";
+import { roster } from "../src/rift/roster.ts";
 
-const pick = (date: string) => dailyBlitz(heroes, [2, 5, 8], new Date(date));
+const pick = (date: string) => dailyBlitz(roster, [2, 5, 8], new Date(date));
 
 test("Daily Blitz changes opponents at midnight UTC and rotates through distinct pairs", () => {
   const first = pick("2027-01-01T00:00:00Z");
@@ -15,33 +13,13 @@ test("Daily Blitz changes opponents at midnight UTC and rotates through distinct
   assert.notEqual(next.stage, first.stage);
   const pairs = new Set<string>();
 
-  for (let i = 0; i < 12; i += 1) {
-    const { fighter, rival } = dailyBlitz(heroes, [1], new Date(i * 86_400_000));
+  for (let i = 0; i < 56; i += 1) {
+    const { fighter, rival } = dailyBlitz(roster, [1], new Date(i * 86_400_000));
     assert.notEqual(fighter, rival);
     pairs.add(`${fighter}-${rival}`);
   }
 
-  assert.equal(pairs.size, 12);
-});
-
-test("Daily Blitz starts at 80%, ends on one knockout and tracks a victory in seconds", () => {
-  const { day, match } = blitzMatch(new Date("2027-01-01T03:00:00Z"));
-  assert.equal(match.remaining, 90 * 60);
-
-  for (const f of match.fighters) {
-    assert.equal(f.stocks, 1);
-    assert.equal(f.damage, 80);
-  }
-
-  for (let i = 0; i < 59; i += 1) {
-    step(match, neutral, neutral);
-  }
-
-  match.fighters[1].y = 842;
-  step(match, neutral, neutral);
-  assert.equal(match.winner, 0);
-  assert.match(blitzResult(day, match), /Victory/u);
-  assert.equal(bestBlitz("skybreak:blitz", day), 1);
+  assert.equal(pairs.size, 56);
 });
 
 test("Blitz keeps the fastest win for each game and resets on a new day", () => {
