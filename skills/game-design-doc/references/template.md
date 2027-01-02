@@ -241,6 +241,10 @@ Each one ends in something a person can play. One heading for each:
 - **Skills:** the ones to open for this milestone, in the order they are needed.
 - **Proof:** what the builder runs, and the result that counts as a pass. Then, on its
   own line, what only people can show. The builder reports that part as open and goes on.
+  M1 has three passes that weigh the same: dull play doesn't win as well as good play; a
+  fresh agent who has read nothing plays it, or watches it played, and can say within 30
+  seconds what the goal is and what the main action does; and that agent would go again
+  because the action itself feels good. Without people at hand, that agent is the newcomer.
 - **If it fails:** what is changed or cut. For M1: what would end the project.
 ```
 
