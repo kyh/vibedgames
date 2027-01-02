@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0 — 2027-01-02
+
+- Changed: the stick's base slides along with a thumb that runs past its edge,
+  so turning back after a long drag is a short move. `stick: { locked: true }`
+  keeps the old fixed base.
+- Added: a faint stick shows until the first use, then nothing is drawn unless a
+  thumb is down. `stick.hint` places it, or `false` turns it off. Hide the
+  overlay on menus with `setVisible(false)`, or the hint shows there.
+- Added: `dir4` and `dir8` on `StickState`. They, `stickDirection4()` and
+  `stickDirection8()` hold steady when the stick rests near a diagonal, for touch
+  sticks and physical controllers.
+- Changed: a dark edge around the stick, so it reads on pale backgrounds.
+- **Breaking:** `getStickLayout()` replaces `getStickGeometry()`, and the
+  `StickLayout` type replaces `StickGeometry`. It also returns the hint; check
+  `active` for a thumb.
+- **Breaking:** `visible` defaults to `"coarse"` instead of `"touch"`, so the
+  controls show on a phone before the first tap.
+
 ## 0.1.5 — 2026-12-30
 
 - Added: `render.label` on the Phaser adapter sets the button labels'
