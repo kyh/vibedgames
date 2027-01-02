@@ -120,7 +120,7 @@ export const commandGroups: TableGroup[] = [
       ["`vg references get`", "Copy a prefab or a model into the game, or open a capture"],
       [
         "`vg playtest`",
-        "Have a model play the game and report; or drive the browser by hand with `open`, `click`, `screenshot` and more",
+        "Have a model play the game and report. With a verb (`open`, `click`, `screenshot`…), drive the browser by hand",
       ],
       ["`vg animation`", "Check and film clips in the game's Animation Lab viewer"],
       ["`vg job status`", "Follow a long-running job, fetch its result or cancel it"],

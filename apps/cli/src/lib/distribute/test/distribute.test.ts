@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { on } from "node:events";
+import { on, once as nextEvent } from "node:events";
 import {
   existsSync,
   mkdirSync,
@@ -9,6 +9,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { createServer } from "node:net";
 import path from "node:path";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -43,6 +44,23 @@ const vg = (cwd: string, ...args: string[]) => {
   });
 
   return { code: res.status, stderr: res.stderr, stdout: res.stdout };
+};
+
+const bind = async (port: number) => {
+  const server = createServer().listen(port, "127.0.0.1");
+  await nextEvent(server, "listening");
+
+  return server;
+};
+
+const freePort: () => Promise<number> = async () => {
+  const game = await bind(0);
+  const { port } = z.object({ port: z.number() }).parse(game.address());
+  const page = await bind(port + 1).catch(() => null);
+  game.close();
+  page?.close();
+
+  return page === null ? await freePort() : port;
 };
 
 const OPEN: PortalLimits = {
@@ -370,7 +388,7 @@ test("the preview serves the zip under a folder, with the portal's CSP and the S
     "index.html": new TextEncoder().encode(`<head><script src="${YT_SDK.script}"></script></head>`),
   });
 
-  const port = 20_000 + Math.floor(Math.random() * 20_000);
+  const port = await freePort();
   const preview = await startPreview({ port, portal: youtube, zip });
   t.after(async () => {
     await preview.close();
@@ -392,7 +410,7 @@ test("the preview serves the zip under a folder, with the portal's CSP and the S
 test("--preview packs, then serves the zip until stopped", async (t) => {
   const root = makeTmpDir(cleanups, "vg-distribute-");
   writeFileSync(path.join(root, "index.html"), "<html><head></head><body>hi</body></html>");
-  const port = 20_000 + Math.floor(Math.random() * 20_000);
+  const port = await freePort();
 
   const child = spawn(
     process.execPath,
@@ -401,15 +419,24 @@ test("--preview packs, then serves the zip until stopped", async (t) => {
   );
 
   t.after(() => child.kill());
+  let stderr = "";
+  child.stderr.on("data", (chunk) => {
+    stderr += String(chunk);
+  });
   let stdout = "";
 
-  for await (const [chunk] of on(child.stdout, "data", { signal: AbortSignal.timeout(15_000) })) {
+  for await (const [chunk] of on(child.stdout, "data", {
+    close: ["close"],
+    signal: AbortSignal.timeout(15_000),
+  })) {
     stdout += String(chunk);
 
     if (stdout.trimEnd().endsWith("}")) {
       break;
     }
   }
+
+  assert.notEqual(stdout, "", `vg distribute --preview printed nothing: ${stderr}`);
 
   const result = z
     .object({ ok: z.boolean(), preview: z.object({ game_url: z.string(), url: z.string() }) })
