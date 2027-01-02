@@ -272,7 +272,6 @@ const make = (stage: Stage) => {
       speed: [0.5, 2],
       way: along,
     });
-
   };
 
   return {
