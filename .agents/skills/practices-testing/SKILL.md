@@ -21,3 +21,7 @@ How this repo does it, and the public guide each choice follows. Each row is a c
 | A suite that needs the auth config builds it with the real `createAuth`, so a plugin production runs is in the test.                                                                                                                                           | `packages/service/src/identity/*.test.ts`                                       | [better-auth: database](https://www.better-auth.com/docs/concepts/database) |
 
 Drizzle publishes no testing guide. Its [migrations](https://orm.drizzle.team/docs/migrations) page fixes how a schema reaches a database (here, push), so a test database gets its schema from the same source.
+
+## What `pnpm test` covers
+
+`pnpm test` runs each workspace's own suite: the `vg` CLI's units, the sims and smoke checks in all nineteen example games, `apps/web`'s content-negotiation / structured-data / page-content / OpenAPI / oRPC-handler units, the games and party workers under workerd, and the packages' units. Eleven suites run against a real local D1: `startD1` (`packages/service/src/d1.test-utils.ts`) starts Miniflare's D1 and applies the schema `drizzle-kit export` prints from the same TypeScript the push reads, so `packages/service`'s auth, auth-cookies, auth-tables, root-router, games-router, generate-router, recipe-jobs and stripe suites and `apps/web`'s mcp, mcp-tasks and orpc-handler suites run procedures and better-auth against real tables.
