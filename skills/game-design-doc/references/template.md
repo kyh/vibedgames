@@ -256,7 +256,8 @@ A good default order:
    Its Proof has three passes that weigh the same:
    - dull play doesn't win as well as good play, neither when it ignores the board or the
      threat, nor when it makes the good choices and is lazy in the part meant to be the
-     skill (name that part here; repeating a button press isn't it, unless timing is);
+     skill (name that part here; repeating a button press isn't it, unless timing is).
+     Waiting for a cue on screen that says "now" is one of those lazy ways: try it too;
    - a fresh agent who has read nothing plays it, as the cold player of `game-review`,
      and knows within 30 seconds what the goal is and what the main action does. It gets
      past each of the first two challenges, and after a loss it can say what to do
@@ -264,7 +265,9 @@ A good default order:
      that matters: show that rule before changing the difficulty;
    - that agent would go again, because the action itself feels good. If it would have quit
      before it had seen the whole prototype, this pass failed, whatever it says about going
-     again, and the reason it quit is the first thing to repair.
+     again, and the reason it quit is the first thing to repair. Stopping because it has
+     seen everything is different: that it asks for more is a pass. So that there is
+     something to go again for, the last situation is one that a good newcomer loses once.
 
    Keep the proof as small as the prototype: a couple of scripted players, one filmed
    run, no tests for code that is thrown away, and never longer than the building took.
